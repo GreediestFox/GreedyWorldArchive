@@ -15,7 +15,7 @@ async function CreatureView({ params }: PageProps<"/campaigns/[id]/bestiary/[cre
 
   return (
     <div className="space-y-8">
-      <section className="page-hero -mx-5 -mt-10 space-y-3 px-5 pb-6 pt-10">
+      <section className="page-hero hero-bleed space-y-3 pb-6">
         <Link href={base} className="nav-link text-[0.95rem] text-muted hover:text-foreground">
           {t("← Bestiary of")} {campaign.name}
         </Link>

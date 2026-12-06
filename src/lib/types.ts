@@ -143,3 +143,34 @@ export function abilityMod(score: number): number {
 export function signed(n: number): string {
   return n >= 0 ? `+${n}` : `${n}`;
 }
+
+export type QuestStatus = "open" | "done" | "failed";
+
+export const QUEST_STATUSES: { value: QuestStatus; label: string }[] = [
+  { value: "open", label: "Open" },
+  { value: "done", label: "Done" },
+  { value: "failed", label: "Failed" },
+];
+
+export type Quest = {
+  id: string;
+  campaign_id: string;
+  title: string;
+  description: string;
+  status: QuestStatus;
+  npc_id: string | null;
+  visible_to_players: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type NotebookPage = {
+  id: string;
+  campaign_id: string;
+  user_id: string;
+  title: string;
+  body: string;
+  drawing: string | null;
+  created_at: string;
+  updated_at: string;
+};

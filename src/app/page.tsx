@@ -23,7 +23,7 @@ export default async function Home() {
   const t = await getT();
   const de = (await getLang()) === "de";
   return (
-    <div className="-my-10 mx-[calc(50%-50vw)]">
+    <div className="-my-6 mx-[calc(50%-50vw)] sm:-my-10">
       <section className="page-hero relative overflow-hidden px-5 pb-28 pt-24">
         <div className="mx-auto max-w-6xl">
           <p className="eyebrow mb-4">{t("A tabletop campaign archive")}</p>

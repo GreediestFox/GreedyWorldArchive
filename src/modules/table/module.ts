@@ -7,5 +7,6 @@ export const table: CampaignModule = {
   path: "session",
   linkLabel: (isGm) => (isGm ? "Open the table" : "Join the table"),
   primary: true,
+  tile: { icon: "table", label: "The table", highlight: true },
   migrations: ["0006_live_session.sql"],
 };

@@ -25,7 +25,7 @@ export async function createCharacter(campaignId: string, _prev: FormState, form
     .select("id")
     .single();
   if (error) return { error: error.message };
-  revalidatePath(`/campaigns/${campaignId}`);
+  revalidatePath(`/campaigns/${campaignId}`, "layout");
   redirect(`/campaigns/${campaignId}/characters/${data.id}`);
 }
 
@@ -115,6 +115,6 @@ export async function deleteCharacter(campaignId: string, characterId: string) {
     .maybeSingle();
   if (data?.token_image_path) await supabase.storage.from(STORAGE_BUCKET).remove([data.token_image_path]);
   await supabase.from("characters").delete().eq("id", characterId);
-  revalidatePath(`/campaigns/${campaignId}`);
-  redirect(`/campaigns/${campaignId}`);
+  revalidatePath(`/campaigns/${campaignId}/characters`);
+  redirect(`/campaigns/${campaignId}/characters`);
 }

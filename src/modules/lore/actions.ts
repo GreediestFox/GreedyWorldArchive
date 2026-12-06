@@ -26,7 +26,8 @@ export async function createLoreEntry(campaignId: string, _prev: FormState, form
     created_by: userId,
   });
   if (error) return { error: error.message };
-  revalidatePath(`/campaigns/${campaignId}`);
+  revalidatePath(`/campaigns/${campaignId}`, "layout");
+  revalidatePath(`/gm/${campaignId}`);
   return { ok: true };
 }
 
@@ -36,11 +37,13 @@ export async function setLoreVisibility(campaignId: string, loreId: string, visi
     .from("lore_entries")
     .update({ visible_to_players: visible, updated_at: new Date().toISOString() })
     .eq("id", loreId);
-  revalidatePath(`/campaigns/${campaignId}`);
+  revalidatePath(`/campaigns/${campaignId}`, "layout");
+  revalidatePath(`/gm/${campaignId}`);
 }
 
 export async function deleteLoreEntry(campaignId: string, loreId: string) {
   const { supabase } = await requireUser();
   await supabase.from("lore_entries").delete().eq("id", loreId);
-  revalidatePath(`/campaigns/${campaignId}`);
+  revalidatePath(`/campaigns/${campaignId}`, "layout");
+  revalidatePath(`/gm/${campaignId}`);
 }

@@ -125,4 +125,10 @@ export const site: Dictionary = {
   Campaign: "Kampagne",
   "Pick a role.": "Wähle eine Rolle.",
   "Could not remove this member.": "Dieses Mitglied konnte nicht entfernt werden.",
+  // Phone layout: header, welcome screen, campaign home
+  Back: "Zurück",
+  Menu: "Menü",
+  "Close menu": "Menü schließen",
+  "Get started": "Los geht's",
+  "Welcome back, {name}": "Willkommen zurück, {name}",
 };

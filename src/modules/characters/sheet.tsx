@@ -156,10 +156,10 @@ export function CharacterSheet({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center gap-5">
+      <div className="flex flex-wrap items-center gap-4 sm:gap-5">
         <TokenPicture c={c} url={tokenUrl} canEdit={canEdit} onDone={() => router.refresh()} />
-        <div className="min-w-0 flex-1">
-          <p className="eyebrow">
+        <div className="min-w-0 flex-1 basis-52">
+          <p className="eyebrow text-sm sm:text-base">
             {[c.ancestry, t(c.class_name), c.subclass && `(${c.subclass})`].filter(Boolean).join(" ") || t("Adventurer")} {t("· Level")} {c.level}
           </p>
           <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{c.name}</h1>
@@ -169,7 +169,7 @@ export function CharacterSheet({
           </p>
         </div>
         {canEdit && (
-          <div className="flex gap-2">
+          <div className="flex w-full gap-2 sm:w-auto">
             <Link href={`/campaigns/${campaignId}/characters/${c.id}/edit`} className="btn-ghost">{t("Edit sheet")}</Link>
             <form
               action={deleteCharacter.bind(null, campaignId, c.id)}

@@ -314,7 +314,7 @@ export function CharacterSheetForm({ campaignId, character }: { campaignId: stri
       </fieldset>
 
       {state.error && <p className="text-[#f26457]">{state.error}</p>}
-      <div className="sticky bottom-0 -mx-5 border-t border-border bg-background/95 px-5 py-3">
+      <div className="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 sm:-mx-5 sm:px-5">
         <button className="btn" disabled={pending}>
           {pending ? t("Saving…") : c ? t("Save sheet") : t("Create character")}
         </button>
