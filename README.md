@@ -19,6 +19,15 @@ Built with **Next.js 16** (App Router, TypeScript, Tailwind) and **Supabase**
 - Character sheets: name, ancestry, class, level, HP, AC, the six ability
   scores and free-form notes. Players edit their own; the GM can edit all.
 
+- **The table** (live session, `/campaigns/<id>/session`): the GM picks a map,
+  battlemap, handout or lore page and it appears on every player's screen at
+  once. Drag and scroll to pan and zoom; players follow the GM's view until
+  they look around themselves. Grid overlay per map, tokens (players move
+  their own character, the GM moves everything), pings, a measuring tape
+  (5e diagonals), chat with GM whispers, and dice rolled in the database
+  (`1d20+5`, `2d6+1d4`, `2d20kh1` for advantage). The party strip shows who
+  is online and their HP.
+
 Who can see and change what is enforced in the database with Row Level
 Security (see `supabase/migrations/0001_init.sql`), not only in the UI.
 
@@ -28,8 +37,8 @@ Security (see `supabase/migrations/0001_init.sql`), not only in the UI.
 2. Open **SQL Editor**, paste the contents of
    `supabase/migrations/0001_init.sql` and run it. This creates the tables,
    security rules and the private `campaign-files` storage bucket. Then run
-   the other files in `supabase/migrations/` in number order (0002, then
-   0005 for full character sheets, and 0003/0004 when they exist).
+   the other files in `supabase/migrations/` in number order (0002, 0005,
+   0006, 0007).
 3. In **Authentication > URL Configuration**, set **Site URL** to your site
    (e.g. `http://localhost:3000` while developing, your Vercel URL later) and
    add `http://localhost:3000/auth/confirm` and
@@ -68,7 +77,7 @@ supabase/migrations/             database schema and security rules
 
 ## Ideas for next steps
 
-- Live "show this map to the table" view, with Supabase Realtime.
+- Fog of war and a GM-only token layer for the table.
 - Battlemap grid with tokens players can move.
 - Character portraits, inventory and spell lists.
 - Markdown rendering for lore, dice roller, session notes.
