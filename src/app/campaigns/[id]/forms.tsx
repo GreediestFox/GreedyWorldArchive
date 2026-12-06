@@ -16,13 +16,13 @@ export function LoreForm({ campaignId }: { campaignId: string }) {
 
   return (
     <form ref={ref} action={action} className="card space-y-3">
-      <h3 className="font-semibold">New lore entry</h3>
+      <h3 className="text-2xl font-bold">New lore entry</h3>
       <input className="input" name="title" placeholder="Title" required maxLength={200} />
       <textarea className="input" name="body" placeholder="Write the lore…" rows={6} />
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="visible_to_players" /> Show to players now
       </label>
-      {state.error && <p className="text-sm text-red-400">{state.error}</p>}
+      {state.error && <p className="text-sm text-[#f26457]">{state.error}</p>}
       <button className="btn" disabled={pending}>Save entry</button>
     </form>
   );
@@ -85,7 +85,7 @@ export function CharacterForm({
           {ABILITIES.map((a) => {
             const score = c?.abilities?.[a] ?? 10;
             return (
-              <div key={a} className="rounded-md border border-border p-2 text-center">
+              <div key={a} className="border border-border border-t-2 border-t-crimson bg-black/30 p-2 text-center">
                 <label className="label" htmlFor={`ability_${a}`}>{LABELS[a]}</label>
                 <input
                   className="input text-center"
@@ -96,7 +96,7 @@ export function CharacterForm({
                   max={30}
                   defaultValue={score}
                 />
-                <span className="text-xs text-muted">{abilityModifier(score)}</span>
+                <span className="font-sc text-accent">{abilityModifier(score)}</span>
               </div>
             );
           })}
@@ -108,8 +108,8 @@ export function CharacterForm({
         </div>
       </fieldset>
 
-      {state.error && <p className="text-sm text-red-400">{state.error}</p>}
-      {state.ok && <p className="text-sm text-green-400">Saved.</p>}
+      {state.error && <p className="text-sm text-[#f26457]">{state.error}</p>}
+      {state.ok && <p className="text-sm text-[#5fd37a]">Saved.</p>}
       {!readOnly && (
         <button className="btn" disabled={pending}>
           {pending ? "Saving…" : c ? "Save character" : "Create character"}

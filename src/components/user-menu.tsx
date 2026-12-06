@@ -16,11 +16,11 @@ export async function UserMenu() {
   }
 
   return (
-    <div className="flex items-center gap-3 text-sm">
-      <Link href="/campaigns" className="hover:text-accent">
+    <div className="flex items-center gap-5">
+      <Link href="/campaigns" className="nav-link">
         My campaigns
       </Link>
-      <span className="hidden text-muted sm:inline">{email}</span>
+      <span className="hidden text-[0.95rem] italic text-muted md:inline">{email}</span>
       <form action={signOut}>
         <button className="btn-ghost">Log out</button>
       </form>

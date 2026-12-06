@@ -20,12 +20,15 @@ async function CharacterContent({ params }: PageProps<"/campaigns/[id]/character
 
   return (
     <div className="space-y-6">
-      <Link href={`/campaigns/${id}`} className="text-sm text-muted hover:text-accent">← Back to campaign</Link>
+      <Link href={`/campaigns/${id}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← Back to campaign</Link>
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold">{character.name}</h1>
+        <div>
+          <p className="eyebrow">{[character.ancestry, character.class_name].filter(Boolean).join(" ") || "Adventurer"} · Level {character.level}</p>
+          <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{character.name}</h1>
+        </div>
         {canEdit && (
           <form action={deleteCharacter.bind(null, id, character.id)}>
-            <button className="btn-ghost text-xs hover:border-red-500">Delete character</button>
+            <button className="btn-ghost btn-danger">Delete character</button>
           </form>
         )}
       </div>

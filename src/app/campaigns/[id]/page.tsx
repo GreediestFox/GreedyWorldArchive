@@ -18,7 +18,7 @@ function formatSize(bytes: number) {
 
 function VisibilityBadge({ visible }: { visible: boolean }) {
   return (
-    <span className={`rounded px-1.5 py-0.5 text-xs ${visible ? "bg-green-900/60 text-green-300" : "bg-stone-800 text-muted"}`}>
+    <span className={`chip ${visible ? "border-[#5fd37a66] text-[#5fd37a]" : "text-muted"}`}>
       {visible ? "Shared" : "GM only"}
     </span>
   );
@@ -35,11 +35,11 @@ function FileActions({ file, campaignId, canManage, isGm }: {
     <div className="flex gap-2">
       {isGm && (
         <form action={setFileVisibility.bind(null, campaignId, file.id, !file.visible_to_players)}>
-          <button className="btn-ghost text-xs">{file.visible_to_players ? "Hide" : "Show to players"}</button>
+          <button className="btn-ghost px-3 py-1 text-sm">{file.visible_to_players ? "Hide" : "Show to players"}</button>
         </form>
       )}
       <form action={deleteFile.bind(null, campaignId, file.id, file.storage_path)}>
-        <button className="btn-ghost text-xs hover:border-red-500">Delete</button>
+        <button className="btn-ghost btn-danger px-3 py-1 text-sm">Delete</button>
       </form>
     </div>
   );
@@ -84,9 +84,10 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
 
   return (
     <div className="space-y-10">
-      <section className="space-y-2">
-        <Link href="/campaigns" className="text-sm text-muted hover:text-accent">← All campaigns</Link>
-        <h1 className="text-3xl font-bold">{campaign.name}</h1>
+      <section className="page-hero -mx-5 -mt-10 space-y-3 px-5 pb-6 pt-10">
+        <Link href="/campaigns" className="nav-link text-[0.95rem] text-muted hover:text-foreground">← All campaigns</Link>
+        <p className="eyebrow">{isGm ? "You are the GM" : "You are a player"}</p>
+        <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">{campaign.name}</h1>
         {campaign.description && <p className="text-muted">{campaign.description}</p>}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
           <span>
@@ -95,38 +96,39 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
           </span>
           {isGm && (
             <span>
-              Invite code: <code className="rounded bg-panel px-2 py-0.5 font-mono text-accent">{campaign.invite_code}</code>
+              Invite code: <code className="border border-crimson bg-black/50 px-2 py-0.5 font-mono text-accent">{campaign.invite_code}</code>
             </span>
           )}
         </div>
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold">Upload</h2>
+        <h2 className="section-title">Upload</h2>
         <UploadForm campaignId={campaign.id} isGm={isGm} />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold">Maps and battlemaps</h2>
+        <p className="num">I</p>
+        <h2 className="section-title">Maps and battlemaps</h2>
         {maps.length === 0 && <p className="text-sm text-muted">No maps yet.</p>}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {maps.map((f) => {
             const url = signed.get(f.storage_path);
             return (
-              <figure key={f.id} className="card space-y-2">
+              <figure key={f.id} className="card card-hover space-y-3 p-3">
                 {url && f.mime_type.startsWith("image/") ? (
                   <a href={url} target="_blank" rel="noreferrer">
                     {/* Signed URLs change every hour, so next/image caching would not help. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt={f.title} className="aspect-video w-full rounded object-cover" />
+                    <img src={url} alt={f.title} className="aspect-video w-full object-cover" />
                   </a>
                 ) : (
                   url && <a href={url} target="_blank" rel="noreferrer" className="text-accent underline">Open file</a>
                 )}
                 <figcaption className="flex items-center justify-between gap-2 text-sm">
-                  <span className="font-medium">{f.title}</span>
+                  <span className="font-head text-lg font-bold">{f.title}</span>
                   <span className="flex items-center gap-2">
-                    <span className="text-xs text-muted">{f.kind === "battlemap" ? "Battlemap" : "Region"}</span>
+                    <span className="chip text-muted">{f.kind === "battlemap" ? "Battlemap" : "Region"}</span>
                     {isGm && <VisibilityBadge visible={f.visible_to_players} />}
                   </span>
                 </figcaption>
@@ -138,23 +140,24 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold">Lore</h2>
+        <p className="num">II</p>
+        <h2 className="section-title">Lore</h2>
         {lore.length === 0 && loreFiles.length === 0 && <p className="text-sm text-muted">No lore yet.</p>}
         <div className="space-y-3">
           {lore.map((entry) => (
-            <details key={entry.id} className="card">
+            <details key={entry.id} className="card border-l-[3px] border-l-crimson">
               <summary className="flex cursor-pointer items-center justify-between gap-2">
-                <span className="font-medium">{entry.title}</span>
+                <span className="font-head text-xl font-bold">{entry.title}</span>
                 {isGm && <VisibilityBadge visible={entry.visible_to_players} />}
               </summary>
               <div className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{entry.body}</div>
               {isGm && (
                 <div className="mt-3 flex gap-2">
                   <form action={setLoreVisibility.bind(null, campaign.id, entry.id, !entry.visible_to_players)}>
-                    <button className="btn-ghost text-xs">{entry.visible_to_players ? "Hide" : "Show to players"}</button>
+                    <button className="btn-ghost px-3 py-1 text-sm">{entry.visible_to_players ? "Hide" : "Show to players"}</button>
                   </form>
                   <form action={deleteLoreEntry.bind(null, campaign.id, entry.id)}>
-                    <button className="btn-ghost text-xs hover:border-red-500">Delete</button>
+                    <button className="btn-ghost btn-danger px-3 py-1 text-sm">Delete</button>
                   </form>
                 </div>
               )}
@@ -162,10 +165,10 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
           ))}
           {loreFiles.map((f) => (
             <div key={f.id} className="card flex flex-wrap items-center justify-between gap-2">
-              <a href={signed.get(f.storage_path)} target="_blank" rel="noreferrer" className="font-medium text-accent underline">
+              <a href={signed.get(f.storage_path)} target="_blank" rel="noreferrer" className="font-head text-lg font-bold text-accent hover:underline">
                 {f.title}
               </a>
-              <span className="flex items-center gap-2 text-xs text-muted">
+              <span className="flex items-center gap-2 text-sm text-muted">
                 {formatSize(f.size_bytes)} {isGm && <VisibilityBadge visible={f.visible_to_players} />}
               </span>
               <FileActions file={f} campaignId={campaign.id} canManage={canManage(f)} isGm={isGm} />
@@ -177,13 +180,13 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
 
       {otherFiles.length > 0 && (
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Handouts and other files</h2>
+          <h2 className="section-title">Handouts and other files</h2>
           {otherFiles.map((f) => (
             <div key={f.id} className="card flex flex-wrap items-center justify-between gap-2">
-              <a href={signed.get(f.storage_path)} target="_blank" rel="noreferrer" className="font-medium text-accent underline">
+              <a href={signed.get(f.storage_path)} target="_blank" rel="noreferrer" className="font-head text-lg font-bold text-accent hover:underline">
                 {f.title}
               </a>
-              <span className="flex items-center gap-2 text-xs text-muted">
+              <span className="flex items-center gap-2 text-sm text-muted">
                 {formatSize(f.size_bytes)} · {nameOf(f.uploaded_by)} {isGm && <VisibilityBadge visible={f.visible_to_players} />}
               </span>
               <FileActions file={f} campaignId={campaign.id} canManage={canManage(f)} isGm={isGm} />
@@ -193,17 +196,18 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
       )}
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold">Characters</h2>
+        <p className="num">III</p>
+        <h2 className="section-title">Characters</h2>
         {characters.length === 0 && <p className="text-sm text-muted">No characters yet.</p>}
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {characters.map((c) => (
             <li key={c.id}>
               <Link href={`/campaigns/${campaign.id}/characters/${c.id}`} className="card block hover:border-accent">
-                <div className="font-semibold">{c.name}</div>
+                <div className="font-head text-xl font-bold">{c.name}</div>
                 <div className="text-sm text-muted">
                   {[c.ancestry, c.class_name].filter(Boolean).join(" ")} · Level {c.level}
                 </div>
-                <div className="mt-1 text-xs text-muted">
+                <div className="mt-1 text-sm text-muted">
                   HP {c.hp_current}/{c.hp_max} · AC {c.armor_class} · played by {nameOf(c.owner_id)}
                 </div>
               </Link>
@@ -211,7 +215,7 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
           ))}
         </ul>
         <details className="card">
-          <summary className="cursor-pointer font-semibold">Create a character</summary>
+          <summary className="cursor-pointer font-head text-xl font-bold">Create a character</summary>
           <div className="mt-4">
             <CharacterForm campaignId={campaign.id} />
           </div>

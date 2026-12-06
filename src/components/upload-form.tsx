@@ -102,7 +102,7 @@ export function UploadForm({ campaignId, isGm }: { campaignId: string; isGm: boo
           <input type="checkbox" name="visible_to_players" /> Show to players now
         </label>
       )}
-      {error && <p className="text-sm text-red-400 sm:col-span-3">{error}</p>}
+      {error && <p className="text-sm text-[#f26457] sm:col-span-3">{error}</p>}
     </form>
   );
 }

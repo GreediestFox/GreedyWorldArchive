@@ -14,7 +14,7 @@ export function LoginForm({ next, initialMode }: { next: string; initialMode: "l
 
   return (
     <div className="card mx-auto max-w-sm space-y-4">
-      <h1 className="text-xl font-semibold">{isSignup ? "Create an account" : "Log in"}</h1>
+      <h1 className="text-3xl font-bold">{isSignup ? "Create an account" : "Log in"}</h1>
       <form action={isSignup ? signupAction : loginAction} className="space-y-3">
         <input type="hidden" name="next" value={next} />
         {isSignup && (
@@ -39,15 +39,15 @@ export function LoginForm({ next, initialMode }: { next: string; initialMode: "l
             autoComplete={isSignup ? "new-password" : "current-password"}
           />
         </div>
-        {state.error && <p className="text-sm text-red-400">{state.error}</p>}
-        {state.message && <p className="text-sm text-green-400">{state.message}</p>}
+        {state.error && <p className="text-sm text-[#f26457]">{state.error}</p>}
+        {state.message && <p className="text-sm text-[#5fd37a]">{state.message}</p>}
         <button className="btn w-full" disabled={pending}>
           {pending ? "Please wait…" : isSignup ? "Sign up" : "Log in"}
         </button>
       </form>
       <button
         type="button"
-        className="w-full text-center text-sm text-muted hover:text-accent"
+        className="w-full cursor-pointer text-center italic text-muted hover:text-accent"
         onClick={() => setMode(isSignup ? "login" : "signup")}
       >
         {isSignup ? "Already have an account? Log in" : "New here? Create an account"}
