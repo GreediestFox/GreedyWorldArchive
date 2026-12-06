@@ -1,5 +1,7 @@
 /** Shared types and maths for the live session ("show this to the table"). */
 
+import type { Role } from "@/lib/types";
+
 /** Centre of the view as a fraction of the image (0..1) and zoom relative to "fit". */
 export type View = { x: number; y: number; zoom: number };
 
@@ -112,7 +114,7 @@ export type ChatMessage = {
 export type PartyMember = {
   id: string;
   name: string;
-  role: "gm" | "player";
+  role: Role;
   color: string;
 };
 

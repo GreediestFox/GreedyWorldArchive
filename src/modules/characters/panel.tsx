@@ -4,7 +4,7 @@ import type { CampaignContext } from "@/modules/types";
 
 /** Campaign home: the party's character sheets. */
 export async function CharactersPanel({ ctx, number }: { ctx: CampaignContext; number: string }) {
-  const { supabase, campaign, nameOf } = ctx;
+  const { supabase, campaign, nameOf, isObserver } = ctx;
   const { data } = await supabase.from("characters").select("*").eq("campaign_id", campaign.id).order("name").returns<Character[]>();
   const characters = data ?? [];
 
@@ -33,9 +33,11 @@ export async function CharactersPanel({ ctx, number }: { ctx: CampaignContext; n
           </li>
         ))}
       </ul>
-      <Link href={`/campaigns/${campaign.id}/characters/new`} className="btn inline-flex">
-        Create a character
-      </Link>
+      {!isObserver && (
+        <Link href={`/campaigns/${campaign.id}/characters/new`} className="btn inline-flex">
+          Create a character
+        </Link>
+      )}
     </section>
   );
 }

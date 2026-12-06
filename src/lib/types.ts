@@ -1,4 +1,17 @@
-export type Role = "gm" | "player";
+export type Role = "gm" | "player" | "observer";
+
+export const ROLE_LABELS: Record<Role, string> = { gm: "GM", player: "Player", observer: "Observer" };
+
+export type SessionNote = {
+  id: string;
+  campaign_id: string;
+  title: string;
+  body: string;
+  session_date: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+};
 
 export type FileKind = "region_map" | "battlemap" | "lore" | "handout" | "other";
 

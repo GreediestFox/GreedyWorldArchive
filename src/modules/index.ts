@@ -2,7 +2,9 @@ import { bestiary } from "./bestiary/module";
 import { characters } from "./characters/module";
 import { library } from "./library/module";
 import { lore } from "./lore/module";
+import { notes } from "./notes/module";
 import { table } from "./table/module";
+import type { Role } from "@/lib/types";
 import type { CampaignModule } from "./types";
 
 /**
@@ -11,6 +13,11 @@ import type { CampaignModule } from "./types";
  * src/modules/, export a CampaignModule from its module.ts, and list it here.
  * To switch one off, take it out of this list.
  */
-export const MODULES: CampaignModule[] = [table, library, lore, characters, bestiary];
+export const MODULES: CampaignModule[] = [table, library, lore, characters, bestiary, notes];
+
+/** The modules someone with this role gets. */
+export function modulesFor(role: Role | null): CampaignModule[] {
+  return MODULES.filter((m) => !m.roles || (role !== null && m.roles.includes(role)));
+}
 
 export type { CampaignContext, CampaignModule } from "./types";

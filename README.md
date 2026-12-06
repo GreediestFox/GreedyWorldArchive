@@ -34,6 +34,15 @@ Built with **Next.js 16** (App Router, TypeScript, Tailwind) and **Supabase**
   (2014 and 2024 layouts, several creatures per PDF, two-column pages). The
   source PDF stays with the sheet. Sheets are GM only until shared.
 
+- **GM side, player side and observers**: GMs get a "GM side" switch in the
+  header (`/gm`): their campaigns, the player invite code, the observer code,
+  members and their roles, session notes and the campaign details. The player
+  side (`/campaigns`) is what friends see. An **observer** (for the GM's
+  tablet) joins with the observer code and can read everything the GM can,
+  sees the table as players do, and cannot change anything.
+- **Session notes** (`/campaigns/<id>/notes`): the GM's notes per session.
+  Observers can read them; players never see them.
+
 Who can see and change what is enforced in the database with Row Level
 Security (see `supabase/migrations/0001_init.sql`), not only in the UI.
 
@@ -44,7 +53,7 @@ Security (see `supabase/migrations/0001_init.sql`), not only in the UI.
    `supabase/migrations/0001_init.sql` and run it. This creates the tables,
    security rules and the private `campaign-files` storage bucket. Then run
    the other files in `supabase/migrations/` in number order (0002, 0005,
-   0006, 0007).
+   0006, 0007, 0008).
 3. In **Authentication > URL Configuration**, set **Site URL** to your site
    (e.g. `http://localhost:3000` while developing, your Vercel URL later) and
    add `http://localhost:3000/auth/confirm` and

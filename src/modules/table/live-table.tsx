@@ -73,6 +73,7 @@ export function LiveTable({
   campaignId,
   campaignName,
   isGm,
+  readOnly = false,
   me,
   party,
   initialSession,
@@ -85,6 +86,8 @@ export function LiveTable({
   campaignId: string;
   campaignName: string;
   isGm: boolean;
+  /** Observer: sees the players' view, changes nothing, not shown as present. */
+  readOnly?: boolean;
   me: PartyMember;
   party: PartyMember[];
   initialSession: LiveSession | null;
@@ -211,7 +214,7 @@ export function LiveTable({
       .subscribe((s) => {
         if (s === "SUBSCRIBED") {
           setStatus("live");
-          void channel.track({ name: me.name });
+          if (!readOnly) void channel.track({ name: me.name });
           void catchUp();
         } else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT" || s === "CLOSED") {
           setStatus("lost");
@@ -222,7 +225,7 @@ export function LiveTable({
       channelRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [supabase, campaignId, me.id, me.name]);
+  }, [supabase, campaignId, me.id, me.name, readOnly]);
 
   function addPing(p: Ping) {
     setPings((list) => [...list, p]);
@@ -312,7 +315,7 @@ export function LiveTable({
   }
 
   // --- Tokens ---------------------------------------------------------------
-  const canMove = useCallback((t: Token) => isGm || t.owner_id === me.id, [isGm, me.id]);
+  const canMove = useCallback((t: Token) => !readOnly && (isGm || t.owner_id === me.id), [readOnly, isGm, me.id]);
 
   const tokenSender = useThrottle<{ id: string; p: Point }>(async ({ id, p }) => {
     const { data, error: e } = await supabase
@@ -447,6 +450,11 @@ export function LiveTable({
             ← {campaignName}
           </Link>
           <h1 className="truncate text-2xl font-bold [text-shadow:none]">{content ? content.title : "The table"}</h1>
+          {readOnly && (
+            <span className="chip text-accent" title="You see what the players see. Nothing here can be changed from this account.">
+              Observer · read only
+            </span>
+          )}
           {isGm && current && !current.shared && (
             <span className="chip text-muted" title="Players see it while it is on the table. In the library it stays GM only.">
               GM only in the library
@@ -470,7 +478,7 @@ export function LiveTable({
           <ToolButton label="Move and pan (drag tokens, drag the map)" on={tool === "move"} onClick={() => setTool("move")} disabled={!isMap}>
             <path d="M12 2v20M2 12h20M12 2l-3 3m3-3 3 3M12 22l-3-3m3 3 3-3M2 12l3-3m-3 3 3 3M22 12l-3-3m3 3-3 3" />
           </ToolButton>
-          <ToolButton label="Ping: click the map to show everyone a spot" on={tool === "ping"} onClick={() => setTool("ping")} disabled={!isMap}>
+          <ToolButton label="Ping: click the map to show everyone a spot" on={tool === "ping"} onClick={() => setTool("ping")} disabled={!isMap || readOnly}>
             <circle cx="12" cy="12" r="3" />
             <circle cx="12" cy="12" r="8" strokeDasharray="3 3" />
           </ToolButton>
@@ -582,6 +590,7 @@ export function LiveTable({
                 member={member}
                 meId={me.id}
                 isGm={isGm}
+                readOnly={readOnly}
                 toGm={toGm}
                 setToGm={setToGm}
                 onSend={send}
@@ -595,6 +604,7 @@ export function LiveTable({
                 member={member}
                 meId={me.id}
                 isGm={isGm}
+                readOnly={readOnly}
                 mapShown={isMap}
                 tokens={tokens}
                 onRoll={roll}

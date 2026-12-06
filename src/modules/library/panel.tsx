@@ -9,7 +9,7 @@ import { UploadForm } from "./upload-form";
 
 /** Campaign home: upload, maps and battlemaps, handouts. Lore files show in the lore panel. */
 export async function LibraryPanel({ ctx, number }: { ctx: CampaignContext; number: string }) {
-  const { supabase, userId, campaign, isGm, nameOf } = ctx;
+  const { supabase, userId, campaign, isGm, isObserver, seesAll, nameOf } = ctx;
   const { data } = await supabase
     .from("files")
     .select("*")
@@ -31,7 +31,11 @@ export async function LibraryPanel({ ctx, number }: { ctx: CampaignContext; numb
             Open the library ({files.length}) →
           </Link>
         </div>
-        <UploadForm campaignId={campaign.id} isGm={isGm} />
+        {isObserver ? (
+          <p className="text-sm text-muted">Observers can look at the library but not upload.</p>
+        ) : (
+          <UploadForm campaignId={campaign.id} isGm={isGm} />
+        )}
       </section>
 
       <section className="space-y-4">
@@ -58,7 +62,7 @@ export async function LibraryPanel({ ctx, number }: { ctx: CampaignContext; numb
                   </Link>
                   <span className="flex items-center gap-2">
                     <span className="chip text-muted">{f.kind === "battlemap" ? "Battlemap" : "Region"}</span>
-                    {isGm && <VisibilityBadge visible={f.visible_to_players} />}
+                    {seesAll && <VisibilityBadge visible={f.visible_to_players} />}
                   </span>
                 </figcaption>
                 <FileActions file={f} campaignId={campaign.id} canManage={canManage(f)} isGm={isGm} />
@@ -77,7 +81,7 @@ export async function LibraryPanel({ ctx, number }: { ctx: CampaignContext; numb
                 {f.title}
               </a>
               <span className="flex items-center gap-2 text-sm text-muted">
-                {formatSize(f.size_bytes)} · {nameOf(f.uploaded_by)} {isGm && <VisibilityBadge visible={f.visible_to_players} />}
+                {formatSize(f.size_bytes)} · {nameOf(f.uploaded_by)} {seesAll && <VisibilityBadge visible={f.visible_to_players} />}
               </span>
               <FileActions file={f} campaignId={campaign.id} canManage={canManage(f)} isGm={isGm} />
             </div>

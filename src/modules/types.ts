@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { loadCampaign } from "@/lib/campaign";
+import type { Role } from "@/lib/types";
 
 /** Everything a module gets about the campaign it is shown in. */
 export type CampaignContext = Awaited<ReturnType<typeof loadCampaign>>;
@@ -28,6 +29,8 @@ export type CampaignModule = {
   primary?: boolean;
   /** A section on the campaign's home page. Fetches its own data. */
   Panel?: (props: { ctx: CampaignContext; number: string }) => Promise<ReactNode> | ReactNode;
+  /** Only these roles get the module's button and panel. Default: everyone. */
+  roles?: Role[];
   /** Files in supabase/migrations/ that this module needs, in order. */
   migrations: string[];
 };

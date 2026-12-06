@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signOut } from "@/app/actions";
 import { createClient } from "@/lib/supabase/server";
+import { SideSwitch } from "./side-switch";
 
 export async function UserMenu() {
   const supabase = await createClient();
@@ -15,8 +16,16 @@ export async function UserMenu() {
     );
   }
 
+  // The GM side switch only shows for people who run at least one campaign.
+  const { count } = await supabase
+    .from("campaign_members")
+    .select("campaign_id", { count: "exact", head: true })
+    .eq("user_id", data.claims.sub)
+    .eq("role", "gm");
+
   return (
     <div className="flex items-center gap-5">
+      {(count ?? 0) > 0 && <SideSwitch />}
       <Link href="/campaigns" className="nav-link">
         My campaigns
       </Link>

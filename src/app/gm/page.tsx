@@ -1,0 +1,83 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { CreateCampaignForm } from "@/app/campaigns/campaign-forms";
+import { requireUser } from "@/lib/auth";
+import type { Role } from "@/lib/types";
+
+export const metadata: Metadata = { title: "GM side · Greedy World Archive" };
+
+type Row = {
+  campaigns: {
+    id: string;
+    name: string;
+    description: string;
+    campaign_members: { role: Role }[];
+  } | null;
+};
+
+async function GmCampaigns() {
+  const { supabase, userId } = await requireUser("/gm");
+  const { data, error } = await supabase
+    .from("campaign_members")
+    .select("campaigns(id, name, description, campaign_members(role))")
+    .eq("user_id", userId)
+    .eq("role", "gm")
+    .order("joined_at", { ascending: false })
+    .returns<Row[]>();
+
+  if (error) return <p className="text-[#f26457]">Could not load campaigns: {error.message}</p>;
+  const campaigns = (data ?? []).flatMap((r) => (r.campaigns ? [r.campaigns] : []));
+  if (!campaigns.length) {
+    return (
+      <p className="text-muted">
+        You are not the GM of any campaign yet. Start one below, or go back to the{" "}
+        <Link href="/campaigns" className="text-accent underline">player side</Link>.
+      </p>
+    );
+  }
+
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {campaigns.map((c) => {
+        const count = (r: Role) => c.campaign_members.filter((m) => m.role === r).length;
+        return (
+          <li key={c.id} className="card space-y-3">
+            <div>
+              <Link href={`/gm/${c.id}`} className="font-head text-2xl font-bold hover:text-accent">{c.name}</Link>
+              {c.description && <p className="mt-1 text-sm text-muted">{c.description}</p>}
+              <p className="mt-1 text-sm text-muted">
+                {count("player")} {count("player") === 1 ? "player" : "players"}
+                {count("observer") > 0 && ` · ${count("observer")} observing`}
+                {count("gm") > 1 && ` · ${count("gm")} GMs`}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href={`/gm/${c.id}`} className="btn">Manage</Link>
+              <Link href={`/campaigns/${c.id}/session`} className="btn-ghost">Open the table</Link>
+              <Link href={`/campaigns/${c.id}`} className="btn-ghost">Player side</Link>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export default function GmHome() {
+  return (
+    <div className="space-y-8">
+      <div className="page-hero -mx-5 -mt-10 px-5 pt-10 text-center">
+        <p className="eyebrow">GM side</p>
+        <h1 className="text-[clamp(2.5rem,7vw,4.5rem)] font-bold">Behind the screen</h1>
+        <p className="text-muted">The campaigns you run: invite codes, members, observers and session notes.</p>
+      </div>
+      <Suspense fallback={<p className="text-muted">Loading campaigns…</p>}>
+        <GmCampaigns />
+      </Suspense>
+      <div className="max-w-xl">
+        <CreateCampaignForm />
+      </div>
+    </div>
+  );
+}
