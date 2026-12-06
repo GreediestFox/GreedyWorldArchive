@@ -56,6 +56,26 @@ export type LoreEntry = {
 export const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"] as const;
 export type Ability = (typeof ABILITIES)[number];
 
+export type InventoryItem = {
+  id: string;
+  name: string;
+  qty: number;
+  weight: number;
+  equipped: boolean;
+  notes: string;
+};
+
+export type Attack = {
+  id: string;
+  name: string;
+  bonus: string; // e.g. "+5"
+  damage: string; // e.g. "1d8+3 slashing"
+};
+
+export type Currency = { cp: number; sp: number; ep: number; gp: number; pp: number };
+
+export type SpellSlots = Partial<Record<string, { max: number; used: number }>>;
+
 export type Character = {
   id: string;
   campaign_id: string;
@@ -63,16 +83,50 @@ export type Character = {
   name: string;
   ancestry: string;
   class_name: string;
+  subclass: string;
+  background: string;
+  alignment: string;
   level: number;
+  experience: number;
   hp_current: number;
   hp_max: number;
+  hp_temp: number;
+  hit_die: number;
+  hit_dice_used: number;
+  death_saves: { successes: number; failures: number };
   armor_class: number;
+  speed: number;
+  initiative_bonus: number | null;
   abilities: Record<Ability, number>;
+  save_proficiencies: Ability[];
+  skills: Partial<Record<string, 1 | 2>>;
+  conditions: string[];
+  inspiration: boolean;
+  inventory: InventoryItem[];
+  currency: Currency;
+  attacks: Attack[];
+  features: string;
+  proficiencies_text: string;
+  spellcasting_ability: "int" | "wis" | "cha" | null;
+  spell_slots: SpellSlots;
+  spells: string;
   notes: string;
+  token_color: string;
+  token_label: string;
+  token_size: number;
+  token_image_path: string | null;
   updated_at: string;
 };
 
 export function abilityModifier(score: number): string {
   const mod = Math.floor((score - 10) / 2);
   return mod >= 0 ? `+${mod}` : `${mod}`;
+}
+
+export function abilityMod(score: number): number {
+  return Math.floor((score - 10) / 2);
+}
+
+export function signed(n: number): string {
+  return n >= 0 ? `+${n}` : `${n}`;
 }

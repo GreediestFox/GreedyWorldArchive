@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import type { Campaign, CampaignFile, Character, LoreEntry, Role } from "@/lib/types";
 import { deleteFile, deleteLoreEntry, setFileVisibility, setLoreVisibility } from "./actions";
-import { CharacterForm, LoreForm } from "./forms";
+import { LoreForm } from "./forms";
 
 type Member = { user_id: string; role: Role; profiles: { display_name: string } | null };
 
@@ -215,18 +215,20 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
                   {[c.ancestry, c.class_name].filter(Boolean).join(" ")} · Level {c.level}
                 </div>
                 <div className="mt-1 text-sm text-muted">
-                  HP {c.hp_current}/{c.hp_max} · AC {c.armor_class} · played by {nameOf(c.owner_id)}
+                  HP {c.hp_current}/{c.hp_max}{c.hp_temp > 0 ? ` (+${c.hp_temp})` : ""} · AC {c.armor_class} · played by {nameOf(c.owner_id)}
                 </div>
+                {c.conditions?.length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {c.conditions.map((x) => <span key={x} className="chip text-accent">{x}</span>)}
+                  </div>
+                )}
               </Link>
             </li>
           ))}
         </ul>
-        <details className="card">
-          <summary className="cursor-pointer font-head text-xl font-bold">Create a character</summary>
-          <div className="mt-4">
-            <CharacterForm campaignId={campaign.id} />
-          </div>
-        </details>
+        <Link href={`/campaigns/${campaign.id}/characters/new`} className="btn inline-flex">
+          Create a character
+        </Link>
       </section>
     </div>
   );

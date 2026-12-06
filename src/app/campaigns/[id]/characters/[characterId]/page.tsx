@@ -2,40 +2,39 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
+import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import type { Character } from "@/lib/types";
-import { deleteCharacter } from "../../actions";
-import { CharacterForm } from "../../forms";
+import { CharacterSheet } from "./sheet";
 
 async function CharacterContent({ params }: PageProps<"/campaigns/[id]/characters/[characterId]">) {
   const { id, characterId } = await params;
   const { supabase, userId } = await requireUser(`/campaigns/${id}/characters/${characterId}`);
 
-  const [{ data: character }, { data: gmRow }] = await Promise.all([
-    supabase.from("characters").select("*").eq("id", characterId).eq("campaign_id", id).maybeSingle<Character>(),
-    supabase.from("campaign_members").select("role").eq("campaign_id", id).eq("user_id", userId).eq("role", "gm").maybeSingle(),
-  ]);
+  const { data: character } = await supabase
+    .from("characters").select("*").eq("id", characterId).eq("campaign_id", id).maybeSingle<Character>();
   if (!character) notFound();
 
+  const [{ data: gmRow }, { data: owner }, signed] = await Promise.all([
+    supabase.from("campaign_members").select("role").eq("campaign_id", id).eq("user_id", userId).eq("role", "gm").maybeSingle(),
+    supabase.from("profiles").select("display_name").eq("id", character.owner_id).maybeSingle(),
+    character.token_image_path
+      ? supabase.storage.from(STORAGE_BUCKET).createSignedUrl(character.token_image_path, 60 * 60)
+      : Promise.resolve({ data: null }),
+  ]);
+
   const canEdit = character.owner_id === userId || Boolean(gmRow);
+  const ownerName = character.owner_id === userId ? "you" : owner?.display_name || "another player";
 
   return (
     <div className="space-y-6">
       <Link href={`/campaigns/${id}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← Back to campaign</Link>
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="eyebrow">{[character.ancestry, character.class_name].filter(Boolean).join(" ") || "Adventurer"} · Level {character.level}</p>
-          <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{character.name}</h1>
-        </div>
-        {canEdit && (
-          <form action={deleteCharacter.bind(null, id, character.id)}>
-            <button className="btn-ghost btn-danger">Delete character</button>
-          </form>
-        )}
-      </div>
-      {!canEdit && <p className="text-sm text-muted">Only the player who owns this character (or the GM) can edit it.</p>}
-      <div className="card">
-        <CharacterForm campaignId={id} character={character} readOnly={!canEdit} />
-      </div>
+      <CharacterSheet
+        key={character.id}
+        initial={character}
+        canEdit={canEdit}
+        ownerName={ownerName}
+        tokenUrl={signed.data?.signedUrl ?? null}
+      />
     </div>
   );
 }
