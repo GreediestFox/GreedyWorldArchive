@@ -1,7 +1,7 @@
 // 5e-style rules data used by the character sheet. Only facts from the SRD
 // (class names, hit dice, saving throws, skills, conditions).
-import type { Ability, Character } from "./types";
-import { abilityMod } from "./types";
+import type { Ability, Character } from "@/lib/types";
+import { abilityMod } from "@/lib/types";
 
 export const ABILITY_NAMES: Record<Ability, string> = {
   str: "Strength",

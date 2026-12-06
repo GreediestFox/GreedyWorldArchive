@@ -1,0 +1,33 @@
+import type { ReactNode } from "react";
+import type { loadCampaign } from "@/lib/campaign";
+
+/** Everything a module gets about the campaign it is shown in. */
+export type CampaignContext = Awaited<ReturnType<typeof loadCampaign>>;
+
+/**
+ * One feature of a campaign: the library, lore, characters, the table…
+ *
+ * A module keeps all of its code in `src/modules/<id>/`. Its pages are
+ * wired up by one-line files under `src/app/campaigns/[id]/<path>/`, and its
+ * database changes are the migrations listed in `migrations`.
+ */
+export type CampaignModule = {
+  /** Folder name under src/modules/. */
+  id: string;
+  name: string;
+  /** One line on what the module is for. */
+  blurb: string;
+  /**
+   * URL segment under /campaigns/[id]/ for the module's own page, if it has
+   * one. Shown as a button in the campaign header.
+   */
+  path?: string;
+  /** Button text in the campaign header; defaults to `name`. */
+  linkLabel?: (isGm: boolean) => string;
+  /** Show the header button as the main (filled) button. */
+  primary?: boolean;
+  /** A section on the campaign's home page. Fetches its own data. */
+  Panel?: (props: { ctx: CampaignContext; number: string }) => Promise<ReactNode> | ReactNode;
+  /** Files in supabase/migrations/ that this module needs, in order. */
+  migrations: string[];
+};

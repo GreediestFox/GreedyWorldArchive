@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { parseTags } from "@/lib/files";
+import { parseTags } from "@/modules/library/files";
 import {
   ENTRY_SECTIONS,
   SIZES,
@@ -13,7 +13,7 @@ import {
   sheetFields,
   type CreatureSheet,
   type Entry,
-} from "@/lib/statblock";
+} from "@/modules/bestiary/statblock";
 import { createClient } from "@/lib/supabase/client";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { ABILITIES, abilityModifier } from "@/lib/types";
@@ -81,7 +81,7 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
     if (file.size > MAX_PDF) return setError("That PDF is over 50 MB.");
     setBusy("Reading the PDF…");
     try {
-      const { pdfToText } = await import("@/lib/pdf-text");
+      const { pdfToText } = await import("@/modules/bestiary/pdf-text");
       const text = await pdfToText(file);
       if (!text) {
         setError("This PDF has no text in it (it is probably a scan). Type the stat block into the box instead.");

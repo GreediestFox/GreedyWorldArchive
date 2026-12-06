@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
-import { ABILITY_NAMES, ALIGNMENTS, CLASSES, SKILLS, SPELL_LEVELS, classPreset, proficiencyBonus } from "@/lib/dnd";
+import { ABILITY_NAMES, ALIGNMENTS, CLASSES, SKILLS, SPELL_LEVELS, classPreset, proficiencyBonus } from "@/modules/characters/dnd";
 import { ABILITIES, abilityMod, signed, type Ability, type Attack, type Character } from "@/lib/types";
 import { createCharacter, updateCharacterSheet, type FormState } from "./actions";
 

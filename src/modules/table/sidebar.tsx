@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { initials, type ChatMessage, type Grid, type LiveChoice, type PartyMember, type Token } from "@/lib/live";
+import { initials, type ChatMessage, type Grid, type LiveChoice, type PartyMember, type Token } from "@/modules/table/live";
 import { ABILITIES, abilityModifier, type Ability, type Character } from "@/lib/types";
 
 const ABILITY_NAMES: Record<Ability, string> = {

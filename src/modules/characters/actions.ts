@@ -3,11 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { cleanPlayPatch, sheetFromForm } from "@/lib/character-input";
+import { cleanPlayPatch, sheetFromForm } from "@/modules/characters/character-input";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import type { Character } from "@/lib/types";
 
-export type FormState = { error?: string; ok?: boolean };
+import type { FormState } from "@/lib/form-state";
+
+export type { FormState };
 
 // Row Level Security decides who may write a character (its owner or the
 // GM); these actions shape the input and report errors.

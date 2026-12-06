@@ -4,7 +4,7 @@ import type { Campaign, Role } from "@/lib/types";
 
 export type Member = { user_id: string; role: Role; profiles: { display_name: string } | null };
 
-/** Loads the campaign and its members for a library page, or 404s. */
+/** Loads the campaign and its members for any campaign page, or 404s. */
 export async function loadCampaign(campaignId: string, next: string) {
   const { supabase, userId } = await requireUser(next);
   const [campaignRes, membersRes] = await Promise.all([

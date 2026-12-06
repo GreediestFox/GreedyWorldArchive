@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { parseTags } from "@/lib/files";
+import { parseTags } from "@/modules/library/files";
 import { createClient } from "@/lib/supabase/client";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { FILE_KINDS, type FileKind } from "@/lib/types";

@@ -6,11 +6,11 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import {
   ABILITY_NAMES, CONDITIONS, SKILLS, SPELL_LEVELS, applyHp, carriedWeight, initiative,
   initials, passivePerception, proficiencyBonus, saveBonus, skillBonus, spellAttack, spellSaveDc,
-} from "@/lib/dnd";
+} from "@/modules/characters/dnd";
 import { createClient } from "@/lib/supabase/client";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { ABILITIES, abilityMod, signed, type Ability, type Character, type Currency, type InventoryItem } from "@/lib/types";
-import { deleteCharacter, patchCharacter, setCharacterToken } from "../actions";
+import { deleteCharacter, patchCharacter, setCharacterToken } from "./actions";
 
 const SHORT: Record<Ability, string> = { str: "STR", dex: "DEX", con: "CON", int: "INT", wis: "WIS", cha: "CHA" };
 

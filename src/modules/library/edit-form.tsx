@@ -2,8 +2,8 @@
 
 import { useActionState } from "react";
 import { FILE_KINDS, type CampaignFile } from "@/lib/types";
-import type { FormState } from "../../actions";
-import { updateFileDetails } from "../actions";
+import type { FormState } from "@/lib/form-state";
+import { updateFileDetails } from "./actions";
 
 export function EditFileForm({ file, isGm }: { file: CampaignFile; isGm: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(

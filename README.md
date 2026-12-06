@@ -51,6 +51,10 @@ Security (see `supabase/migrations/0001_init.sql`), not only in the UI.
    `https://<your-vercel-domain>/auth/confirm` to **Redirect URLs**.
 4. In **Project Settings > API Keys**, copy the project URL and the
    **publishable** key.
+5. Supabase's built-in mailer only sends to your own project team and only a
+   few emails an hour. Until you set up your own SMTP (Authentication > Emails),
+   turn off **Authentication > Sign In / Providers > Email > Confirm email** so
+   friends can sign up straight away.
 
 ## Run locally
 
@@ -66,17 +70,56 @@ npm run dev                  # http://localhost:3000
 2. Add the two environment variables from `.env.example`.
 3. Deploy, then add the Vercel URL to Supabase's Site URL and Redirect URLs.
 
+Every push to `main` updates the live site. Every other branch and pull
+request gets its own **preview URL** (shown on the pull request), so a new
+feature can be tried before it is merged. Previews use the same Supabase
+project, so run a branch's new migrations there before trying it.
+
+## Modules
+
+Each feature of a campaign is a module, kept in its own folder:
+
+```
+src/modules/
+  index.ts          the list of modules (order = order on the campaign page)
+  types.ts          what a module provides (CampaignModule)
+  library/          uploads, maps, handouts, file pages      0001, 0002
+  lore/             lore entries                             0001
+  characters/       character sheets                         0001, 0005
+  table/            the live session                         0006
+  bestiary/         creatures and stat blocks                0007
+```
+
+A module folder holds its pages (`pages/`), server actions, components,
+helpers and a `module.ts` that says:
+
+- `name`, `blurb`: what it is;
+- `path`: its own page under `/campaigns/<id>/`, shown as a button in the
+  campaign header;
+- `Panel`: an optional section on the campaign home page that loads its own data;
+- `migrations`: which files in `supabase/migrations/` it needs.
+
+The files under `src/app/campaigns/[id]/<path>/` are one-line routes that
+point at the module's pages, because Next.js needs its routes in `src/app/`.
+
+**Add a module:** create `src/modules/<name>/` with a `module.ts`, add a route
+file per page, add its SQL as the next numbered migration, and list it in
+`src/modules/index.ts`. **Switch one off:** remove it from that list.
+
+Shared code stays outside the modules: `src/lib/` (Supabase clients,
+`requireUser`, `loadCampaign`, the database types) and `src/components/`.
+A module may import another module's helpers (the table uses the library's
+file previews, for example), but never its pages.
+
 ## Project layout
 
 ```
-src/app/                         pages and server actions
-  login/                         log in and sign up
-  auth/confirm/                  email confirmation link target
-  campaigns/                     your campaigns, create / join
-  campaigns/[id]/                maps, lore, files, characters
-  campaigns/[id]/characters/[characterId]/   character sheet
-src/components/upload-form.tsx   browser-to-Storage upload
-src/lib/supabase/                Supabase clients (server, browser, proxy)
+src/app/                         routes: login, campaigns, campaign home
+  campaigns/[id]/page.tsx        campaign home: header + each module's panel
+  campaigns/[id]/<module>/       one-line routes into src/modules/
+src/modules/                     the features (see Modules)
+src/components/                  shared UI (user menu, visibility badge)
+src/lib/                         Supabase clients, auth, campaign loader, types
 src/proxy.ts                     refreshes the login session on each request
 supabase/migrations/             database schema and security rules
 ```
