@@ -20,5 +20,5 @@ export async function loadCampaign(campaignId: string, next: string) {
   const members = membersRes.data ?? [];
   const isGm = members.some((m) => m.user_id === userId && m.role === "gm");
   const nameOf = (uid: string) => members.find((m) => m.user_id === uid)?.profiles?.display_name || "Unknown";
-  return { supabase, userId, campaign, isGm, nameOf };
+  return { supabase, userId, campaign, isGm, nameOf, members };
 }

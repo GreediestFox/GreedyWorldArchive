@@ -89,6 +89,14 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
         <p className="eyebrow">{isGm ? "You are the GM" : "You are a player"}</p>
         <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">{campaign.name}</h1>
         {campaign.description && <p className="text-muted">{campaign.description}</p>}
+        <div className="pt-1">
+          <Link href={`/campaigns/${campaign.id}/session`} className="btn">
+            {isGm ? "Open the table" : "Join the table"}
+          </Link>
+          <Link href={`/campaigns/${campaign.id}/bestiary`} className="btn-ghost ml-3">
+            Bestiary
+          </Link>
+        </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
           <span>
             Party:{" "}

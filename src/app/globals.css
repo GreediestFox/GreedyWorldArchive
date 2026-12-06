@@ -224,6 +224,22 @@ h1 em {
   }
 }
 
+/* live session: a ping spreads out from where someone clicked */
+@keyframes ping-ring {
+  from {
+    transform: scale(0.2);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.ping-ring {
+  border-style: solid;
+  animation: ping-ring 1.2s ease-out 2 both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
