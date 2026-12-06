@@ -25,6 +25,7 @@ export function ChatPanel({
   member,
   meId,
   isGm,
+  readOnly = false,
   toGm,
   setToGm,
   onSend,
@@ -34,6 +35,7 @@ export function ChatPanel({
   member: (id: string) => PartyMember | undefined;
   meId: string;
   isGm: boolean;
+  readOnly?: boolean;
   toGm: boolean;
   setToGm: (v: boolean) => void;
   onSend: (text: string) => Promise<boolean>;
@@ -77,6 +79,9 @@ export function ChatPanel({
         ))}
       </div>
 
+      {readOnly ? (
+        <p className="border-t border-white/10 p-3 text-sm text-muted">Observing: you can read the chat, not write or roll.</p>
+      ) : (
       <div className="space-y-2 border-t border-white/10 p-3">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Quick dice">
           {[4, 6, 8, 10, 12, 20, 100].map((d) => (
@@ -121,6 +126,7 @@ export function ChatPanel({
           </label>
         )}
       </div>
+      )}
     </div>
   );
 }
@@ -197,6 +203,7 @@ export function PartyPanel({
   member,
   meId,
   isGm,
+  readOnly = false,
   mapShown,
   tokens,
   onRoll,
@@ -208,6 +215,7 @@ export function PartyPanel({
   member: (id: string) => PartyMember | undefined;
   meId: string;
   isGm: boolean;
+  readOnly?: boolean;
   mapShown: boolean;
   tokens: Token[];
   onRoll: RollFn;
@@ -225,7 +233,7 @@ export function PartyPanel({
     <div className="h-full space-y-3 overflow-y-auto p-3">
       {characters.map((c) => {
         const mine = c.owner_id === meId;
-        const canEdit = mine || isGm;
+        const canEdit = !readOnly && (mine || isGm);
         const owner = member(c.owner_id);
         const ratio = c.hp_max > 0 ? Math.max(0, Math.min(1, c.hp_current / c.hp_max)) : 0;
         const onMap = tokens.some((t) => t.character_id === c.id);
@@ -274,8 +282,9 @@ export function PartyPanel({
                     <button
                       key={a}
                       type="button"
-                      className="border border-white/10 bg-black/40 py-1 text-center hover:border-crimson"
-                      title={`Roll a ${ABILITY_NAMES[a]} check`}
+                      disabled={readOnly}
+                      className="border border-white/10 bg-black/40 py-1 text-center enabled:hover:border-crimson"
+                      title={readOnly ? ABILITY_NAMES[a] : `Roll a ${ABILITY_NAMES[a]} check`}
                       onClick={() => onRoll(`1d20${mod === "+0" ? "" : mod}`, `${c.name}: ${ABILITY_NAMES[a]} check`)}
                     >
                       <span className="block font-sc text-[0.7rem] uppercase tracking-[0.1em] text-muted">{a}</span>

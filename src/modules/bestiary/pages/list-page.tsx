@@ -15,7 +15,7 @@ async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bes
   const q = one(sp.q).trim().slice(0, 100);
   const role = one(sp.role) === "npc" ? "npc" : one(sp.role) === "enemy" ? "enemy" : "all";
   const base = `/campaigns/${id}/bestiary`;
-  const { supabase, campaign, isGm } = await loadCampaign(id, base);
+  const { supabase, campaign, isGm, isObserver, seesAll } = await loadCampaign(id, base);
 
   const { data } = await supabase.from("creatures").select("*").eq("campaign_id", id).order("name").returns<Creature[]>();
   const all = data ?? [];
@@ -50,7 +50,9 @@ async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bes
         <p className="eyebrow">Bestiary</p>
         <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">Enemies and NPCs</h1>
         <p className="text-muted">
-          {isGm
+          {isObserver
+            ? "Every sheet in the bestiary, shared or not. You are observing, so nothing can be changed here."
+            : isGm
             ? "Stat blocks and tokens for everything your players might meet. Only you see them unless you share a sheet."
             : "The sheets your GM has shared with the party."}
         </p>
@@ -95,7 +97,7 @@ async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bes
                     <span className="chip text-muted">HP {c.hp_max}</span>
                     {c.challenge && <span className="chip text-muted">CR {c.challenge.split(" ")[0]}</span>}
                     <span className={`chip ${c.role === "npc" ? "text-[#4fb3d9]" : "text-accent"}`}>{c.role === "npc" ? "NPC" : "Enemy"}</span>
-                    {isGm && c.visible_to_players && <span className="chip border-[#5fd37a66] text-[#5fd37a]">Shared</span>}
+                    {seesAll && c.visible_to_players && <span className="chip border-[#5fd37a66] text-[#5fd37a]">Shared</span>}
                   </span>
                 </span>
               </Link>

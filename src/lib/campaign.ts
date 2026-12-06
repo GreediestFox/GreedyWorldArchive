@@ -18,7 +18,12 @@ export async function loadCampaign(campaignId: string, next: string) {
   const campaign = campaignRes.data;
   if (!campaign) notFound();
   const members = membersRes.data ?? [];
-  const isGm = members.some((m) => m.user_id === userId && m.role === "gm");
+  const role: Role | null = members.find((m) => m.user_id === userId)?.role ?? null;
+  const isGm = role === "gm";
+  // The GM's tablet: reads everything the GM reads, changes nothing.
+  const isObserver = role === "observer";
+  // GMs and observers see hidden things, so they get the "GM only" badges.
+  const seesAll = isGm || isObserver;
   const nameOf = (uid: string) => members.find((m) => m.user_id === uid)?.profiles?.display_name || "Unknown";
-  return { supabase, userId, campaign, isGm, nameOf, members };
+  return { supabase, userId, campaign, role, isGm, isObserver, seesAll, nameOf, members };
 }

@@ -32,7 +32,7 @@ function groupOf(f: CampaignFile): LiveChoice["group"] | null {
 
 async function Table({ params }: PageProps<"/campaigns/[id]/session">) {
   const { id } = await params;
-  const { supabase, userId, campaign, isGm, members } = await loadCampaign(id, `/campaigns/${id}/session`);
+  const { supabase, userId, campaign, isGm, isObserver, members } = await loadCampaign(id, `/campaigns/${id}/session`);
 
   const [sessionRes, contentRes, charactersRes, chatRes, filesRes, loreRes] = await Promise.all([
     supabase.from("live_sessions").select("*").eq("campaign_id", id).maybeSingle<LiveSession>(),
@@ -90,7 +90,9 @@ async function Table({ params }: PageProps<"/campaigns/[id]/session">) {
     choices.push({ type: "lore", id: l.id, title: l.title, group: "Lore", detail: "Lore entry", shared: l.visible_to_players, tags: [] });
   }
 
+  // Observers watch; they are not part of the party.
   const party: PartyMember[] = members
+    .filter((m) => m.role !== "observer")
     .map((m) => ({
       id: m.user_id,
       name: m.profiles?.display_name || "Unknown",
@@ -98,13 +100,19 @@ async function Table({ params }: PageProps<"/campaigns/[id]/session">) {
       color: colorFor(m.user_id),
     }))
     .sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === "gm" ? -1 : 1));
-  const me = party.find((p) => p.id === userId) ?? { id: userId, name: "You", role: "player" as const, color: colorFor(userId) };
+  const me: PartyMember = party.find((p) => p.id === userId) ?? {
+    id: userId,
+    name: "You",
+    role: isObserver ? "observer" : "player",
+    color: colorFor(userId),
+  };
 
   return (
     <LiveTable
       campaignId={id}
       campaignName={campaign.name}
       isGm={isGm}
+      readOnly={isObserver}
       me={me}
       party={party}
       initialSession={session}

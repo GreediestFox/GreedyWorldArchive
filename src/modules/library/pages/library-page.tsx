@@ -63,7 +63,7 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
   const { id } = await params;
   const base = `/campaigns/${id}/library`;
   const f = readFilters(await searchParams);
-  const { supabase, userId, campaign, isGm, nameOf } = await loadCampaign(id, base);
+  const { supabase, userId, campaign, isGm, isObserver, seesAll, nameOf } = await loadCampaign(id, base);
 
   // A campaign's library is small enough to load whole and filter here;
   // Row Level Security already hides what players may not see.
@@ -119,12 +119,15 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
         <p className="eyebrow">The archive</p>
         <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">Library</h1>
         <p className="text-muted">
-          {isGm
+          {isObserver
+            ? "Everything in this campaign's archive, shared or not. You are observing, so nothing can be changed here."
+            : isGm
             ? "Regional maps, battlemaps and lore for this campaign. Players only see what you share."
             : "Maps, battlemaps and lore your GM has shared, and the handouts the party uploaded."}
         </p>
       </section>
 
+      {!isObserver && (
       <details className="group" open={all.length === 0}>
         <summary className="btn-ghost cursor-pointer list-none">
           <span className="group-open:hidden">+ Upload files</span>
@@ -138,6 +141,7 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
           />
         </div>
       </details>
+      )}
 
       {error && <p className="text-[#f26457]">Could not load files: {error.message}</p>}
 
@@ -161,7 +165,7 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
           <label className="label" htmlFor="q">Search titles, notes and tags</label>
           <input className="input" id="q" name="q" defaultValue={f.q} placeholder="Northreach, tavern, dragon…" />
         </div>
-        {isGm && (
+        {seesAll && (
           <div>
             <label className="label" htmlFor="show">Visibility</label>
             <select className="input" id="show" name="show" defaultValue={f.show}>
@@ -235,7 +239,7 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
                     </div>
                     {file.description && <p className="line-clamp-2 text-sm text-muted">{file.description}</p>}
                     <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-                      {isGm && (
+                      {seesAll && (
                         <span className={`chip ${file.visible_to_players ? "border-[#5fd37a66] text-[#5fd37a]" : ""}`}>
                           {file.visible_to_players ? "Shared" : "GM only"}
                         </span>

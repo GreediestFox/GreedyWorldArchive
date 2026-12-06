@@ -9,7 +9,7 @@ import { LoreForm } from "./lore-form";
 
 /** Campaign home: lore entries written in the site, plus uploaded lore files. */
 export async function LorePanel({ ctx, number }: { ctx: CampaignContext; number: string }) {
-  const { supabase, userId, campaign, isGm } = ctx;
+  const { supabase, userId, campaign, isGm, seesAll } = ctx;
   const [loreRes, filesRes] = await Promise.all([
     supabase.from("lore_entries").select("*").eq("campaign_id", campaign.id).order("created_at", { ascending: false }).returns<LoreEntry[]>(),
     supabase.from("files").select("*").eq("campaign_id", campaign.id).eq("kind", "lore").order("created_at", { ascending: false }).returns<CampaignFile[]>(),
@@ -28,7 +28,7 @@ export async function LorePanel({ ctx, number }: { ctx: CampaignContext; number:
           <details key={entry.id} className="card border-l-[3px] border-l-crimson">
             <summary className="flex cursor-pointer items-center justify-between gap-2">
               <span className="font-head text-xl font-bold">{entry.title}</span>
-              {isGm && <VisibilityBadge visible={entry.visible_to_players} />}
+              {seesAll && <VisibilityBadge visible={entry.visible_to_players} />}
             </summary>
             <div className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{entry.body}</div>
             {isGm && (
@@ -49,7 +49,7 @@ export async function LorePanel({ ctx, number }: { ctx: CampaignContext; number:
               {f.title}
             </a>
             <span className="flex items-center gap-2 text-sm text-muted">
-              {formatSize(f.size_bytes)} {isGm && <VisibilityBadge visible={f.visible_to_players} />}
+              {formatSize(f.size_bytes)} {seesAll && <VisibilityBadge visible={f.visible_to_players} />}
             </span>
             <FileActions file={f} campaignId={campaign.id} canManage={isGm || f.uploaded_by === userId} isGm={isGm} />
           </div>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
-import type { Role } from "@/lib/types";
+import { ROLE_LABELS, type Role } from "@/lib/types";
 import { CreateCampaignForm, JoinCampaignForm } from "./campaign-forms";
 
 type Row = { role: Role; campaigns: { id: string; name: string; description: string } | null };
@@ -28,7 +28,7 @@ async function CampaignList() {
             <Link href={`/campaigns/${c.id}`} className="card block hover:border-accent">
               <div className="flex items-center justify-between">
                 <span className="font-head text-2xl font-bold">{c.name}</span>
-                <span className="chip text-accent">{role === "gm" ? "GM" : "Player"}</span>
+                <span className="chip text-accent">{ROLE_LABELS[role]}</span>
               </div>
               {c.description && <p className="mt-1 text-sm text-muted">{c.description}</p>}
             </Link>

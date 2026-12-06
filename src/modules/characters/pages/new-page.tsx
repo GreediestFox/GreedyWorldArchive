@@ -6,9 +6,13 @@ import { CharacterSheetForm } from "../sheet-form";
 
 async function NewContent({ params }: PageProps<"/campaigns/[id]/characters/new">) {
   const { id } = await params;
-  const { supabase } = await requireUser(`/campaigns/${id}/characters/new`);
-  const { data: campaign } = await supabase.from("campaigns").select("name").eq("id", id).maybeSingle();
-  if (!campaign) notFound();
+  const { supabase, userId } = await requireUser(`/campaigns/${id}/characters/new`);
+  const [{ data: campaign }, { data: me }] = await Promise.all([
+    supabase.from("campaigns").select("name").eq("id", id).maybeSingle(),
+    supabase.from("campaign_members").select("role").eq("campaign_id", id).eq("user_id", userId).maybeSingle(),
+  ]);
+  // Observers only look.
+  if (!campaign || !me || me.role === "observer") notFound();
 
   return (
     <div className="space-y-6">

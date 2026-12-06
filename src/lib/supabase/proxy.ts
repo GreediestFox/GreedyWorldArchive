@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseKey, supabaseUrl } from "./env";
 
-const PROTECTED_PREFIXES = ["/campaigns"];
+const PROTECTED_PREFIXES = ["/campaigns", "/gm"];
 
 /**
  * Refreshes the Supabase session cookie on every request and sends signed-out
