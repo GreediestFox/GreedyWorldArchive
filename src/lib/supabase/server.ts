@@ -1,10 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { supabaseKey, supabaseUrl } from "./env";
 
 /** Supabase client for Server Components, Server Actions and Route Handlers. */
 export async function createClient() {
   const cookieStore = await cookies();
+  // The auth client reads the clock (token expiry); tell Next.js this is
+  // request-time work so Cache Components doesn't try to prerender it.
+  await io();
 
   return createServerClient(supabaseUrl(), supabaseKey(), {
     cookies: {
