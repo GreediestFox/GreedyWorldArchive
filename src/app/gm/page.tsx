@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CreateCampaignForm } from "@/app/campaigns/campaign-forms";
+import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import type { Role } from "@/lib/types";
 
@@ -17,6 +18,7 @@ type Row = {
 };
 
 async function GmCampaigns() {
+  const t = await getT();
   const { supabase, userId } = await requireUser("/gm");
   const { data, error } = await supabase
     .from("campaign_members")
@@ -26,13 +28,13 @@ async function GmCampaigns() {
     .order("joined_at", { ascending: false })
     .returns<Row[]>();
 
-  if (error) return <p className="text-[#f26457]">Could not load campaigns: {error.message}</p>;
+  if (error) return <p className="text-[#f26457]">{t("Could not load campaigns: {error}", { error: error.message })}</p>;
   const campaigns = (data ?? []).flatMap((r) => (r.campaigns ? [r.campaigns] : []));
   if (!campaigns.length) {
     return (
       <p className="text-muted">
-        You are not the GM of any campaign yet. Start one below, or go back to the{" "}
-        <Link href="/campaigns" className="text-accent underline">player side</Link>.
+        {t("You are not the GM of any campaign yet. Start one below, or go back to the")}{" "}
+        <Link href="/campaigns" className="text-accent underline">{t("player side")}</Link>.
       </p>
     );
   }
@@ -47,15 +49,15 @@ async function GmCampaigns() {
               <Link href={`/gm/${c.id}`} className="font-head text-2xl font-bold hover:text-accent">{c.name}</Link>
               {c.description && <p className="mt-1 text-sm text-muted">{c.description}</p>}
               <p className="mt-1 text-sm text-muted">
-                {count("player")} {count("player") === 1 ? "player" : "players"}
-                {count("observer") > 0 && ` · ${count("observer")} observing`}
-                {count("gm") > 1 && ` · ${count("gm")} GMs`}
+                {count("player") === 1 ? t("1 player") : t("{n} players", { n: count("player") })}
+                {count("observer") > 0 && ` · ${t("{n} observing", { n: count("observer") })}`}
+                {count("gm") > 1 && ` · ${t("{n} GMs", { n: count("gm") })}`}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link href={`/gm/${c.id}`} className="btn">Manage</Link>
-              <Link href={`/campaigns/${c.id}/session`} className="btn-ghost">Open the table</Link>
-              <Link href={`/campaigns/${c.id}`} className="btn-ghost">Player side</Link>
+              <Link href={`/gm/${c.id}`} className="btn">{t("Manage")}</Link>
+              <Link href={`/campaigns/${c.id}/session`} className="btn-ghost">{t("Open the table")}</Link>
+              <Link href={`/campaigns/${c.id}`} className="btn-ghost">{t("Player side")}</Link>
             </div>
           </li>
         );
@@ -64,15 +66,16 @@ async function GmCampaigns() {
   );
 }
 
-export default function GmHome() {
+export default async function GmHome() {
+  const t = await getT();
   return (
     <div className="space-y-8">
       <div className="page-hero -mx-5 -mt-10 px-5 pt-10 text-center">
-        <p className="eyebrow">GM side</p>
-        <h1 className="text-[clamp(2.5rem,7vw,4.5rem)] font-bold">Behind the screen</h1>
-        <p className="text-muted">The campaigns you run: invite codes, members, observers and session notes.</p>
+        <p className="eyebrow">{t("GM side")}</p>
+        <h1 className="text-[clamp(2.5rem,7vw,4.5rem)] font-bold">{t("Behind the screen")}</h1>
+        <p className="text-muted">{t("The campaigns you run: invite codes, members, observers and session notes.")}</p>
       </div>
-      <Suspense fallback={<p className="text-muted">Loading campaigns…</p>}>
+      <Suspense fallback={<p className="text-muted">{t("Loading campaigns…")}</p>}>
         <GmCampaigns />
       </Suspense>
       <div className="max-w-xl">

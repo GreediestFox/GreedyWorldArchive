@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { parseTags } from "@/modules/library/files";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
@@ -19,9 +20,9 @@ export async function updateFileDetails(
 ): Promise<FormState> {
   const { supabase } = await requireUser();
   const title = String(formData.get("title") ?? "").trim();
-  if (!title) return { error: "The file needs a title." };
+  if (!title) return { error: (await getT())("The file needs a title.") };
   const kind = formData.get("kind");
-  if (!isFileKind(kind)) return { error: "Choose a type." };
+  if (!isFileKind(kind)) return { error: (await getT())("Choose a type.") };
 
   const changes: Record<string, unknown> = {
     title: title.slice(0, 200),
@@ -37,7 +38,7 @@ export async function updateFileDetails(
 
   const { data, error } = await supabase.from("files").update(changes).eq("id", fileId).select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "Only the GM or the uploader can change this file." };
+  if (!data?.length) return { error: (await getT())("Only the GM or the uploader can change this file.") };
   revalidatePath(`/campaigns/${campaignId}`, "layout");
   return { ok: true };
 }

@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/client";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { ABILITIES, abilityMod, signed, type Ability, type Character, type Currency, type InventoryItem } from "@/lib/types";
 import { deleteCharacter, patchCharacter, setCharacterToken } from "./actions";
+import { useT } from "@/i18n/client";
 
 const SHORT: Record<Ability, string> = { str: "STR", dex: "DEX", con: "CON", int: "INT", wis: "WIS", cha: "CHA" };
 
@@ -68,6 +69,7 @@ export function CharacterSheet({
   ownerName: string;
   tokenUrl: string | null;
 }) {
+  const t = useT();
   const uid = useId();
   const router = useRouter();
   const [c, setC] = useState(initial);
@@ -158,43 +160,43 @@ export function CharacterSheet({
         <TokenPicture c={c} url={tokenUrl} canEdit={canEdit} onDone={() => router.refresh()} />
         <div className="min-w-0 flex-1">
           <p className="eyebrow">
-            {[c.ancestry, c.class_name, c.subclass && `(${c.subclass})`].filter(Boolean).join(" ") || "Adventurer"} · Level {c.level}
+            {[c.ancestry, t(c.class_name), c.subclass && `(${c.subclass})`].filter(Boolean).join(" ") || t("Adventurer")} {t("· Level")} {c.level}
           </p>
           <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{c.name}</h1>
           <p className="mt-1 text-sm text-muted">
-            {[c.background, c.alignment].filter(Boolean).join(" · ")}
-            {(c.background || c.alignment) && " · "}played by {ownerName}
+            {[c.background, t(c.alignment)].filter(Boolean).join(" · ")}
+            {(c.background || c.alignment) && " · "}{t("played by")} {ownerName}
           </p>
         </div>
         {canEdit && (
           <div className="flex gap-2">
-            <Link href={`/campaigns/${campaignId}/characters/${c.id}/edit`} className="btn-ghost">Edit sheet</Link>
+            <Link href={`/campaigns/${campaignId}/characters/${c.id}/edit`} className="btn-ghost">{t("Edit sheet")}</Link>
             <form
               action={deleteCharacter.bind(null, campaignId, c.id)}
               onSubmit={(e) => {
-                if (!window.confirm(`Delete ${c.name} for good?`)) e.preventDefault();
+                if (!window.confirm(t("Delete {name} for good?", { name: c.name }))) e.preventDefault();
               }}
             >
-              <button className="btn-ghost btn-danger">Delete</button>
+              <button className="btn-ghost btn-danger">{t("Delete")}</button>
             </form>
           </div>
         )}
       </div>
 
-      {readOnly && <p className="text-sm text-muted">You are viewing {ownerName}&apos;s character. Only they (or the GM) can change it.</p>}
+      {readOnly && <p className="text-sm text-muted">{t("You are viewing")} {ownerName}{t("'s character. Only they (or the GM) can change it.")}</p>}
       {error && <p className="border border-crimson bg-black/40 px-3 py-2 text-[#f26457]">{error}</p>}
 
       {/* Quick stats */}
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-        <Stat label="Armor" value={c.armor_class} />
-        <button type="button" onClick={() => roll("Initiative", initiative(c))} className="text-left" title="Roll initiative">
-          <Stat label="Initiative" value={signed(initiative(c))} />
+        <Stat label={t("Armor")} value={c.armor_class} />
+        <button type="button" onClick={() => roll(t("Initiative"), initiative(c))} className="text-left" title={t("Roll initiative")}>
+          <Stat label={t("Initiative")} value={signed(initiative(c))} />
         </button>
-        <Stat label="Speed" value={`${c.speed} ft`} />
-        <Stat label="Proficiency" value={signed(prof)} />
-        <Stat label="Passive Perc." value={passivePerception(c)} />
-        {dc !== null && <Stat label="Spell DC" value={dc} />}
-        {atk !== null && <Stat label="Spell attack" value={signed(atk)} />}
+        <Stat label={t("Speed")} value={`${c.speed} ft`} />
+        <Stat label={t("Proficiency")} value={signed(prof)} />
+        <Stat label={t("Passive Perc.")} value={passivePerception(c)} />
+        {dc !== null && <Stat label={t("Spell DC")} value={dc} />}
+        {atk !== null && <Stat label={t("Spell attack")} value={signed(atk)} />}
         <button
           type="button"
           disabled={readOnly}
@@ -202,7 +204,7 @@ export function CharacterSheet({
           className={`border px-3 py-2 text-center transition ${c.inspiration ? "border-accent bg-crimson/40 shadow-[0_0_20px_var(--glow)]" : "border-border bg-black/30"}`}
           aria-pressed={c.inspiration}
         >
-          <div className="label mb-0">Inspiration</div>
+          <div className="label mb-0">{t("Inspiration")}</div>
           <div className="font-head text-2xl font-bold">{c.inspiration ? "✦" : "—"}</div>
         </button>
       </div>
@@ -212,14 +214,14 @@ export function CharacterSheet({
         <div className="space-y-6">
           <section className="card space-y-4">
             <div className="flex items-baseline justify-between">
-              <h2 className="text-2xl font-bold">Hit points</h2>
-              {saving && <span className="text-sm text-muted">Saving…</span>}
+              <h2 className="text-2xl font-bold">{t("Hit points")}</h2>
+              {saving && <span className="text-sm text-muted">{t("Saving…")}</span>}
             </div>
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="font-head text-5xl font-bold" data-testid="hp-current">{c.hp_current}</span>
                 <span className="text-2xl text-muted">/ {c.hp_max}</span>
-                {c.hp_temp > 0 && <span className="chip border-[#6fa8dc] text-[#9cc7ef]">+{c.hp_temp} temp</span>}
+                {c.hp_temp > 0 && <span className="chip border-[#6fa8dc] text-[#9cc7ef]">+{c.hp_temp} {t("temp")}</span>}
               </div>
               <div className="mt-2 h-2 w-full bg-black/50">
                 <div className="h-full bg-crimson transition-all" style={{ width: `${hpPct}%` }} />
@@ -227,7 +229,7 @@ export function CharacterSheet({
             </div>
             {canEdit && (
               <div className="flex flex-wrap items-center gap-2">
-                <label className="sr-only" htmlFor={`${uid}-amt`}>Amount</label>
+                <label className="sr-only" htmlFor={`${uid}-amt`}>{t("Amount")}</label>
                 <input
                   id={`${uid}-amt`}
                   className="input w-24 text-center"
@@ -238,40 +240,40 @@ export function CharacterSheet({
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                 />
-                <button type="button" className="btn-ghost btn-danger" disabled={!(amountN > 0)} onClick={() => hp(-amountN)}>Damage</button>
-                <button type="button" className="btn-ghost" disabled={!(amountN > 0)} onClick={() => hp(amountN)}>Heal</button>
+                <button type="button" className="btn-ghost btn-danger" disabled={!(amountN > 0)} onClick={() => hp(-amountN)}>{t("Damage")}</button>
+                <button type="button" className="btn-ghost" disabled={!(amountN > 0)} onClick={() => hp(amountN)}>{t("Heal")}</button>
                 <button type="button" className="btn-ghost" disabled={!(amountN >= 0) || amount === ""} onClick={() => { save({ hp_temp: amountN }); setAmount(""); }}>
-                  Set temp
+                  {t("Set temp")}
                 </button>
               </div>
             )}
             {c.hp_current === 0 && (
               <div className="space-y-1 border border-crimson/60 bg-black/30 p-3">
-                <p className="label">Death saves</p>
+                <p className="label">{t("Death saves")}</p>
                 <div className="flex items-center gap-3 text-sm">
-                  <span className="w-20">Successes</span>
-                  <Pips total={3} filled={c.death_saves.successes} disabled={readOnly} label="Success" tone="green"
+                  <span className="w-20">{t("Successes")}</span>
+                  <Pips total={3} filled={c.death_saves.successes} disabled={readOnly} label={t("Success")} tone="green"
                     onSet={(n) => save({ death_saves: { ...c.death_saves, successes: n } })} />
                 </div>
                 <div className="flex items-center gap-3 text-sm">
-                  <span className="w-20">Failures</span>
-                  <Pips total={3} filled={c.death_saves.failures} disabled={readOnly} label="Failure"
+                  <span className="w-20">{t("Failures")}</span>
+                  <Pips total={3} filled={c.death_saves.failures} disabled={readOnly} label={t("Failure")}
                     onSet={(n) => save({ death_saves: { ...c.death_saves, failures: n } })} />
                 </div>
               </div>
             )}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
               <span>
-                Hit dice: <strong>{c.level - c.hit_dice_used}</strong> / {c.level} d{c.hit_die}
+                {t("Hit dice:")} <strong>{c.level - c.hit_dice_used}</strong> / {c.level} d{c.hit_die}
               </span>
               {canEdit && (
                 <span className="flex gap-2">
                   <button type="button" className="btn-ghost px-3 py-1 text-sm" disabled={c.hit_dice_used >= c.level}
                     onClick={() => save({ hit_dice_used: c.hit_dice_used + 1 })}>
-                    Spend one
+                    {t("Spend one")}
                   </button>
-                  <button type="button" className="btn-ghost px-3 py-1 text-sm" onClick={longRest} title="Full HP, regain half your hit dice and all spell slots">
-                    Long rest
+                  <button type="button" className="btn-ghost px-3 py-1 text-sm" onClick={longRest} title={t("Full HP, regain half your hit dice and all spell slots")}>
+                    {t("Long rest")}
                   </button>
                 </span>
               )}
@@ -279,7 +281,7 @@ export function CharacterSheet({
           </section>
 
           <section className="card space-y-3">
-            <h2 className="text-2xl font-bold">Conditions</h2>
+            <h2 className="text-2xl font-bold">{t("Conditions")}</h2>
             <div className="flex flex-wrap gap-1.5">
               {(readOnly ? c.conditions : CONDITIONS).map((cond) => {
                 const on = c.conditions.includes(cond);
@@ -292,17 +294,17 @@ export function CharacterSheet({
                     onClick={() => save({ conditions: on ? c.conditions.filter((x) => x !== cond) : [...c.conditions, cond] })}
                     className={`chip transition ${on ? "border-accent bg-crimson/50 text-white" : "text-muted hover:text-foreground"}`}
                   >
-                    {cond}
+                    {t(cond)}
                   </button>
                 );
               })}
-              {readOnly && c.conditions.length === 0 && <span className="text-sm text-muted">None</span>}
+              {readOnly && c.conditions.length === 0 && <span className="text-sm text-muted">{t("None")}</span>}
             </div>
           </section>
 
           <section className="card space-y-3">
-            <h2 className="text-2xl font-bold">Abilities</h2>
-            <p className="text-sm text-muted">Click to roll a check or a save.</p>
+            <h2 className="text-2xl font-bold">{t("Abilities")}</h2>
+            <p className="text-sm text-muted">{t("Click to roll a check or a save.")}</p>
             <div className="grid grid-cols-3 gap-2">
               {ABILITIES.map((a) => {
                 const score = c.abilities?.[a] ?? 10;
@@ -311,18 +313,18 @@ export function CharacterSheet({
                 const profSave = c.save_proficiencies?.includes(a);
                 return (
                   <div key={a} className="border border-border border-t-2 border-t-crimson bg-black/30 p-2 text-center">
-                    <button type="button" className="w-full" onClick={() => roll(`${ABILITY_NAMES[a]} check`, mod)} title={`Roll a ${ABILITY_NAMES[a]} check`}>
-                      <div className="label mb-0">{SHORT[a]}</div>
+                    <button type="button" className="w-full" onClick={() => roll(t("{ability} check", { ability: t(ABILITY_NAMES[a]) }), mod)} title={t("Roll a {ability} check", { ability: t(ABILITY_NAMES[a]) })}>
+                      <div className="label mb-0">{t(SHORT[a])}</div>
                       <div className="font-head text-3xl font-bold leading-tight text-accent">{signed(mod)}</div>
                       <div className="text-sm text-muted">{score}</div>
                     </button>
                     <button
                       type="button"
-                      onClick={() => roll(`${ABILITY_NAMES[a]} save`, save_)}
+                      onClick={() => roll(t("{ability} save", { ability: t(ABILITY_NAMES[a]) }), save_)}
                       className={`mt-1 w-full border-t border-border pt-1 text-sm ${profSave ? "text-foreground" : "text-muted"}`}
-                      title={`Roll a ${ABILITY_NAMES[a]} saving throw`}
+                      title={t("Roll a {ability} saving throw", { ability: t(ABILITY_NAMES[a]) })}
                     >
-                      {profSave ? "◆" : "◇"} Save {signed(save_)}
+                      {profSave ? "◆" : "◇"} {t("Save {mod}", { mod: signed(save_) })}
                     </button>
                   </div>
                 );
@@ -331,20 +333,20 @@ export function CharacterSheet({
           </section>
 
           <section className="card space-y-2">
-            <h2 className="text-2xl font-bold">Skills</h2>
+            <h2 className="text-2xl font-bold">{t("Skills")}</h2>
             <ul className="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-1">
               {SKILLS.map((s) => {
                 const rank = c.skills?.[s.key] ?? 0;
                 const b = skillBonus(c, s.key, s.ability);
                 return (
                   <li key={s.key}>
-                    <button type="button" onClick={() => roll(s.name, b)} className="flex w-full items-center gap-2 px-1 py-0.5 text-left hover:bg-crimson/20">
-                      <span className={rank ? "text-accent" : "text-muted"} title={rank === 2 ? "Expertise" : rank ? "Proficient" : "Not proficient"}>
+                    <button type="button" onClick={() => roll(t(s.name), b)} className="flex w-full items-center gap-2 px-1 py-0.5 text-left hover:bg-crimson/20">
+                      <span className={rank ? "text-accent" : "text-muted"} title={rank === 2 ? t("Expertise") : rank ? t("Proficient") : t("Not proficient")}>
                         {rank === 2 ? "◆◆" : rank ? "◆" : "◇"}
                       </span>
                       <span className="w-9 text-right font-sc">{signed(b)}</span>
-                      <span>{s.name}</span>
-                      <span className="ml-auto text-xs text-muted">{SHORT[s.ability]}</span>
+                      <span>{t(s.name)}</span>
+                      <span className="ml-auto text-xs text-muted">{t(SHORT[s.ability])}</span>
                     </button>
                   </li>
                 );
@@ -356,8 +358,8 @@ export function CharacterSheet({
         {/* Right column: rolls, attacks, inventory, spells, text */}
         <div className="space-y-6">
           <section className="card space-y-2" aria-live="polite">
-            <h2 className="text-2xl font-bold">Rolls</h2>
-            {rolls.length === 0 && <p className="text-sm text-muted">Click an ability, save, skill or attack to roll a d20.</p>}
+            <h2 className="text-2xl font-bold">{t("Rolls")}</h2>
+            {rolls.length === 0 && <p className="text-sm text-muted">{t("Click an ability, save, skill or attack to roll a d20.")}</p>}
             <ul className="space-y-1">
               {rolls.map((r, i) => (
                 <li key={r.id} className={`flex items-baseline gap-3 ${i === 0 ? "text-lg" : "text-sm text-muted"}`}>
@@ -366,7 +368,7 @@ export function CharacterSheet({
                   </span>
                   <span>{r.label}</span>
                   <span className="ml-auto text-xs text-muted">
-                    d20 {r.d20}{r.bonus ? ` ${signed(r.bonus)}` : ""}{r.d20 === 20 ? " · natural 20" : r.d20 === 1 ? " · natural 1" : ""}
+                    d20 {r.d20}{r.bonus ? ` ${signed(r.bonus)}` : ""}{r.d20 === 20 ? t(" · natural 20") : r.d20 === 1 ? t(" · natural 1") : ""}
                   </span>
                 </li>
               ))}
@@ -374,8 +376,8 @@ export function CharacterSheet({
           </section>
 
           <section className="card space-y-2">
-            <h2 className="text-2xl font-bold">Attacks</h2>
-            {(c.attacks ?? []).length === 0 && <p className="text-sm text-muted">No attacks yet{canEdit ? ": add them under Edit sheet." : "."}</p>}
+            <h2 className="text-2xl font-bold">{t("Attacks")}</h2>
+            {(c.attacks ?? []).length === 0 && <p className="text-sm text-muted">{t("No attacks yet")}{canEdit ? t(": add them under Edit sheet.") : "."}</p>}
             <ul className="divide-y divide-border">
               {(c.attacks ?? []).map((a) => {
                 const bonus = Number.parseInt(a.bonus, 10);
@@ -385,7 +387,7 @@ export function CharacterSheet({
                     <span className="text-muted">{a.damage}</span>
                     {!Number.isNaN(bonus) && (
                       <button type="button" className="btn-ghost ml-auto px-3 py-0.5 text-sm" onClick={() => roll(`${a.name} attack`, bonus)}>
-                        Hit {signed(bonus)}
+                        {t("Hit")} {signed(bonus)}
                       </button>
                     )}
                   </li>
@@ -396,20 +398,20 @@ export function CharacterSheet({
 
           <section className="card space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-2xl font-bold">Inventory</h2>
+              <h2 className="text-2xl font-bold">{t("Inventory")}</h2>
               <span className={`text-sm ${weight > capacity ? "text-[#f26457]" : "text-muted"}`}>
-                Carrying {Math.round(weight * 10) / 10} / {capacity} lb
+                {t("Carrying")} {Math.round(weight * 10) / 10} / {capacity} {t("lb")}
               </span>
             </div>
-            {inventory.length === 0 && <p className="text-sm text-muted">Nothing carried yet.</p>}
+            {inventory.length === 0 && <p className="text-sm text-muted">{t("Nothing carried yet.")}</p>}
             {inventory.length > 0 && (
               <table className="w-full text-sm">
                 <thead>
                   <tr className="font-sc text-[0.85rem] tracking-[0.1em] text-muted">
-                    <th className="py-1 text-left font-normal">Item</th>
-                    <th className="w-28 py-1 text-center font-normal">Qty</th>
-                    <th className="w-16 py-1 text-right font-normal">lb</th>
-                    <th className="w-12 py-1 text-center font-normal" title="Equipped">Worn</th>
+                    <th className="py-1 text-left font-normal">{t("Item")}</th>
+                    <th className="w-28 py-1 text-center font-normal">{t("Qty")}</th>
+                    <th className="w-16 py-1 text-right font-normal">{t("lb")}</th>
+                    <th className="w-12 py-1 text-center font-normal" title={t("Equipped")}>{t("Worn")}</th>
                     {canEdit && <th className="w-8" />}
                   </tr>
                 </thead>
@@ -423,9 +425,9 @@ export function CharacterSheet({
                       <td className="py-1.5 text-center">
                         {canEdit ? (
                           <span className="inline-flex items-center gap-1">
-                            <button type="button" className="btn-ghost px-2 py-0 text-sm" aria-label={`One less ${it.name}`} disabled={it.qty <= 0} onClick={() => setItem(idx, { qty: it.qty - 1 })}>−</button>
+                            <button type="button" className="btn-ghost px-2 py-0 text-sm" aria-label={t("One less {item}", { item: it.name })} disabled={it.qty <= 0} onClick={() => setItem(idx, { qty: it.qty - 1 })}>−</button>
                             <span className="w-8 text-center">{it.qty}</span>
-                            <button type="button" className="btn-ghost px-2 py-0 text-sm" aria-label={`One more ${it.name}`} onClick={() => setItem(idx, { qty: it.qty + 1 })}>+</button>
+                            <button type="button" className="btn-ghost px-2 py-0 text-sm" aria-label={t("One more {item}", { item: it.name })} onClick={() => setItem(idx, { qty: it.qty + 1 })}>+</button>
                           </span>
                         ) : it.qty}
                       </td>
@@ -435,7 +437,7 @@ export function CharacterSheet({
                       </td>
                       {canEdit && (
                         <td className="py-1.5 text-right">
-                          <button type="button" className="text-muted hover:text-accent" aria-label={`Remove ${it.name}`} onClick={() => save({ inventory: inventory.filter((_, j) => j !== idx) })}>✕</button>
+                          <button type="button" className="text-muted hover:text-accent" aria-label={t("Remove {item}", { item: it.name })} onClick={() => save({ inventory: inventory.filter((_, j) => j !== idx) })}>✕</button>
                         </td>
                       )}
                     </tr>
@@ -449,16 +451,16 @@ export function CharacterSheet({
 
           {(c.spellcasting_ability || Object.keys(c.spell_slots ?? {}).length > 0) && (
             <section className="card space-y-3">
-              <h2 className="text-2xl font-bold">Spells</h2>
+              <h2 className="text-2xl font-bold">{t("Spells")}</h2>
               {Object.keys(c.spell_slots ?? {}).length > 0 && (
                 <div className="space-y-1">
-                  <p className="label">Slots (filled = still available)</p>
+                  <p className="label">{t("Slots (filled = still available)")}</p>
                   {SPELL_LEVELS.filter((l) => c.spell_slots?.[l]).map((l) => {
                     const s = c.spell_slots[l]!;
                     return (
                       <div key={l} className="flex items-center gap-3 text-sm">
-                        <span className="w-16">Level {l}</span>
-                        <Pips total={s.max} filled={s.max - s.used} disabled={readOnly} label={`Level ${l} slot`}
+                        <span className="w-16">{t("Level")} {l}</span>
+                        <Pips total={s.max} filled={s.max - s.used} disabled={readOnly} label={t("Level {n} slot", { n: l })}
                           onSet={(n) => save({ spell_slots: { ...c.spell_slots, [l]: { max: s.max, used: s.max - n } } })} />
                         <span className="text-muted">{s.max - s.used} / {s.max}</span>
                       </div>
@@ -474,13 +476,13 @@ export function CharacterSheet({
             <section className="card grid gap-4 sm:grid-cols-2">
               {c.features && (
                 <div>
-                  <h3 className="text-xl font-bold">Features and traits</h3>
+                  <h3 className="text-xl font-bold">{t("Features and traits")}</h3>
                   <p className="whitespace-pre-wrap text-[0.98rem]">{c.features}</p>
                 </div>
               )}
               {c.proficiencies_text && (
                 <div>
-                  <h3 className="text-xl font-bold">Proficiencies and languages</h3>
+                  <h3 className="text-xl font-bold">{t("Proficiencies and languages")}</h3>
                   <p className="whitespace-pre-wrap text-[0.98rem]">{c.proficiencies_text}</p>
                 </div>
               )}
@@ -488,13 +490,13 @@ export function CharacterSheet({
           )}
 
           <section className="card space-y-2">
-            <h2 className="text-2xl font-bold">Notes</h2>
+            <h2 className="text-2xl font-bold">{t("Notes")}</h2>
             {canEdit ? (
               <NotesBox key={c.notes} value={c.notes} onSave={(notes) => notes !== c.notes && save({ notes })} />
             ) : (
-              <p className="whitespace-pre-wrap">{c.notes || <span className="text-muted">No notes.</span>}</p>
+              <p className="whitespace-pre-wrap">{c.notes || <span className="text-muted">{t("No notes.")}</span>}</p>
             )}
-            <p className="text-xs text-muted">XP: {c.experience.toLocaleString()}</p>
+            <p className="text-xs text-muted">{t("XP:")} {c.experience.toLocaleString()}</p>
           </section>
         </div>
       </div>
@@ -503,21 +505,23 @@ export function CharacterSheet({
 }
 
 function NotesBox({ value, onSave }: { value: string; onSave: (v: string) => void }) {
+  const t = useT();
   const [text, setText] = useState(value);
   return (
     <textarea
       className="input"
       rows={6}
-      aria-label="Notes"
+      aria-label={t("Notes")}
       value={text}
       onChange={(e) => setText(e.target.value)}
       onBlur={() => onSave(text)}
-      placeholder="Session notes, names, quests… (saves when you click away)"
+      placeholder={t("Session notes, names, quests… (saves when you click away)")}
     />
   );
 }
 
 function AddItem({ onAdd }: { onAdd: (item: InventoryItem) => void }) {
+  const t = useT();
   const uid = useId();
   const [name, setName] = useState("");
   const [qty, setQty] = useState("1");
@@ -542,18 +546,18 @@ function AddItem({ onAdd }: { onAdd: (item: InventoryItem) => void }) {
       }}
     >
       <div className="min-w-40 flex-1">
-        <label className="label" htmlFor={`${uid}-n`}>New item</label>
-        <input className="input" id={`${uid}-n`} value={name} onChange={(e) => setName(e.target.value)} placeholder="Rope, hempen (50 ft)" maxLength={120} />
+        <label className="label" htmlFor={`${uid}-n`}>{t("New item")}</label>
+        <input className="input" id={`${uid}-n`} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Rope, hempen (50 ft)")} maxLength={120} />
       </div>
       <div className="w-20">
-        <label className="label" htmlFor={`${uid}-q`}>Qty</label>
+        <label className="label" htmlFor={`${uid}-q`}>{t("Qty")}</label>
         <input className="input" id={`${uid}-q`} type="number" min={0} value={qty} onChange={(e) => setQty(e.target.value)} />
       </div>
       <div className="w-24">
-        <label className="label" htmlFor={`${uid}-w`}>lb each</label>
+        <label className="label" htmlFor={`${uid}-w`}>{t("lb each")}</label>
         <input className="input" id={`${uid}-w`} type="number" min={0} step="0.1" value={weight} onChange={(e) => setWeight(e.target.value)} />
       </div>
-      <button className="btn-ghost h-[2.9rem]">Add</button>
+      <button className="btn-ghost h-[2.9rem]">{t("Add")}</button>
     </form>
   );
 }
@@ -561,12 +565,13 @@ function AddItem({ onAdd }: { onAdd: (item: InventoryItem) => void }) {
 const COINS: (keyof Currency)[] = ["pp", "gp", "ep", "sp", "cp"];
 
 function CurrencyRow({ currency, readOnly, onChange }: { currency: Currency; readOnly: boolean; onChange: (c: Currency) => void }) {
+  const t = useT();
   const uid = useId();
   return (
     <div className="grid grid-cols-5 gap-2 border-t border-border pt-3">
       {COINS.map((k) => (
         <div key={k} className="text-center">
-          <label className="label" htmlFor={`${uid}-${k}`}>{k.toUpperCase()}</label>
+          <label className="label" htmlFor={`${uid}-${k}`}>{t(k.toUpperCase())}</label>
           <input
             key={currency?.[k] ?? 0}
             id={`${uid}-${k}`}
@@ -587,6 +592,7 @@ function CurrencyRow({ currency, readOnly, onChange }: { currency: Currency; rea
 }
 
 function TokenPicture({ c, url, canEdit, onDone }: { c: Character; url: string | null; canEdit: boolean; onDone: () => void }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const size = "size-24";
@@ -594,8 +600,8 @@ function TokenPicture({ c, url, canEdit, onDone }: { c: Character; url: string |
   async function upload(file: File) {
     setErr(null);
     const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/jpeg" ? "jpg" : null;
-    if (!ext) return setErr("Use a PNG, JPG or WebP picture.");
-    if (file.size > 5 * 1024 * 1024) return setErr("Keep the picture under 5 MB.");
+    if (!ext) return setErr(t("Use a PNG, JPG or WebP picture."));
+    if (file.size > 5 * 1024 * 1024) return setErr(t("Keep the picture under 5 MB."));
     setBusy(true);
     const path = `${c.campaign_id}/characters/tokens/${c.id}-${Date.now()}.${ext}`;
     const supabase = createClient();
@@ -629,13 +635,13 @@ function TokenPicture({ c, url, canEdit, onDone }: { c: Character; url: string |
   if (!canEdit) return disc;
   return (
     <div className="flex flex-col items-center gap-1">
-      <label className="cursor-pointer" title="Upload a token picture">
+      <label className="cursor-pointer" title={t("Upload a token picture")}>
         {disc}
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp"
           className="sr-only"
-          aria-label="Token picture"
+          aria-label={t("Token picture")}
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (f) void upload(f);
@@ -643,10 +649,10 @@ function TokenPicture({ c, url, canEdit, onDone }: { c: Character; url: string |
           }}
         />
       </label>
-      <span className="text-xs text-muted">{url ? "Change picture" : "Add picture"}</span>
+      <span className="text-xs text-muted">{url ? t("Change picture") : t("Add picture")}</span>
       {url && (
         <button type="button" className="text-xs text-muted hover:text-accent" onClick={async () => { await setCharacterToken(c.campaign_id, c.id, null); onDone(); }}>
-          Remove
+          {t("Remove")}
         </button>
       )}
       {err && <span className="max-w-40 text-center text-xs text-[#f26457]">{err}</span>}

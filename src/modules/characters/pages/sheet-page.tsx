@@ -5,8 +5,10 @@ import { requireUser } from "@/lib/auth";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import type { Character } from "@/lib/types";
 import { CharacterSheet } from "../sheet";
+import { getT } from "@/i18n/server";
 
 async function CharacterContent({ params }: PageProps<"/campaigns/[id]/characters/[characterId]">) {
+  const t = await getT();
   const { id, characterId } = await params;
   const { supabase, userId } = await requireUser(`/campaigns/${id}/characters/${characterId}`);
 
@@ -23,11 +25,11 @@ async function CharacterContent({ params }: PageProps<"/campaigns/[id]/character
   ]);
 
   const canEdit = character.owner_id === userId || Boolean(gmRow);
-  const ownerName = character.owner_id === userId ? "you" : owner?.display_name || "another player";
+  const ownerName = character.owner_id === userId ? t("you") : owner?.display_name || t("another player");
 
   return (
     <div className="space-y-6">
-      <Link href={`/campaigns/${id}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← Back to campaign</Link>
+      <Link href={`/campaigns/${id}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">{t("← Back to campaign")}</Link>
       <CharacterSheet
         key={character.id}
         initial={character}
@@ -39,9 +41,10 @@ async function CharacterContent({ params }: PageProps<"/campaigns/[id]/character
   );
 }
 
-export default function CharacterPage(props: PageProps<"/campaigns/[id]/characters/[characterId]">) {
+export default async function CharacterPage(props: PageProps<"/campaigns/[id]/characters/[characterId]">) {
+  const t = await getT();
   return (
-    <Suspense fallback={<p className="text-muted">Loading character…</p>}>
+    <Suspense fallback={<p className="text-muted">{t("Loading character…")}</p>}>
       <CharacterContent {...props} />
     </Suspense>
   );

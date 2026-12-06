@@ -1,0 +1,128 @@
+import type { Dictionary } from "../core";
+
+/**
+ * German for site-wide text: header, home, login, campaigns, GM side.
+ * Keyed by the exact English text. "GM" is "SL" (Spielleitung) throughout.
+ */
+export const site: Dictionary = {
+  // Header and footer
+  "Log in": "Anmelden",
+  "Log out": "Abmelden",
+  "My campaigns": "Meine Kampagnen",
+  "GM side": "SL-Seite",
+  "Player side": "Spielerseite",
+  "player side": "Spielerseite",
+  "Maps, lore and heroes for our table.": "Karten, Lore und Helden für unseren Spieltisch.",
+
+  // Home
+  "A tabletop campaign archive": "Ein Archiv für Pen-&-Paper-Kampagnen",
+  "One place for our campaigns: regional maps, battlemaps, lore and handouts from the GM, and a character sheet for every player.":
+    "Ein Ort für unsere Kampagnen: Regionalkarten, Battlemaps, Lore und Handouts von der Spielleitung und ein Charakterbogen für alle am Tisch.",
+  "Enter the archive": "Zum Archiv",
+  "Create an account": "Konto erstellen",
+  Maps: "Karten",
+  "Upload regional maps and battlemaps and reveal them when the party gets there.":
+    "Lade Regionalkarten und Battlemaps hoch und decke sie auf, sobald die Gruppe dort ankommt.",
+  Lore: "Lore",
+  "Write lore entries or upload .txt files, and choose what your players may read.":
+    "Schreibe Lore-Einträge oder lade .txt-Dateien hoch und entscheide, was deine Spieler lesen dürfen.",
+  Characters: "Charaktere",
+  "Players forge and update their own character sheets inside each campaign.":
+    "Spieler erstellen und pflegen ihre eigenen Charakterbögen in jeder Kampagne.",
+  "Gather your party": "Versammle deine Gruppe",
+  "Start a campaign as the GM and share its invite code, or join a friend's campaign with theirs.":
+    "Starte als Spielleitung eine Kampagne und teile ihren Einladungscode, oder tritt mit dem Code eines Freundes seiner Kampagne bei.",
+  "Go to my campaigns": "Zu meinen Kampagnen",
+
+  // Login
+  "Display name": "Anzeigename",
+  Email: "E-Mail",
+  Password: "Passwort",
+  "Please wait…": "Bitte warten …",
+  "Sign up": "Registrieren",
+  "Already have an account? Log in": "Schon ein Konto? Anmelden",
+  "New here? Create an account": "Neu hier? Konto erstellen",
+  "Check your email for a confirmation link, then come back and log in.":
+    "Schau in dein E-Mail-Postfach nach dem Bestätigungslink und melde dich dann hier an.",
+  "The confirmation link is missing its code.": "Dem Bestätigungslink fehlt der Code.",
+
+  // Common
+  "Loading…": "Wird geladen …",
+  "Loading {name}…": "{name} wird geladen …",
+  Unknown: "Unbekannt",
+  GM: "SL",
+  Player: "Spieler",
+  Observer: "Beobachter",
+  Players: "Spieler",
+  Shared: "Geteilt",
+  "GM only": "Nur SL",
+  Name: "Name",
+  Description: "Beschreibung",
+  Save: "Speichern",
+  "Saved.": "Gespeichert.",
+  Remove: "Entfernen",
+  Leave: "Verlassen",
+  Role: "Rolle",
+  "Set role": "Rolle setzen",
+
+  // Campaign list
+  "Your table": "Dein Spieltisch",
+  "Loading campaigns…": "Kampagnen werden geladen …",
+  "Could not load campaigns: {error}": "Kampagnen konnten nicht geladen werden: {error}",
+  "You are not in any campaign yet. Start one or join with an invite code.":
+    "Du bist noch in keiner Kampagne. Starte eine oder tritt mit einem Einladungscode bei.",
+  "Start a campaign (you are the GM)": "Kampagne starten (du leitest sie)",
+  "Campaign name": "Name der Kampagne",
+  "Short description (optional)": "Kurze Beschreibung (optional)",
+  "Create campaign": "Kampagne erstellen",
+  "Join a friend's campaign": "Der Kampagne eines Freundes beitreten",
+  "Invite code from your GM": "Einladungscode deiner Spielleitung",
+  Join: "Beitreten",
+  "Give the campaign a name.": "Gib der Kampagne einen Namen.",
+  "Enter an invite code.": "Gib einen Einladungscode ein.",
+
+  // A campaign
+  "← All campaigns": "← Alle Kampagnen",
+  "Player side · you are the GM": "Spielerseite · du bist die Spielleitung",
+  "Observer · read only": "Beobachter · nur lesen",
+  "You are a player": "Du spielst mit",
+  "Campaign modules": "Bereiche der Kampagne",
+  "Party:": "Gruppe:",
+  "Invite codes and members are on the": "Einladungscodes und Mitglieder findest du auf der",
+  "You can look at everything here, including what is hidden from players, but not change it.":
+    "Du kannst hier alles ansehen, auch was vor den Spielern verborgen ist, aber nichts ändern.",
+  "Loading campaign…": "Kampagne wird geladen …",
+
+  // GM side
+  "Behind the screen": "Hinter dem Schirm",
+  "The campaigns you run: invite codes, members, observers and session notes.":
+    "Die Kampagnen, die du leitest: Einladungscodes, Mitglieder, Beobachter und Sitzungsnotizen.",
+  "You are not the GM of any campaign yet. Start one below, or go back to the":
+    "Du leitest noch keine Kampagne. Starte unten eine, oder geh zurück zur",
+  "1 player": "1 Spieler",
+  "{n} players": "{n} Spieler",
+  "{n} observing": "{n} beobachten",
+  "{n} GMs": "{n} SL",
+  Manage: "Verwalten",
+  "Open the table": "Spieltisch öffnen",
+  "← All your campaigns": "← Alle deine Kampagnen",
+  "GM tools": "SL-Werkzeuge",
+  "Invite codes": "Einladungscodes",
+  "Friends join as players with this code under My campaigns.":
+    "Freunde treten mit diesem Code unter „Meine Kampagnen“ als Spieler bei.",
+  "New code (the old one stops working)": "Neuer Code (der alte gilt dann nicht mehr)",
+  "For your tablet: sign in there with a second account and join with this code. It sees what the players see at the table, every character sheet, the whole bestiary, all lore and your session notes, and can change nothing. Keep this code to yourself.":
+    "Für dein Tablet: Melde dich dort mit einem zweiten Konto an und tritt mit diesem Code bei. Es sieht, was die Spieler am Tisch sehen, jeden Charakterbogen, das ganze Bestiarium, alle Lore und deine Sitzungsnotizen, kann aber nichts ändern. Behalte diesen Code für dich.",
+  "No observer code yet. The database update 0008 has not been run.":
+    "Noch kein Beobachter-Code. Das Datenbank-Update 0008 wurde noch nicht ausgeführt.",
+  Members: "Mitglieder",
+  "(you)": "(du)",
+  "A campaign always keeps at least one GM. Removing someone does not delete their characters.":
+    "Eine Kampagne behält immer mindestens eine Spielleitung. Wer entfernt wird, behält seine Charaktere.",
+  "Session notes": "Sitzungsnotizen",
+  "All notes →": "Alle Notizen →",
+  "+ New session note": "+ Neue Sitzungsnotiz",
+  Campaign: "Kampagne",
+  "Pick a role.": "Wähle eine Rolle.",
+  "Could not remove this member.": "Dieses Mitglied konnte nicht entfernt werden.",
+};

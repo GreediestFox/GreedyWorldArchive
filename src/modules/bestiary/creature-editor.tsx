@@ -18,6 +18,7 @@ import { createClient } from "@/lib/supabase/client";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { ABILITIES, abilityModifier } from "@/lib/types";
 import { CreatureToken, StatBlock } from "./stat-block";
+import { useT } from "@/i18n/client";
 
 const TOKEN_COLORS = ["#b3162a", "#7a1020", "#5d6b2f", "#2f5d6b", "#6b2f5d", "#8a6a2a", "#3a3a3a", "#c9c2b0"];
 const IMAGE_TYPES = "image/png,image/jpeg,image/webp";
@@ -34,6 +35,7 @@ type Existing = {
 };
 
 export function CreatureEditor({ campaignId, existing }: { campaignId: string; existing?: Existing }) {
+  const t = useT();
   const router = useRouter();
   const uid = useId();
   const [sheet, setSheet] = useState<CreatureSheet>(existing?.sheet ?? emptySheet());
@@ -56,14 +58,14 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
     // Keep the token look already chosen unless the import sets a size.
     setSheet((old) => ({ ...s, role: old.role, token_color: old.token_color, token_label: old.token_label }));
     setTagText(s.tags.join(", "));
-    setNote(`Filled in "${s.name}". Check the sheet and save.`);
+    setNote(t("Filled in \"{name}\". Check the sheet and save.", { name: s.name }));
   }
 
   function convertText(text: string, pdf: File | null) {
     const sheets = parseStatBlocks(text);
     setSourcePdf(pdf);
     if (!sheets.length) {
-      setError("No stat block found in that text. You can still fill the sheet in by hand.");
+      setError(t("No stat block found in that text. You can still fill the sheet in by hand."));
       return;
     }
     if (sheets.length === 1) {
@@ -71,27 +73,27 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
       applySheet(sheets[0]);
     } else {
       setFound(sheets);
-      setNote(`Found ${sheets.length} creatures. Pick one to edit, or save them all at once.`);
+      setNote(t("Found {n} creatures. Pick one to edit, or save them all at once.", { n: sheets.length }));
     }
   }
 
   async function onPdf(file: File) {
     setError(null);
     setNote(null);
-    if (file.size > MAX_PDF) return setError("That PDF is over 50 MB.");
-    setBusy("Reading the PDF…");
+    if (file.size > MAX_PDF) return setError(t("That PDF is over 50 MB."));
+    setBusy(t("Reading the PDF…"));
     try {
       const { pdfToText } = await import("@/modules/bestiary/pdf-text");
       const text = await pdfToText(file);
       if (!text) {
-        setError("This PDF has no text in it (it is probably a scan). Type the stat block into the box instead.");
+        setError(t("This PDF has no text in it (it is probably a scan). Type the stat block into the box instead."));
       } else {
         setPasted(text);
         convertText(text, file);
       }
     } catch (e) {
       console.error(e);
-      setError("Could not read that PDF.");
+      setError(t("Could not read that PDF."));
     } finally {
       setBusy(null);
     }
@@ -101,13 +103,13 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
     if (!sourcePdf) return existing?.sourcePdfPath ?? null;
     const path = `${campaignId}/bestiary/sources/${id}-${Date.now()}.pdf`;
     const { error: e } = await supabase.storage.from(STORAGE_BUCKET).upload(path, sourcePdf, { contentType: "application/pdf" });
-    if (e) throw new Error(`PDF upload failed: ${e.message}`);
+    if (e) throw new Error(t("PDF upload failed: {error}", { error: e.message }));
     return path;
   }
 
   async function save() {
     setError(null);
-    setBusy("Saving…");
+    setBusy(t("Saving…"));
     const supabase = createClient();
     const id = existing?.id ?? crypto.randomUUID();
     try {
@@ -116,7 +118,7 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
         const ext = image.type === "image/png" ? "png" : image.type === "image/webp" ? "webp" : "jpg";
         tokenPath = `${campaignId}/bestiary/tokens/${id}-${Date.now()}.${ext}`;
         const { error: e } = await supabase.storage.from(STORAGE_BUCKET).upload(tokenPath, image, { contentType: image.type });
-        if (e) throw new Error(`Token picture upload failed: ${e.message}`);
+        if (e) throw new Error(t("Token picture upload failed: {error}", { error: e.message }));
       }
       const sourcePath = await uploadSource(supabase, id);
       const row = {
@@ -140,14 +142,14 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
       router.push(`/campaigns/${campaignId}/bestiary/${id}`);
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save.");
+      setError(e instanceof Error ? e.message : t("Could not save."));
       setBusy(null);
     }
   }
 
   async function saveAll() {
     setError(null);
-    setBusy(`Saving ${found.length} creatures…`);
+    setBusy(t("Saving {n} creatures…", { n: found.length }));
     const supabase = createClient();
     try {
       const batch = crypto.randomUUID();
@@ -163,7 +165,7 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
       router.push(`/campaigns/${campaignId}/bestiary`);
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save.");
+      setError(e instanceof Error ? e.message : t("Could not save."));
       setBusy(null);
     }
   }
@@ -175,13 +177,12 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
       <div className="min-w-0 space-y-6">
         {/* Convert */}
         <section className="card space-y-3 border-l-[3px] border-l-crimson">
-          <h2 className="text-2xl font-bold">Convert a stat block</h2>
+          <h2 className="text-2xl font-bold">{t("Convert a stat block")}</h2>
           <p className="text-sm text-muted">
-            Upload a PDF of a stat block, or paste its text. 5e layouts (2014 and 2024) are read into the sheet below, where
-            you can fix anything before saving. A PDF with several creatures gives you a list to choose from.
+            {t("Upload a PDF of a stat block, or paste its text. 5e layouts (2014 and 2024) are read into the sheet below, where you can fix anything before saving. A PDF with several creatures gives you a list to choose from.")}
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <label htmlFor={`${uid}-pdf`} className="btn-ghost cursor-pointer">Choose a PDF…</label>
+            <label htmlFor={`${uid}-pdf`} className="btn-ghost cursor-pointer">{t("Choose a PDF…")}</label>
             <input
               id={`${uid}-pdf`}
               type="file"
@@ -193,9 +194,9 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
                 e.currentTarget.value = "";
               }}
             />
-            {sourcePdf && <span className="text-sm text-muted">Source kept with the sheet: {sourcePdf.name}</span>}
+            {sourcePdf && <span className="text-sm text-muted">{t("Source kept with the sheet:")} {sourcePdf.name}</span>}
           </div>
-          <label htmlFor={`${uid}-paste`} className="label">…or paste the text</label>
+          <label htmlFor={`${uid}-paste`} className="label">{t("…or paste the text")}</label>
           <textarea
             id={`${uid}-paste`}
             className="input font-mono text-sm"
@@ -205,7 +206,7 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
             placeholder={"Goblin Skirmisher\nSmall humanoid, neutral evil\nArmor Class 15 (leather armor, shield)\nHit Points 7 (2d6)\n…"}
           />
           <button type="button" className="btn-ghost" disabled={!pasted.trim()} onClick={() => { setError(null); convertText(pasted, sourcePdf); }}>
-            Convert the text
+            {t("Convert the text")}
           </button>
           {found.length > 1 && (
             <div className="space-y-2 border-t border-white/10 pt-3">
@@ -213,16 +214,16 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
                 {found.map((s, i) => (
                   <li key={i} className="flex items-center justify-between gap-2 border border-white/10 bg-black/30 px-3 py-1.5">
                     <span>
-                      <b className="font-head">{s.name || "Unnamed"}</b>{" "}
-                      <span className="text-sm text-muted">AC {s.armor_class} · HP {s.hp_max}{s.challenge ? ` · CR ${s.challenge.split(" ")[0]}` : ""}</span>
+                      <b className="font-head">{s.name || t("Unnamed")}</b>{" "}
+                      <span className="text-sm text-muted">{t("AC")} {s.armor_class} {t("· HP")} {s.hp_max}{s.challenge ? ` · CR ${s.challenge.split(" ")[0]}` : ""}</span>
                     </span>
-                    <button type="button" className="btn-ghost px-3 py-0.5 text-sm" onClick={() => applySheet(s)}>Edit this one</button>
+                    <button type="button" className="btn-ghost px-3 py-0.5 text-sm" onClick={() => applySheet(s)}>{t("Edit this one")}</button>
                   </li>
                 ))}
               </ul>
               {!existing && (
                 <button type="button" className="btn w-full" disabled={!!busy} onClick={saveAll}>
-                  Save all {found.length} to the bestiary
+                  {t("Save all")} {found.length} {t("to the bestiary")}
                 </button>
               )}
             </div>
@@ -232,10 +233,10 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
         {/* Sheet */}
         <section className="card space-y-4">
           <div className="flex flex-wrap items-end gap-3">
-            <Field label="Name" className="min-w-48 flex-1">
+            <Field label={t("Name")} className="min-w-48 flex-1">
               {(id) => <input id={id} className="input" value={sheet.name} maxLength={100} required onChange={(e) => set("name", e.target.value)} />}
             </Field>
-            <div role="radiogroup" aria-label="Kind" className="flex">
+            <div role="radiogroup" aria-label={t("Kind")} className="flex">
               {(["enemy", "npc"] as const).map((r) => (
                 <button
                   key={r}
@@ -245,13 +246,13 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
                   onClick={() => set("role", r)}
                   className={`btn-ghost ${sheet.role === r ? "bg-crimson" : ""}`}
                 >
-                  {r === "enemy" ? "Enemy" : "NPC"}
+                  {r === "enemy" ? t("Enemy") : t("NPC")}
                 </button>
               ))}
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-[140px_1fr_1fr]">
-            <Field label="Size">
+            <Field label={t("Size")}>
               {(id) => (
                 <select
                   id={id}
@@ -259,33 +260,33 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
                   value={sheet.size}
                   onChange={(e) => setSheet((s) => ({ ...s, size: e.target.value, token_size: SIZE_CELLS[e.target.value] ?? s.token_size }))}
                 >
-                  {SIZES.map((s) => <option key={s}>{s}</option>)}
+                  {SIZES.map((s) => <option key={s} value={s}>{t(s)}</option>)}
                 </select>
               )}
             </Field>
-            <Field label="Type">
-              {(id) => <input id={id} className="input" value={sheet.creature_type} placeholder="humanoid (goblinoid)" onChange={(e) => set("creature_type", e.target.value)} />}
+            <Field label={t("Type")}>
+              {(id) => <input id={id} className="input" value={sheet.creature_type} placeholder={t("humanoid (goblinoid)")} onChange={(e) => set("creature_type", e.target.value)} />}
             </Field>
-            <Field label="Alignment">
-              {(id) => <input id={id} className="input" value={sheet.alignment} placeholder="neutral evil" onChange={(e) => set("alignment", e.target.value)} />}
+            <Field label={t("Alignment")}>
+              {(id) => <input id={id} className="input" value={sheet.alignment} placeholder={t("neutral evil")} onChange={(e) => set("alignment", e.target.value)} />}
             </Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-[90px_1fr_90px_1fr]">
-            <Field label="AC">
+            <Field label={t("AC")}>
               {(id) => <input id={id} type="number" className="input" value={sheet.armor_class} onChange={(e) => set("armor_class", Number(e.target.value))} />}
             </Field>
-            <Field label="Armour">
-              {(id) => <input id={id} className="input" value={sheet.armor_note} placeholder="natural armor" onChange={(e) => set("armor_note", e.target.value)} />}
+            <Field label={t("Armour")}>
+              {(id) => <input id={id} className="input" value={sheet.armor_note} placeholder={t("natural armor")} onChange={(e) => set("armor_note", e.target.value)} />}
             </Field>
-            <Field label="HP">
+            <Field label={t("HP")}>
               {(id) => <input id={id} type="number" className="input" value={sheet.hp_max} onChange={(e) => set("hp_max", Number(e.target.value))} />}
             </Field>
-            <Field label="Hit dice">
+            <Field label={t("Hit dice")}>
               {(id) => (
                 <div className="flex gap-1">
                   <input id={id} className="input" value={sheet.hit_dice} placeholder="4d8 + 8" onChange={(e) => set("hit_dice", e.target.value)} />
                   {avg !== null && avg !== sheet.hp_max && (
-                    <button type="button" className="btn-ghost shrink-0 px-2 text-sm" title="Use the average" onClick={() => set("hp_max", Math.max(1, avg))}>
+                    <button type="button" className="btn-ghost shrink-0 px-2 text-sm" title={t("Use the average")} onClick={() => set("hp_max", Math.max(1, avg))}>
                       = {avg}
                     </button>
                   )}
@@ -293,12 +294,12 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
               )}
             </Field>
           </div>
-          <Field label="Speed">
+          <Field label={t("Speed")}>
             {(id) => <input id={id} className="input" value={sheet.speed} onChange={(e) => set("speed", e.target.value)} />}
           </Field>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {ABILITIES.map((a) => (
-              <Field key={a} label={`${a.toUpperCase()} ${abilityModifier(sheet.abilities[a])}`}>
+              <Field key={a} label={`${t(a.toUpperCase())} ${abilityModifier(sheet.abilities[a])}`}>
                 {(id) => (
                   <input
                     id={id}
@@ -325,7 +326,7 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
               ["languages", "Languages", "Common, Goblin"],
               ["challenge", "Challenge", "1/4 (50 XP)"],
             ] as const).map(([key, label, ph]) => (
-              <Field key={key} label={label}>
+              <Field key={key} label={t(label)}>
                 {(id) => <input id={id} className="input" value={sheet[key]} placeholder={ph} onChange={(e) => set(key, e.target.value)} />}
               </Field>
             ))}
@@ -333,18 +334,18 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
         </section>
 
         {ENTRY_SECTIONS.map(([key, title]) => (
-          <Entries key={key} title={title} list={sheet[key]} onChange={(list) => set(key, list)} />
+          <Entries key={key} title={t(title)} list={sheet[key]} onChange={(list) => set(key, list)} />
         ))}
 
         <section className="card space-y-3">
-          <Field label="Notes and description (only on this sheet)">
+          <Field label={t("Notes and description (only on this sheet)")}>
             {(id) => <textarea id={id} className="input" rows={4} value={sheet.description} onChange={(e) => set("description", e.target.value)} />}
           </Field>
-          <Field label="Tags (comma separated)">
-            {(id) => <input id={id} className="input" value={tagText} placeholder="Northreach, bandits, act I" onChange={(e) => setTagText(e.target.value)} />}
+          <Field label={t("Tags (comma separated)")}>
+            {(id) => <input id={id} className="input" value={tagText} placeholder={t("Northreach, bandits, act I")} onChange={(e) => setTagText(e.target.value)} />}
           </Field>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /> Players can read this sheet
+            <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /> {t("Players can read this sheet")}
           </label>
         </section>
       </div>
@@ -352,12 +353,12 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
       {/* Token and preview */}
       <aside className="space-y-6 lg:sticky lg:top-20 lg:self-start">
         <section className="card space-y-3">
-          <h2 className="text-2xl font-bold">Token</h2>
+          <h2 className="text-2xl font-bold">{t("Token")}</h2>
           <div className="flex items-center gap-5">
             <CreatureToken sheet={sheet} imageUrl={dropImage ? null : imagePreview} size={88} />
             <div className="min-w-0 flex-1 space-y-2">
               <label htmlFor={`${uid}-img`} className="btn-ghost w-full cursor-pointer">
-                {imagePreview && !dropImage ? "Change picture…" : "Upload a picture…"}
+                {imagePreview && !dropImage ? t("Change picture…") : t("Upload a picture…")}
               </label>
               <input
                 id={`${uid}-img`}
@@ -377,24 +378,24 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
               />
               {imagePreview && !dropImage && (
                 <button type="button" className="btn-ghost btn-danger w-full text-sm" onClick={() => { setImage(null); setDropImage(true); }}>
-                  Use initials instead
+                  {t("Use initials instead")}
                 </button>
               )}
             </div>
           </div>
-          <Field label="Label on the map">
+          <Field label={t("Label on the map")}>
             {(id) => (
-              <input id={id} className="input" value={sheet.token_label} maxLength={40} placeholder={sheet.name || "Same as the name"} onChange={(e) => set("token_label", e.target.value)} />
+              <input id={id} className="input" value={sheet.token_label} maxLength={40} placeholder={sheet.name || t("Same as the name")} onChange={(e) => set("token_label", e.target.value)} />
             )}
           </Field>
           <div>
-            <span className="label">Colour</span>
+            <span className="label">{t("Colour")}</span>
             <div className="flex flex-wrap items-center gap-1.5">
               {TOKEN_COLORS.map((c) => (
                 <button
                   key={c}
                   type="button"
-                  aria-label={`Colour ${c}`}
+                  aria-label={t("Colour {c}", { c })}
                   aria-pressed={sheet.token_color === c}
                   onClick={() => set("token_color", c)}
                   className={`h-7 w-7 rounded-full border-2 ${sheet.token_color === c ? "border-white" : "border-transparent"}`}
@@ -403,21 +404,21 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
               ))}
               <input
                 type="color"
-                aria-label="Any colour"
+                aria-label={t("Any colour")}
                 value={sheet.token_color}
                 onChange={(e) => set("token_color", e.target.value)}
                 className="h-7 w-9 cursor-pointer border border-white/20 bg-transparent"
               />
             </div>
           </div>
-          <Field label="Size on the grid">
+          <Field label={t("Size on the grid")}>
             {(id) => (
               <select id={id} className="input" value={sheet.token_size} onChange={(e) => set("token_size", Number(e.target.value))}>
-                <option value={0.5}>½ square (Tiny)</option>
-                <option value={1}>1 square (Small, Medium)</option>
-                <option value={2}>2×2 squares (Large)</option>
-                <option value={3}>3×3 squares (Huge)</option>
-                <option value={4}>4×4 squares (Gargantuan)</option>
+                <option value={0.5}>{t("½ square (Tiny)")}</option>
+                <option value={1}>{t("1 square (Small, Medium)")}</option>
+                <option value={2}>{t("2×2 squares (Large)")}</option>
+                <option value={3}>{t("3×3 squares (Huge)")}</option>
+                <option value={4}>{t("4×4 squares (Gargantuan)")}</option>
               </select>
             )}
           </Field>
@@ -426,7 +427,7 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
         {error && <p role="alert" className="border border-[#f26457] bg-[#7a1020]/30 p-3 text-sm">{error}</p>}
         {note && !error && <p className="border border-white/10 bg-black/40 p-3 text-sm text-muted" role="status">{note}</p>}
         <button type="button" className="btn w-full" disabled={!!busy || !sheet.name.trim()} onClick={save}>
-          {busy ?? (existing ? "Save changes" : "Save to the bestiary")}
+          {busy ?? (existing ? t("Save changes") : t("Save to the bestiary"))}
         </button>
 
         <div className="max-h-[60vh] overflow-y-auto">
@@ -448,27 +449,28 @@ function Field({ label, className, children }: { label: string; className?: stri
 }
 
 function Entries({ title, list, onChange }: { title: string; list: Entry[]; onChange: (l: Entry[]) => void }) {
+  const t = useT();
   const update = (i: number, patch: Partial<Entry>) => onChange(list.map((e, k) => (k === i ? { ...e, ...patch } : e)));
   return (
     <section className="card space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">{title}</h2>
         <button type="button" className="btn-ghost text-sm" onClick={() => onChange([...list, { name: "", text: "" }])}>
-          + Add
+          {t("+ Add")}
         </button>
       </div>
-      {list.length === 0 && <p className="text-sm text-muted">None.</p>}
+      {list.length === 0 && <p className="text-sm text-muted">{t("None.")}</p>}
       {list.map((e, i) => (
         <div key={i} className="space-y-1.5 border-l-2 border-crimson/60 pl-3">
           <div className="flex gap-2">
             <input
               className="input py-1.5 font-head font-bold"
               value={e.name}
-              placeholder="Name (Multiattack, Scimitar, …)"
-              aria-label={`${title} ${i + 1} name`}
+              placeholder={t("Name (Multiattack, Scimitar, …)")}
+              aria-label={t("{section} {n} name", { section: title, n: i + 1 })}
               onChange={(ev) => update(i, { name: ev.target.value })}
             />
-            <button type="button" className="btn-ghost btn-danger shrink-0 px-3" aria-label={`Remove ${e.name || "entry"}`} onClick={() => onChange(list.filter((_, k) => k !== i))}>
+            <button type="button" className="btn-ghost btn-danger shrink-0 px-3" aria-label={t("Remove {item}", { item: e.name || t("entry") })} onClick={() => onChange(list.filter((_, k) => k !== i))}>
               ×
             </button>
           </div>

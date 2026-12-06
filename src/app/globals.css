@@ -222,6 +222,43 @@ h1 em {
   .nav-link:hover::after {
     transform: scaleX(1);
   }
+
+  /* EN | DE switch, as on "Die wulpischen Lande" */
+  .lang-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    padding: 0.35em 0.7em;
+    background: transparent;
+    border: 1px solid var(--crimson);
+    color: inherit;
+    font-family: var(--font-fell-sc), Georgia, serif;
+    font-size: 0.85rem;
+    letter-spacing: 0.12em;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .lang-btn span {
+    opacity: 0.5;
+  }
+  .lang-btn span.on {
+    opacity: 1;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .lang-btn i {
+    width: 1px;
+    height: 1em;
+    background: currentColor;
+    opacity: 0.35;
+  }
+  .lang-btn:hover:not(:disabled),
+  .lang-btn:focus-visible {
+    background: rgba(179, 22, 42, 0.15);
+  }
+  .lang-btn:disabled {
+    cursor: wait;
+  }
 }
 
 /* live session: a ping spreads out from where someone clicked */

@@ -24,6 +24,7 @@ import type { Character } from "@/lib/types";
 import { Board, type HpInfo, type Ping, type Tool } from "./board";
 import type { Point } from "./pan-zoom";
 import { ChatPanel, PartyPanel, ShowPanel } from "./sidebar";
+import { useT } from "@/i18n/client";
 
 // How often moves are sent to the table while dragging or panning.
 const SEND_EVERY_MS = 120;
@@ -97,6 +98,7 @@ export function LiveTable({
   initialMessages: ChatMessage[];
   choices: LiveChoice[];
 }) {
+  const t = useT();
   const supabase = useMemo(() => createClient(), []);
   const [session, setSession] = useState<LiveSession | null>(initialSession);
   const [shown, setShown] = useState<Shown>(initialShown);
@@ -436,9 +438,9 @@ export function LiveTable({
   }, [characters]);
 
   const tabs: { id: Tab; label: string }[] = [
-    ...(isGm ? [{ id: "show" as const, label: "Table" }] : []),
-    { id: "chat", label: unread ? `Chat (${unread})` : "Chat" },
-    { id: "party", label: "Party" },
+    ...(isGm ? [{ id: "show" as const, label: t("Table") }] : []),
+    { id: "chat", label: unread ? t("Chat ({n})", { n: unread }) : t("Chat") },
+    { id: "party", label: t("Party") },
   ];
 
   return (
@@ -449,21 +451,21 @@ export function LiveTable({
           <Link href={`/campaigns/${campaignId}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">
             ← {campaignName}
           </Link>
-          <h1 className="truncate text-2xl font-bold [text-shadow:none]">{content ? content.title : "The table"}</h1>
+          <h1 className="truncate text-2xl font-bold [text-shadow:none]">{content ? content.title : t("The table")}</h1>
           {readOnly && (
-            <span className="chip text-accent" title="You see what the players see. Nothing here can be changed from this account.">
-              Observer · read only
+            <span className="chip text-accent" title={t("You see what the players see. Nothing here can be changed from this account.")}>
+              {t("Observer · read only")}
             </span>
           )}
           {isGm && current && !current.shared && (
-            <span className="chip text-muted" title="Players see it while it is on the table. In the library it stays GM only.">
-              GM only in the library
+            <span className="chip text-muted" title={t("Players see it while it is on the table. In the library it stays GM only.")}>
+              {t("GM only in the library")}
             </span>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <StatusDot status={status} />
-          <span className="text-muted">{online.size} at the table</span>
+          <span className="text-muted">{online.size} {t("at the table")}</span>
         </div>
       </div>
       {error && (
@@ -474,22 +476,22 @@ export function LiveTable({
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Tools */}
-        <nav className="flex shrink-0 select-none gap-1 border-b border-white/10 bg-panel-2 p-1.5 lg:flex-col lg:border-b-0 lg:border-r" aria-label="Tools">
-          <ToolButton label="Move and pan (drag tokens, drag the map)" on={tool === "move"} onClick={() => setTool("move")} disabled={!isMap}>
+        <nav className="flex shrink-0 select-none gap-1 border-b border-white/10 bg-panel-2 p-1.5 lg:flex-col lg:border-b-0 lg:border-r" aria-label={t("Tools")}>
+          <ToolButton label={t("Move and pan (drag tokens, drag the map)")} on={tool === "move"} onClick={() => setTool("move")} disabled={!isMap}>
             <path d="M12 2v20M2 12h20M12 2l-3 3m3-3 3 3M12 22l-3-3m3 3 3-3M2 12l3-3m-3 3 3 3M22 12l-3-3m3 3-3 3" />
           </ToolButton>
-          <ToolButton label="Ping: click the map to show everyone a spot" on={tool === "ping"} onClick={() => setTool("ping")} disabled={!isMap || readOnly}>
+          <ToolButton label={t("Ping: click the map to show everyone a spot")} on={tool === "ping"} onClick={() => setTool("ping")} disabled={!isMap || readOnly}>
             <circle cx="12" cy="12" r="3" />
             <circle cx="12" cy="12" r="8" strokeDasharray="3 3" />
           </ToolButton>
-          <ToolButton label="Measure: drag to measure a distance" on={tool === "measure"} onClick={() => setTool("measure")} disabled={!isMap}>
+          <ToolButton label={t("Measure: drag to measure a distance")} on={tool === "measure"} onClick={() => setTool("measure")} disabled={!isMap}>
             <path d="M3 17 17 3l4 4L7 21z" />
             <path d="m7 13 2 2m1-5 2 2m1-5 2 2" />
           </ToolButton>
           <span className="mx-1 w-px bg-white/10 lg:mx-0 lg:my-1 lg:h-px lg:w-auto" />
           {isGm ? (
             <ToolButton
-              label={shareView ? "Players follow your view (click to look around alone)" : "Looking around alone (click to bring players with you)"}
+              label={shareView ? t("Players follow your view (click to look around alone)") : t("Looking around alone (click to bring players with you)")}
               on={shareView}
               onClick={() => {
                 const next = !shareView;
@@ -503,7 +505,7 @@ export function LiveTable({
             </ToolButton>
           ) : (
             <ToolButton
-              label={follow ? "Following the GM's view" : "Follow the GM's view again"}
+              label={follow ? t("Following the GM's view") : t("Follow the GM's view again")}
               on={follow}
               onClick={() => setFollow(true)}
             >
@@ -544,18 +546,18 @@ export function LiveTable({
 
           {selectedToken && canMove(selectedToken) && (
             <div className="absolute left-3 top-3 flex flex-wrap items-center gap-2 border border-white/10 bg-panel/95 p-2 text-sm">
-              <span className="font-head font-bold">{selectedToken.label || "Token"}</span>
+              <span className="font-head font-bold">{selectedToken.label || t("Token")}</span>
               {isGm && (
                 <>
-                  <button type="button" className="btn-ghost px-2 py-0.5" title="Smaller"
+                  <button type="button" className="btn-ghost px-2 py-0.5" title={t("Smaller")}
                     onClick={() => updateToken(selectedToken.id, { size: selectedToken.size <= 1 ? 0.5 : selectedToken.size - 1 })}>−</button>
-                  <span className="text-muted">size {selectedToken.size}</span>
-                  <button type="button" className="btn-ghost px-2 py-0.5" title="Bigger"
+                  <span className="text-muted">{t("size")} {selectedToken.size}</span>
+                  <button type="button" className="btn-ghost px-2 py-0.5" title={t("Bigger")}
                     onClick={() => updateToken(selectedToken.id, { size: Math.min(6, selectedToken.size < 1 ? 1 : selectedToken.size + 1) })}>+</button>
                 </>
               )}
-              <button type="button" className="btn-ghost btn-danger px-2 py-0.5" onClick={() => removeToken(selectedToken.id)}>Remove</button>
-              <button type="button" className="btn-ghost px-2 py-0.5" aria-label="Close" onClick={() => setSelected(null)}>×</button>
+              <button type="button" className="btn-ghost btn-danger px-2 py-0.5" onClick={() => removeToken(selectedToken.id)}>{t("Remove")}</button>
+              <button type="button" className="btn-ghost px-2 py-0.5" aria-label={t("Close")} onClick={() => setSelected(null)}>×</button>
             </div>
           )}
 
@@ -672,7 +674,8 @@ function ToolButton({
 }
 
 function StatusDot({ status }: { status: "connecting" | "live" | "lost" }) {
-  const label = { connecting: "Connecting…", live: "Live", lost: "Reconnecting…" }[status];
+  const t = useT();
+  const label = t({ connecting: "Connecting…", live: "Live", lost: "Reconnecting…" }[status]);
   const color = { connecting: "bg-[#a89f8f]", live: "bg-[#5fd37a]", lost: "bg-[#f26457]" }[status];
   return (
     <span className="flex items-center gap-2 font-sc tracking-[0.1em]" role="status">
@@ -684,6 +687,7 @@ function StatusDot({ status }: { status: "connecting" | "live" | "lost" }) {
 
 /** Everyone in the campaign along the bottom of the table, lit when they are here. */
 function PartyStrip({ party, online, characters }: { party: PartyMember[]; online: Set<string>; characters: Character[] }) {
+  const t = useT();
   return (
     <div className="pointer-events-none absolute bottom-3 left-3 right-16 flex select-none gap-2 overflow-x-auto">
       {party.map((p) => {
@@ -695,7 +699,7 @@ function PartyStrip({ party, online, characters }: { party: PartyMember[]; onlin
             key={p.id}
             className={`pointer-events-auto w-28 shrink-0 border bg-panel/90 transition ${here ? "" : "opacity-45 grayscale"}`}
             style={{ borderColor: here ? p.color : "#ffffff1f" }}
-            title={`${p.name}${p.role === "gm" ? " (GM)" : ""}${here ? " is at the table" : " is away"}`}
+            title={`${p.name}${p.role === "gm" ? ` (${t("GM")})` : ""} ${here ? t("is at the table") : t("is away")}`}
           >
             <div className="grid h-14 place-items-center font-head text-2xl font-bold text-white" style={{ background: `linear-gradient(160deg, ${p.color}, #0a0506)` }}>
               {initials(hero?.name ?? p.name)}
@@ -719,19 +723,20 @@ function PartyStrip({ party, online, characters }: { party: PartyMember[]; onlin
 }
 
 function Stage({ shown, loading, isGm, board }: { shown: Shown; loading: boolean; isGm: boolean; board: ReactNode }) {
+  const t = useT();
   const { content, url, text } = shown;
   if (loading && !content) {
-    return <p className="grid h-full place-items-center text-muted">Bringing it to the table…</p>;
+    return <p className="grid h-full place-items-center text-muted">{t("Bringing it to the table…")}</p>;
   }
   if (!content) {
     return (
       <div className="grid h-full place-items-center p-6 pb-32 text-center">
         <div className="space-y-2">
-          <p className="font-head text-3xl">The table is empty</p>
+          <p className="font-head text-3xl">{t("The table is empty")}</p>
           <p className="text-muted">
             {isGm
-              ? "Pick a map, handout or lore page under Table to show it to everyone."
-              : "When the GM shows a map or a page of lore, it appears here."}
+              ? t("Pick a map, handout or lore page under Table to show it to everyone.")
+              : t("When the GM shows a map or a page of lore, it appears here.")}
           </p>
         </div>
       </div>
@@ -751,13 +756,13 @@ function Stage({ shown, loading, isGm, board }: { shown: Shown; loading: boolean
     );
   }
 
-  if (!url) return <p className="grid h-full place-items-center text-[#f26457]">Could not open this file.</p>;
+  if (!url) return <p className="grid h-full place-items-center text-[#f26457]">{t("Could not open this file.")}</p>;
   if (previewOf(content.mime_type) === "pdf") {
     return <object data={url} type="application/pdf" className="absolute inset-0 h-full w-full" aria-label={content.title} />;
   }
   return (
     <p className="grid h-full place-items-center text-muted">
-      <a href={url} target="_blank" rel="noreferrer" className="text-accent underline">Open {content.title}</a>
+      <a href={url} target="_blank" rel="noreferrer" className="text-accent underline">{t("Open")} {content.title}</a>
     </p>
   );
 }

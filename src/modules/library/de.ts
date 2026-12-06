@@ -1,0 +1,103 @@
+import type { Dictionary } from "@/i18n/core";
+
+/** German for the library module, keyed by the English text. */
+export const library: Dictionary = {
+  Library: "Bibliothek",
+  "The archive": "Das Archiv",
+  "← Library of": "← Bibliothek von",
+  "Opening the library…": "Bibliothek wird geöffnet …",
+  "Opening file…": "Datei wird geöffnet …",
+  "Open the library (": "Zur Bibliothek (",
+  "Observers can look at the library but not upload.": "Beobachter können die Bibliothek ansehen, aber nichts hochladen.",
+  "Everything in this campaign's archive, shared or not. You are observing, so nothing can be changed here.":
+    "Alles im Archiv dieser Kampagne, geteilt oder nicht. Du beobachtest nur, daher lässt sich hier nichts ändern.",
+  "Regional maps, battlemaps and lore for this campaign. Players only see what you share.":
+    "Regionalkarten, Battlemaps und Lore für diese Kampagne. Spieler sehen nur, was du teilst.",
+  "Maps, battlemaps and lore your GM has shared, and the handouts the party uploaded.":
+    "Karten, Battlemaps und Lore, die deine Spielleitung geteilt hat, und die Handouts der Gruppe.",
+
+  // File kinds
+  "Regional map": "Regionalkarte",
+  Battlemap: "Battlemap",
+  "Lore document": "Lore-Dokument",
+  Handout: "Handout",
+  Other: "Sonstiges",
+  Region: "Region",
+  All: "Alle",
+
+  // Library page
+  "+ Upload files": "+ Dateien hochladen",
+  "− Close upload": "− Hochladen schließen",
+  "Could not load files:": "Dateien konnten nicht geladen werden:",
+  "File type": "Dateityp",
+  "Search titles, notes and tags": "Titel, Notizen und Tags durchsuchen",
+  "Northreach, tavern, dragon…": "Nordwacht, Taverne, Drache …",
+  Visibility: "Sichtbarkeit",
+  "All files": "Alle Dateien",
+  "Shared with players": "Mit Spielern geteilt",
+  Order: "Reihenfolge",
+  "Newest first": "Neueste zuerst",
+  "Oldest first": "Älteste zuerst",
+  "By title": "Nach Titel",
+  Tags: "Tags",
+  of: "von",
+  file: "Datei",
+  files: "Dateien",
+  "Clear filters": "Filter zurücksetzen",
+  "The library is empty. Upload your first map or lore file above.":
+    "Die Bibliothek ist leer. Lade oben deine erste Karte oder Lore-Datei hoch.",
+  "Nothing matches these filters.": "Nichts passt zu diesen Filtern.",
+
+  // Campaign home panel
+  "Maps and battlemaps": "Karten und Battlemaps",
+  "No maps yet.": "Noch keine Karten.",
+  "Open file": "Datei öffnen",
+  "Handouts and other files": "Handouts und andere Dateien",
+
+  // A file
+  Title: "Titel",
+  Type: "Typ",
+  "Tags, separated by commas": "Tags, durch Kommas getrennt",
+  Note: "Notiz",
+  "Shown to players": "Für Spieler sichtbar",
+  Hide: "Verbergen",
+  "Show to players": "Spielern zeigen",
+  "Hide from players": "Vor Spielern verbergen",
+  "Open full size": "In voller Größe öffnen",
+  "This browser can't show PDFs here.": "Dieser Browser kann PDFs hier nicht anzeigen.",
+  "Open the PDF": "PDF öffnen",
+  "Could not read this file.": "Diese Datei konnte nicht gelesen werden.",
+  "Showing the first": "Angezeigt werden die ersten",
+  ". Download the file for the rest.": ". Lade die Datei für den Rest herunter.",
+  "No preview for this file type.": "Für diesen Dateityp gibt es keine Vorschau.",
+  "Could not get a link to this file.": "Für diese Datei gab es keinen Link.",
+  "· uploaded by": "· hochgeladen von",
+  on: "am",
+  "Players can see this.": "Spieler können das sehen.",
+  "Only GMs can see this.": "Nur die Spielleitung kann das sehen.",
+  Download: "Herunterladen",
+  "Open in new tab": "In neuem Tab öffnen",
+  "Delete file": "Datei löschen",
+  Delete: "Löschen",
+  "Saving…": "Wird gespeichert …",
+  "The file needs a title.": "Die Datei braucht einen Titel.",
+  "Choose a type.": "Wähle einen Typ.",
+  "Only the GM or the uploader can change this file.": "Nur die Spielleitung oder wer die Datei hochgeladen hat, kann sie ändern.",
+
+  // Upload
+  Upload: "Hochladen",
+  "Upload {n} files": "{n} Dateien hochladen",
+  "Choose at least one file.": "Wähle mindestens eine Datei.",
+  "{name} is over 50 MB.": "{name} ist größer als 50 MB.",
+  "Uploading {n} of {total}…": "Lade {n} von {total} hoch …",
+  "Uploading…": "Wird hochgeladen …",
+  "Some files did not upload.": "Einige Dateien wurden nicht hochgeladen.",
+  "Files (images, .txt, .md or .pdf, up to 50 MB each)": "Dateien (Bilder, .txt, .md oder .pdf, je bis 50 MB)",
+  "Each file keeps its own name": "Jede Datei behält ihren Namen",
+  "Defaults to the file name": "Standard ist der Dateiname",
+  "Northreach, session 3, bandits": "Nordwacht, Sitzung 3, Banditen",
+  "Note (optional)": "Notiz (optional)",
+  "What players should know, or a reminder for yourself": "Was die Spieler wissen sollten, oder eine Erinnerung für dich",
+  "Show to players now": "Spielern sofort zeigen",
+  "Your uploads are shared with the party.": "Was du hochlädst, ist für die Gruppe sichtbar.",
+};

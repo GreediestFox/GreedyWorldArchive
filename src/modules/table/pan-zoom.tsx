@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { FIT, MAX_ZOOM, MIN_ZOOM, cleanView, type View } from "@/modules/table/live";
+import { useT } from "@/i18n/client";
 
 type Size = { w: number; h: number };
 export type Point = { x: number; y: number };
@@ -39,6 +40,7 @@ export function PanZoom({
   onDrag?: (phase: "start" | "move" | "end", p: Point) => void;
   children?: (layer: Layer) => ReactNode;
 }) {
+  const t = useT();
   const [boxEl, setBoxEl] = useState<HTMLDivElement | null>(null);
   const [boxSize, setBoxSize] = useState<Size>({ w: 0, h: 0 });
   const [img, setImg] = useState<Size | null>(null);
@@ -200,15 +202,15 @@ export function PanZoom({
           />
           {ready && children?.({ w: img.w, h: img.h, scale: s, toImage })}
         </div>
-        {!ready && <p className="absolute inset-0 grid place-items-center text-muted">Unrolling the map…</p>}
+        {!ready && <p className="absolute inset-0 grid place-items-center text-muted">{t("Unrolling the map…")}</p>}
       </div>
       <div className="absolute right-3 top-3 flex flex-col items-end gap-1">
-        <button type="button" className="btn-ghost h-9 w-9 px-0 text-xl" title="Zoom in"
+        <button type="button" className="btn-ghost h-9 w-9 px-0 text-xl" title={t("Zoom in")}
           onClick={() => zoomAt(1.4, boxSize.w / 2, boxSize.h / 2)}>+</button>
-        <button type="button" className="btn-ghost h-9 w-9 px-0 text-xl" title="Zoom out"
+        <button type="button" className="btn-ghost h-9 w-9 px-0 text-xl" title={t("Zoom out")}
           onClick={() => zoomAt(1 / 1.4, boxSize.w / 2, boxSize.h / 2)}>−</button>
-        <button type="button" className="btn-ghost h-9 w-9 px-0 text-sm" title="Show the whole picture"
-          onClick={() => onChange(FIT)}>Fit</button>
+        <button type="button" className="btn-ghost h-9 w-9 px-0 text-sm" title={t("Show the whole picture")}
+          onClick={() => onChange(FIT)}>{t("Fit")}</button>
         {ready && (
           <span className="chip pointer-events-none bg-black/60 text-muted">{Math.round(view.zoom * 100)}%</span>
         )}

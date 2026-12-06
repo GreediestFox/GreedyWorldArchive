@@ -6,10 +6,12 @@ import { loadCampaign } from "@/lib/campaign";
 import type { SessionNote } from "@/lib/types";
 import { NoteForm } from "../note-form";
 import { NotesList } from "../notes-list";
+import { getT } from "@/i18n/server";
 
 export const metadata: Metadata = { title: "Session notes · Greedy World Archive" };
 
 async function Notes({ params }: PageProps<"/campaigns/[id]/notes">) {
+  const t = await getT();
   const { id } = await params;
   const { supabase, campaign, isGm, isObserver } = await loadCampaign(id, `/campaigns/${id}/notes`);
   // Players never see the GM's notes (the database hides them too).
@@ -30,13 +32,13 @@ async function Notes({ params }: PageProps<"/campaigns/[id]/notes">) {
         <Link href={isGm ? `/gm/${id}` : `/campaigns/${id}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">
           ← {campaign.name}
         </Link>
-        <p className="eyebrow">{isGm ? "GM side · only you and observers see these" : "Observer · read only"}</p>
-        <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">Session notes</h1>
+        <p className="eyebrow">{isGm ? t("GM side · only you and observers see these") : t("Observer · read only")}</p>
+        <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">{t("Session notes")}</h1>
       </section>
 
       {isGm && (
         <details className="card" open={notes.length === 0}>
-          <summary className="cursor-pointer font-head text-2xl font-bold">+ New session note</summary>
+          <summary className="cursor-pointer font-head text-2xl font-bold">{t("+ New session note")}</summary>
           <div className="mt-4">
             <NoteForm campaignId={id} />
           </div>
@@ -48,9 +50,10 @@ async function Notes({ params }: PageProps<"/campaigns/[id]/notes">) {
   );
 }
 
-export default function NotesPage(props: PageProps<"/campaigns/[id]/notes">) {
+export default async function NotesPage(props: PageProps<"/campaigns/[id]/notes">) {
+  const t = await getT();
   return (
-    <Suspense fallback={<p className="text-muted">Loading notes…</p>}>
+    <Suspense fallback={<p className="text-muted">{t("Loading notes…")}</p>}>
       <Notes {...props} />
     </Suspense>
   );

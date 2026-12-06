@@ -15,6 +15,7 @@ import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { kindLabel, type CampaignFile, type Character, type LoreEntry } from "@/lib/types";
 import { loadCampaign } from "@/lib/campaign";
 import { LiveTable } from "../live-table";
+import { getT } from "@/i18n/server";
 
 export const metadata: Metadata = { title: "The table · Greedy World Archive" };
 
@@ -31,6 +32,7 @@ function groupOf(f: CampaignFile): LiveChoice["group"] | null {
 }
 
 async function Table({ params }: PageProps<"/campaigns/[id]/session">) {
+  const t = await getT();
   const { id } = await params;
   const { supabase, userId, campaign, isGm, isObserver, members } = await loadCampaign(id, `/campaigns/${id}/session`);
 
@@ -81,13 +83,13 @@ async function Table({ params }: PageProps<"/campaigns/[id]/session">) {
       id: f.id,
       title: f.title,
       group,
-      detail: [kindLabel(f.kind), ...(f.tags ?? [])].join(" · "),
+      detail: [t(kindLabel(f.kind)), ...(f.tags ?? [])].join(" · "),
       shared: f.visible_to_players,
       tags: f.tags ?? [],
     });
   }
   for (const l of loreRes.data ?? []) {
-    choices.push({ type: "lore", id: l.id, title: l.title, group: "Lore", detail: "Lore entry", shared: l.visible_to_players, tags: [] });
+    choices.push({ type: "lore", id: l.id, title: l.title, group: "Lore", detail: t("Lore entry"), shared: l.visible_to_players, tags: [] });
   }
 
   // Observers watch; they are not part of the party.
@@ -95,14 +97,14 @@ async function Table({ params }: PageProps<"/campaigns/[id]/session">) {
     .filter((m) => m.role !== "observer")
     .map((m) => ({
       id: m.user_id,
-      name: m.profiles?.display_name || "Unknown",
+      name: m.profiles?.display_name || t("Unknown"),
       role: m.role,
       color: colorFor(m.user_id),
     }))
     .sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === "gm" ? -1 : 1));
   const me: PartyMember = party.find((p) => p.id === userId) ?? {
     id: userId,
-    name: "You",
+    name: t("You"),
     role: isObserver ? "observer" : "player",
     color: colorFor(userId),
   };
@@ -125,9 +127,10 @@ async function Table({ params }: PageProps<"/campaigns/[id]/session">) {
   );
 }
 
-export default function SessionPage(props: PageProps<"/campaigns/[id]/session">) {
+export default async function SessionPage(props: PageProps<"/campaigns/[id]/session">) {
+  const t = await getT();
   return (
-    <Suspense fallback={<p className="text-muted">Setting the table…</p>}>
+    <Suspense fallback={<p className="text-muted">{t("Setting the table…")}</p>}>
       <Table {...props} />
     </Suspense>
   );

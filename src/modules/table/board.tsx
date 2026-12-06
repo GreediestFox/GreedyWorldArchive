@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { initials, type Grid, type Token, type View } from "@/modules/table/live";
 import { PanZoom, type Layer, type Point } from "./pan-zoom";
+import { useT } from "@/i18n/client";
 
 export type Tool = "move" | "ping" | "measure";
 export type Ping = { id: string; x: number; y: number; color: string; name: string };
@@ -255,11 +256,12 @@ function PingRing({ ping, layer }: { ping: Ping; layer: Layer }) {
 function Tape({ a, b, layer, grid }: { a: Point; b: Point; layer: Layer; grid: Grid | null }) {
   const ax = a.x * layer.w, ay = a.y * layer.h, bx = b.x * layer.w, by = b.y * layer.h;
   const sw = 3 / layer.scale;
-  let label = "Set a grid to measure";
+  const t = useT();
+  let label = t("Set a grid to measure");
   if (grid) {
     // 5e rule: a diagonal step counts as one square.
     const cells = Math.round(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / grid.size);
-    label = `${cells * grid.feet} ft · ${cells} sq`;
+    label = t("{ft} ft · {n} sq", { ft: cells * grid.feet, n: cells });
   }
   return (
     <svg className="pointer-events-none absolute inset-0 overflow-visible" width={layer.w} height={layer.h} aria-hidden>

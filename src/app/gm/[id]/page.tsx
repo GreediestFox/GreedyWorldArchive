@@ -9,12 +9,14 @@ import { NoteForm } from "@/modules/notes/note-form";
 import { NotesList } from "@/modules/notes/notes-list";
 import { newInviteCode, newObserverCode } from "../actions";
 import { CampaignDetailsForm, MemberControls } from "../gm-forms";
+import { getT } from "@/i18n/server";
 
 export const metadata: Metadata = { title: "GM side · Greedy World Archive" };
 
 const ROLE_ORDER: Role[] = ["gm", "player", "observer"];
 
 async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
+  const t = await getT();
   const { id } = await params;
   const { supabase, userId, campaign, isGm, members } = await loadCampaign(id, `/gm/${id}`);
   // Only GMs get behind the screen; everyone else goes to the player side.
@@ -43,50 +45,48 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
   return (
     <div className="space-y-10">
       <section className="page-hero -mx-5 -mt-10 space-y-3 px-5 pb-6 pt-10">
-        <Link href="/gm" className="nav-link text-[0.95rem] text-muted hover:text-foreground">← All your campaigns</Link>
-        <p className="eyebrow">GM side</p>
+        <Link href="/gm" className="nav-link text-[0.95rem] text-muted hover:text-foreground">{t("← All your campaigns")}</Link>
+        <p className="eyebrow">{t("GM side")}</p>
         <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">{campaign.name}</h1>
         {campaign.description && <p className="text-muted">{campaign.description}</p>}
-        <nav className="flex flex-wrap gap-3 pt-1" aria-label="GM tools">
+        <nav className="flex flex-wrap gap-3 pt-1" aria-label={t("GM tools")}>
           {links.map((m) => (
             <Link key={m.id} href={`/campaigns/${id}/${m.path}`} className={m.primary ? "btn" : "btn-ghost"}>
-              {m.linkLabel?.(true) ?? m.name}
+              {t(m.linkLabel?.(true) ?? m.name)}
             </Link>
           ))}
-          <Link href={`/campaigns/${id}`} className="btn-ghost border-accent text-accent">Player side</Link>
+          <Link href={`/campaigns/${id}`} className="btn-ghost border-accent text-accent">{t("Player side")}</Link>
         </nav>
       </section>
 
       <section className="space-y-4">
         <p className="num">I</p>
-        <h2 className="section-title">Invite codes</h2>
+        <h2 className="section-title">{t("Invite codes")}</h2>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="card space-y-3">
-            <h3 className="text-2xl font-bold">Players</h3>
-            <p className="text-sm text-muted">Friends join as players with this code under My campaigns.</p>
+            <h3 className="text-2xl font-bold">{t("Players")}</h3>
+            <p className="text-sm text-muted">{t("Friends join as players with this code under My campaigns.")}</p>
             <code className="block border border-crimson bg-black/50 px-3 py-2 font-mono text-lg text-accent" data-testid="invite-code">
               {campaign.invite_code}
             </code>
             <form action={newInviteCode.bind(null, id)}>
-              <button className="btn-ghost text-sm">New code (the old one stops working)</button>
+              <button className="btn-ghost text-sm">{t("New code (the old one stops working)")}</button>
             </form>
           </div>
           <div className="card space-y-3">
-            <h3 className="text-2xl font-bold">Observer</h3>
+            <h3 className="text-2xl font-bold">{t("Observer")}</h3>
             <p className="text-sm text-muted">
-              For your tablet: sign in there with a second account and join with this code. It sees what the
-              players see at the table, every character sheet, the whole bestiary, all lore and your session notes,
-              and can change nothing. Keep this code to yourself.
+              {t("For your tablet: sign in there with a second account and join with this code. It sees what the players see at the table, every character sheet, the whole bestiary, all lore and your session notes, and can change nothing. Keep this code to yourself.")}
             </p>
             {observerCode ? (
               <code className="block border border-white/20 bg-black/50 px-3 py-2 font-mono text-lg" data-testid="observer-code">
                 {observerCode}
               </code>
             ) : (
-              <p className="text-sm text-[#f26457]">No observer code yet. The database update 0008 has not been run.</p>
+              <p className="text-sm text-[#f26457]">{t("No observer code yet. The database update 0008 has not been run.")}</p>
             )}
             <form action={newObserverCode.bind(null, id)}>
-              <button className="btn-ghost text-sm">New code (the old one stops working)</button>
+              <button className="btn-ghost text-sm">{t("New code (the old one stops working)")}</button>
             </form>
           </div>
         </div>
@@ -94,31 +94,31 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
 
       <section className="space-y-4">
         <p className="num">II</p>
-        <h2 className="section-title">Members</h2>
+        <h2 className="section-title">{t("Members")}</h2>
         <ul className="divide-y divide-white/10 border border-white/10 bg-panel">
           {sorted.map((m) => (
             <li key={m.user_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <span>
-                <span className="font-head text-lg font-bold">{m.profiles?.display_name || "Unknown"}</span>
-                {m.user_id === userId && <span className="ml-2 text-sm text-muted">(you)</span>}
-                <span className="chip ml-3 text-accent">{ROLE_LABELS[m.role]}</span>
+                <span className="font-head text-lg font-bold">{m.profiles?.display_name || t("Unknown")}</span>
+                {m.user_id === userId && <span className="ml-2 text-sm text-muted">{t("(you)")}</span>}
+                <span className="chip ml-3 text-accent">{t(ROLE_LABELS[m.role])}</span>
               </span>
               <MemberControls campaignId={id} userId={m.user_id} role={m.role} isMe={m.user_id === userId} />
             </li>
           ))}
         </ul>
-        <p className="text-sm text-muted">A campaign always keeps at least one GM. Removing someone does not delete their characters.</p>
+        <p className="text-sm text-muted">{t("A campaign always keeps at least one GM. Removing someone does not delete their characters.")}</p>
       </section>
 
       <section className="space-y-4">
         <p className="num">III</p>
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 className="section-title">Session notes</h2>
-          <Link href={`/campaigns/${id}/notes`} className="btn-ghost">All notes →</Link>
+          <h2 className="section-title">{t("Session notes")}</h2>
+          <Link href={`/campaigns/${id}/notes`} className="btn-ghost">{t("All notes →")}</Link>
         </div>
         <NotesList campaignId={id} notes={notes} canEdit />
         <details className="card">
-          <summary className="cursor-pointer font-head text-2xl font-bold">+ New session note</summary>
+          <summary className="cursor-pointer font-head text-2xl font-bold">{t("+ New session note")}</summary>
           <div className="mt-4">
             <NoteForm campaignId={id} />
           </div>
@@ -127,7 +127,7 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
 
       <section className="space-y-4">
         <p className="num">IV</p>
-        <h2 className="section-title">Campaign</h2>
+        <h2 className="section-title">{t("Campaign")}</h2>
         <div className="max-w-xl">
           <CampaignDetailsForm campaignId={id} name={campaign.name} description={campaign.description} />
         </div>
@@ -136,9 +136,10 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
   );
 }
 
-export default function GmCampaignPage(props: PageProps<"/gm/[id]">) {
+export default async function GmCampaignPage(props: PageProps<"/gm/[id]">) {
+  const t = await getT();
   return (
-    <Suspense fallback={<p className="text-muted">Loading…</p>}>
+    <Suspense fallback={<p className="text-muted">{t("Loading…")}</p>}>
       <GmCampaign {...props} />
     </Suspense>
   );

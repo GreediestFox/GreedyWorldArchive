@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import type { FormState } from "@/lib/form-state";
 
@@ -27,7 +28,7 @@ function refresh(campaignId: string) {
 export async function createNote(campaignId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const { supabase, userId } = await requireUser();
   const note = fields(formData);
-  if (!note.title) return { error: "Give the note a title." };
+  if (!note.title) return { error: (await getT())("Give the note a title.") };
   const { error } = await supabase.from("session_notes").insert({ ...note, campaign_id: campaignId, created_by: userId });
   if (error) return { error: error.message };
   refresh(campaignId);
@@ -37,14 +38,14 @@ export async function createNote(campaignId: string, _prev: FormState, formData:
 export async function updateNote(campaignId: string, noteId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
   const note = fields(formData);
-  if (!note.title) return { error: "Give the note a title." };
+  if (!note.title) return { error: (await getT())("Give the note a title.") };
   const { data, error } = await supabase
     .from("session_notes")
     .update({ ...note, updated_at: new Date().toISOString() })
     .eq("id", noteId)
     .select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "Only the GM can change notes." };
+  if (!data?.length) return { error: (await getT())("Only the GM can change notes.") };
   refresh(campaignId);
   return { ok: true };
 }
