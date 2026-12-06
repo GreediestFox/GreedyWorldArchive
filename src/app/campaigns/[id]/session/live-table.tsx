@@ -356,6 +356,32 @@ export function LiveTable({
     setSelected(null);
   }
 
+  // Signed links for token pictures, fetched once per picture.
+  const [pictures, setPictures] = useState<Record<string, string>>({});
+  const missingPictures = tokens
+    .map((t) => t.image_path)
+    .filter((p): p is string => !!p && !(p in pictures))
+    .sort()
+    .join("|");
+  useEffect(() => {
+    if (!missingPictures) return;
+    let stale = false;
+    const paths = missingPictures.split("|");
+    supabase.storage
+      .from(STORAGE_BUCKET)
+      .createSignedUrls(paths, 60 * 60 * 6)
+      .then(({ data }) => {
+        if (stale) return;
+        const found: Record<string, string> = {};
+        for (const p of paths) found[p] = "";
+        for (const d of data ?? []) if (d.path && d.signedUrl) found[d.path] = d.signedUrl;
+        setPictures((old) => ({ ...old, ...found }));
+      });
+    return () => {
+      stale = true;
+    };
+  }, [supabase, missingPictures]);
+
   // --- Pings, chat, dice, HP -------------------------------------------------
   function ping(p: Point) {
     const ping: Ping = { id: crypto.randomUUID(), x: p.x, y: p.y, color: me.color, name: me.name };
@@ -384,10 +410,14 @@ export function LiveTable({
     if (tab !== "chat") setUnread((n) => n + 1);
   }
 
-  async function setHp(c: Character, hp: number) {
-    const value = Math.max(0, Math.min(c.hp_max, hp));
-    setCharacters((list) => list.map((x) => (x.id === c.id ? { ...x, hp_current: value } : x)));
-    const { error: e } = await supabase.from("characters").update({ hp_current: value }).eq("id", c.id);
+  /** +1 heals; -1 takes damage, which uses up temporary hit points first. */
+  async function changeHp(c: Character, delta: 1 | -1) {
+    const patch: Partial<Character> =
+      delta < 0 && (c.hp_temp ?? 0) > 0
+        ? { hp_temp: c.hp_temp - 1 }
+        : { hp_current: Math.max(0, Math.min(c.hp_max, c.hp_current + delta)) };
+    setCharacters((list) => list.map((x) => (x.id === c.id ? { ...x, ...patch } : x)));
+    const { error: e } = await supabase.from("characters").update(patch).eq("id", c.id);
     if (e) flash(e.message);
   }
 
@@ -492,6 +522,7 @@ export function LiveTable({
                   grid={grid}
                   tokens={tokens}
                   hp={hp}
+                  pictures={pictures}
                   canMove={canMove}
                   selected={selected}
                   onSelect={setSelected}
@@ -567,9 +598,16 @@ export function LiveTable({
                 mapShown={isMap}
                 tokens={tokens}
                 onRoll={roll}
-                onHp={setHp}
+                onHp={changeHp}
                 onPlaceToken={(c) =>
-                  addToken({ label: c.name, character_id: c.id, owner_id: c.owner_id, color: member(c.owner_id)?.color ?? "#b3162a" })
+                  addToken({
+                    label: c.token_label || c.name,
+                    character_id: c.id,
+                    owner_id: c.owner_id,
+                    color: c.token_color || member(c.owner_id)?.color || "#b3162a",
+                    size: c.token_size || 1,
+                    image_path: c.token_image_path,
+                  })
                 }
               />
             )}

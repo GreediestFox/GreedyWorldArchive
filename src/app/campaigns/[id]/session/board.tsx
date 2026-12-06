@@ -22,6 +22,7 @@ export function Board({
   grid,
   tokens,
   hp,
+  pictures,
   canMove,
   selected,
   onSelect,
@@ -37,6 +38,7 @@ export function Board({
   grid: Grid | null;
   tokens: Token[];
   hp: Map<string, HpInfo>;
+  pictures: Record<string, string>;
   canMove: (t: Token) => boolean;
   selected: string | null;
   onSelect: (id: string | null) => void;
@@ -79,6 +81,7 @@ export function Board({
                 layer={layer}
                 grid={grid}
                 hp={t.character_id ? hp.get(t.character_id) : undefined}
+                picture={t.image_path ? pictures[t.image_path] : undefined}
                 movable={tool === "move" && canMove(t)}
                 selected={selected === t.id}
                 onSelect={() => onSelect(t.id)}
@@ -146,6 +149,7 @@ function TokenView({
   layer,
   grid,
   hp,
+  picture,
   movable,
   selected,
   onSelect,
@@ -156,6 +160,7 @@ function TokenView({
   layer: Layer;
   grid: Grid | null;
   hp?: HpInfo;
+  picture?: string;
   movable: boolean;
   selected: boolean;
   onSelect: () => void;
@@ -196,7 +201,7 @@ function TokenView({
       onDoubleClick={(e) => e.stopPropagation()}
     >
       <div
-        className="grid h-full w-full place-items-center rounded-full font-head font-bold text-white"
+        className="grid h-full w-full place-items-center overflow-hidden rounded-full font-head font-bold text-white"
         style={{
           background: `radial-gradient(circle at 35% 30%, ${token.color}, #0a0506 120%)`,
           border: `${Math.max(2, d * 0.07)}px solid ${selected ? "#fff" : "#0a0506"}`,
@@ -204,7 +209,12 @@ function TokenView({
           fontSize: d * 0.38,
         }}
       >
-        {initials(token.label || "?")}
+        {picture ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={picture} alt="" draggable={false} className="pointer-events-none h-full w-full object-cover" />
+        ) : (
+          initials(token.label || "?")
+        )}
       </div>
       {ratio !== null && (
         <div className="absolute left-[8%] right-[8%] bg-black/80" style={{ top: -d * 0.14, height: Math.max(3, d * 0.08) }}>

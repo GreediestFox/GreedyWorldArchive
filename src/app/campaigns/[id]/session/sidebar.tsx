@@ -211,7 +211,7 @@ export function PartyPanel({
   mapShown: boolean;
   tokens: Token[];
   onRoll: RollFn;
-  onHp: (c: Character, hp: number) => void;
+  onHp: (c: Character, delta: 1 | -1) => void;
   onPlaceToken: (c: Character) => void;
 }) {
   if (characters.length === 0) {
@@ -255,11 +255,14 @@ export function PartyPanel({
               <div className="flex items-center gap-2 text-sm">
                 <span className="font-sc tracking-[0.08em] text-muted">HP</span>
                 {canEdit && (
-                  <button type="button" className="btn-ghost h-7 w-7 px-0" aria-label={`${c.name} loses 1 HP`} onClick={() => onHp(c, c.hp_current - 1)}>−</button>
+                  <button type="button" className="btn-ghost h-7 w-7 px-0" aria-label={`${c.name} loses 1 HP`} onClick={() => onHp(c, -1)}>−</button>
                 )}
-                <span className="min-w-14 text-center font-head text-lg font-bold">{c.hp_current}/{c.hp_max}</span>
+                <span className="min-w-14 text-center font-head text-lg font-bold">
+                  {c.hp_current}/{c.hp_max}
+                  {c.hp_temp > 0 && <span className="ml-1 text-sm text-[#4fb3d9]" title="Temporary hit points">+{c.hp_temp}</span>}
+                </span>
                 {canEdit && (
-                  <button type="button" className="btn-ghost h-7 w-7 px-0" aria-label={`${c.name} heals 1 HP`} onClick={() => onHp(c, c.hp_current + 1)}>+</button>
+                  <button type="button" className="btn-ghost h-7 w-7 px-0" aria-label={`${c.name} heals 1 HP`} onClick={() => onHp(c, 1)}>+</button>
                 )}
                 <span className="ml-auto text-[0.8rem] text-muted">{owner?.name}</span>
               </div>

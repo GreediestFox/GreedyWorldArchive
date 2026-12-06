@@ -85,6 +85,9 @@ export type Token = {
   x: number;
   y: number;
   size: number;
+  /** Token picture in Storage (from a character or bestiary sheet). */
+  image_path?: string | null;
+  creature_id?: string | null;
   updated_at: string;
 };
 
