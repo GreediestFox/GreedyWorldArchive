@@ -1,0 +1,36 @@
+import type { Dictionary } from "@/i18n/core";
+
+/** German for the quests module (the Campaign tile), keyed by the English text. */
+export const quests: Dictionary = {
+  "The story so far": "Was bisher geschah",
+  "On this page": "Auf dieser Seite",
+  "Quest log": "Questbuch",
+  Quests: "Quests",
+  "Open quests": "Offene Quests",
+  "Finished quests": "Abgeschlossene Quests",
+  "No open quests.": "Keine offenen Quests.",
+  "No quests yet.": "Noch keine Quests.",
+  "No details yet.": "Noch keine Einzelheiten.",
+  "Manage quests": "Quests verwalten",
+  "+ New quest": "+ Neue Quest",
+  "Add quest": "Quest anlegen",
+  "Mark done": "Als erledigt markieren",
+  Reopen: "Wieder öffnen",
+  Done: "Erledigt",
+  Failed: "Gescheitert",
+  Status: "Status",
+  "Given by": "Auftraggeber",
+  "Nobody in the bestiary": "Niemand aus dem Bestiarium",
+  "Other creatures": "Andere Kreaturen",
+  "Find the miller's lost daughter": "Finde die verschwundene Tochter des Müllers",
+  "What the players know": "Was die Spieler wissen",
+  "Players see a quest in their quest log once you share it. Link a quest to an NPC from the bestiary; players see the NPC once you share their bestiary entry.":
+    "Spieler sehen eine Quest in ihrem Questbuch, sobald du sie teilst. Verknüpfe eine Quest mit einem NSC aus dem Bestiarium; die Spieler sehen den NSC, sobald du seinen Eintrag teilst.",
+  NPCs: "NSCs",
+  "You have not met anyone yet.": "Ihr habt noch niemanden getroffen.",
+  "No other characters yet.": "Noch keine anderen Charaktere.",
+  "My notes": "Meine Notizen",
+  "Only you can read these notes.": "Nur du kannst diese Notizen lesen.",
+  "Names, clues, debts, who lied to us…": "Namen, Hinweise, Schulden, wer uns angelogen hat …",
+  "Save notes": "Notizen speichern",
+};

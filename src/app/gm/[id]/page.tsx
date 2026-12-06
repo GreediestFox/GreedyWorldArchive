@@ -18,7 +18,8 @@ const ROLE_ORDER: Role[] = ["gm", "player", "observer"];
 async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
   const t = await getT();
   const { id } = await params;
-  const { supabase, userId, campaign, isGm, members } = await loadCampaign(id, `/gm/${id}`);
+  const ctx = await loadCampaign(id, `/gm/${id}`);
+  const { supabase, userId, campaign, isGm, members } = ctx;
   // Only GMs get behind the screen; everyone else goes to the player side.
   if (!isGm) redirect(`/campaigns/${id}`);
 
@@ -40,11 +41,13 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
       ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) ||
       (a.profiles?.display_name ?? "").localeCompare(b.profiles?.display_name ?? ""),
   );
-  const links = MODULES.filter((m) => m.path);
+  const links = MODULES.filter((m) => m.path && !m.hidden);
+  const panels = MODULES.filter((m) => m.Panel);
+  const ROMAN = ["IV", "V", "VI", "VII", "VIII", "IX"];
 
   return (
     <div className="space-y-10">
-      <section className="page-hero -mx-5 -mt-10 space-y-3 px-5 pb-6 pt-10">
+      <section className="page-hero hero-bleed space-y-3 pb-6">
         <Link href="/gm" className="nav-link text-[0.95rem] text-muted hover:text-foreground">{t("← All your campaigns")}</Link>
         <p className="eyebrow">{t("GM side")}</p>
         <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">{campaign.name}</h1>
@@ -125,8 +128,17 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
         </details>
       </section>
 
+      {panels.map((m, i) => {
+        const Panel = m.Panel!;
+        return (
+          <Suspense key={m.id} fallback={<p className="text-sm text-muted">{t("Loading…")}</p>}>
+            <Panel ctx={ctx} number={ROMAN[i] ?? String(i + 4)} />
+          </Suspense>
+        );
+      })}
+
       <section className="space-y-4">
-        <p className="num">IV</p>
+        <p className="num">{ROMAN[panels.length] ?? String(panels.length + 4)}</p>
         <h2 className="section-title">{t("Campaign")}</h2>
         <div className="max-w-xl">
           <CampaignDetailsForm campaignId={id} name={campaign.name} description={campaign.description} />

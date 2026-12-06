@@ -70,7 +70,7 @@ export default async function GmHome() {
   const t = await getT();
   return (
     <div className="space-y-8">
-      <div className="page-hero -mx-5 -mt-10 px-5 pt-10 text-center">
+      <div className="page-hero hero-bleed text-center">
         <p className="eyebrow">{t("GM side")}</p>
         <h1 className="text-[clamp(2.5rem,7vw,4.5rem)] font-bold">{t("Behind the screen")}</h1>
         <p className="text-muted">{t("The campaigns you run: invite codes, members, observers and session notes.")}</p>

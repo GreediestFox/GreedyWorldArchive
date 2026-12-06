@@ -1,12 +1,18 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Crest } from "@/components/icons";
 import { useT } from "@/i18n/client";
 import { logIn, signUp, type AuthState } from "./actions";
 
-export function LoginForm({ next, initialMode }: { next: string; initialMode: "login" | "signup" }) {
+/**
+ * The welcome screen: the crest and a "Get started" button on a phone, which
+ * opens the log in / sign up form. Wide screens show both side by side.
+ */
+export function LoginForm({ next, initialMode, startOpen }: { next: string; initialMode: "login" | "signup"; startOpen: boolean }) {
   const t = useT();
   const [mode, setMode] = useState(initialMode);
+  const [started, setStarted] = useState(startOpen);
   const [loginState, loginAction, loginPending] = useActionState<AuthState, FormData>(logIn, {});
   const [signupState, signupAction, signupPending] = useActionState<AuthState, FormData>(signUp, {});
 
@@ -15,8 +21,18 @@ export function LoginForm({ next, initialMode }: { next: string; initialMode: "l
   const pending = isSignup ? signupPending : loginPending;
 
   return (
-    <div className="card mx-auto max-w-sm space-y-4">
-      <h1 className="text-3xl font-bold">{isSignup ? t("Create an account") : t("Log in")}</h1>
+    <div className="mx-auto grid min-h-[calc(100dvh-12rem)] max-w-4xl items-center gap-8 md:grid-cols-2">
+      <div className={`${started ? "hidden md:flex" : "flex"} flex-col items-center gap-5 text-center`}>
+        <Crest className="h-48 w-48 sm:h-56 sm:w-56" />
+        <p className="eyebrow">{t("A tabletop campaign archive")}</p>
+        <h1 className="text-[clamp(2.2rem,8vw,3.4rem)] font-bold leading-tight" data-no-i18n>Greedy World Archive</h1>
+        <p className="max-w-xs text-muted">{t("Maps, lore and heroes for our table.")}</p>
+        <button type="button" className="btn md:hidden" onClick={() => setStarted(true)}>
+          {t("Get started")}
+        </button>
+      </div>
+      <div className={`${started ? "block" : "hidden md:block"} card mx-auto w-full max-w-sm space-y-4`}>
+      <h2 className="text-3xl font-bold">{isSignup ? t("Create an account") : t("Log in")}</h2>
       <form action={isSignup ? signupAction : loginAction} className="space-y-3">
         <input type="hidden" name="next" value={next} />
         {isSignup && (
@@ -54,6 +70,7 @@ export function LoginForm({ next, initialMode }: { next: string; initialMode: "l
       >
         {isSignup ? t("Already have an account? Log in") : t("New here? Create an account")}
       </button>
+      </div>
     </div>
   );
 }

@@ -444,7 +444,7 @@ export function LiveTable({
   ];
 
   return (
-    <div className="relative left-1/2 -my-10 flex w-screen -translate-x-1/2 flex-col lg:h-[calc(100dvh-58px)]">
+    <div className="relative left-1/2 -my-6 sm:-my-10 flex w-screen -translate-x-1/2 flex-col lg:h-[calc(100dvh-58px)]">
       {/* Top bar */}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-white/10 bg-panel px-4 py-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">

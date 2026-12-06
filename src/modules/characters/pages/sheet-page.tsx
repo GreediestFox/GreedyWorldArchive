@@ -29,7 +29,7 @@ async function CharacterContent({ params }: PageProps<"/campaigns/[id]/character
 
   return (
     <div className="space-y-6">
-      <Link href={`/campaigns/${id}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">{t("← Back to campaign")}</Link>
+      <Link href={`/campaigns/${id}/characters`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {t("Characters")}</Link>
       <CharacterSheet
         key={character.id}
         initial={character}

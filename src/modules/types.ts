@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { IconName } from "@/components/icons";
 import type { loadCampaign } from "@/lib/campaign";
 import type { Role } from "@/lib/types";
 
@@ -27,7 +28,14 @@ export type CampaignModule = {
   linkLabel?: (isGm: boolean) => string;
   /** Show the header button as the main (filled) button. */
   primary?: boolean;
-  /** A section on the campaign's home page. Fetches its own data. */
+  /**
+   * A big tile on the campaign's home page (the phone-style grid). Modules
+   * with a path but no tile get a small link under the grid instead.
+   */
+  tile?: { icon: IconName; label?: string; highlight?: boolean };
+  /** Has a page but no tile or link on the home page (search lives in the header). */
+  hidden?: boolean;
+  /** A section on the GM side's campaign page. Fetches its own data. */
   Panel?: (props: { ctx: CampaignContext; number: string }) => Promise<ReactNode> | ReactNode;
   /** Only these roles get the module's button and panel. Default: everyone. */
   roles?: Role[];

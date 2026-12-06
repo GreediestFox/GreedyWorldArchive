@@ -42,6 +42,24 @@ Built with **Next.js 16** (App Router, TypeScript, Tailwind) and **Supabase**
   sees the table as players do, and cannot change anything.
 - **Session notes** (`/campaigns/<id>/notes`): the GM's notes per session.
   Observers can read them; players never see them.
+- **Phone-first player side**: the login page is a welcome screen, and a
+  campaign's home is a tile grid (Characters, Maps, Campaign, Archive,
+  Notebook, the table) with a search box. Back and Search sit in the header's
+  top right corner on every campaign page; on a phone the other header links
+  fold into a menu button.
+- **Campaign** (`/campaigns/<id>/overview`): the quest log, the rest of the
+  party, the NPCs met so far with their open quests, and the player's own
+  notes for the campaign (only they can read them). The GM writes quests on
+  the GM side and can link each one to an NPC from the bestiary.
+- **Archive** (`/campaigns/<id>/archive`): shared lore, images, the creatures
+  the party has encountered and the NPCs they have met (bestiary entries the
+  GM has shared).
+- **Maps**: asks for the regional maps (`/campaigns/<id>/maps`) or the current
+  battlemap (the table).
+- **Notebook** (`/campaigns/<id>/notebook`): private pages to draw and write
+  on. Only the owner can open them, not even the GM (enforced in the database).
+- **Search** (`/campaigns/<id>/search`): characters, quests, lore, files, the
+  bestiary and your own notebook, each result linking to its page.
 
 Who can see and change what is enforced in the database with Row Level
 Security (see `supabase/migrations/0001_init.sql`), not only in the UI.
@@ -53,7 +71,7 @@ Security (see `supabase/migrations/0001_init.sql`), not only in the UI.
    `supabase/migrations/0001_init.sql` and run it. This creates the tables,
    security rules and the private `campaign-files` storage bucket. Then run
    the other files in `supabase/migrations/` in number order (0002, 0005,
-   0006, 0007, 0008).
+   0006, 0007, 0008, 0009).
 3. In **Authentication > URL Configuration**, set **Site URL** to your site
    (e.g. `http://localhost:3000` while developing, your Vercel URL later) and
    add `http://localhost:3000/auth/confirm` and
@@ -90,22 +108,29 @@ Each feature of a campaign is a module, kept in its own folder:
 
 ```
 src/modules/
-  index.ts          the list of modules (order = order on the campaign page)
+  index.ts          the list of modules (order = order of tiles and links on the campaign page)
   types.ts          what a module provides (CampaignModule)
   library/          uploads, maps, handouts, file pages      0001, 0002
   lore/             lore entries                             0001
   characters/       character sheets                         0001, 0005
   table/            the live session                         0006
   bestiary/         creatures and stat blocks                0007
+  notes/            the GM's session notes                   0008
+  quests/           quest log, campaign overview, own notes  0009
+  archive/          what the party has found                 -
+  maps/             regional maps / current battlemap        -
+  notebook/         private drawing and writing pages        0009
+  search/           one search over the campaign             -
 ```
 
 A module folder holds its pages (`pages/`), server actions, components,
 helpers and a `module.ts` that says:
 
 - `name`, `blurb`: what it is;
-- `path`: its own page under `/campaigns/<id>/`, shown as a button in the
-  campaign header;
-- `Panel`: an optional section on the campaign home page that loads its own data;
+- `path`: its own page under `/campaigns/<id>/`;
+- `tile`: a big tile on the campaign home page (without one, a module with a
+  `path` gets a small link under the tiles; `hidden` gives neither);
+- `Panel`: an optional section on the GM side's campaign page that loads its own data;
 - `migrations`: which files in `supabase/migrations/` it needs.
 
 The files under `src/app/campaigns/[id]/<path>/` are one-line routes that
@@ -124,7 +149,7 @@ file previews, for example), but never its pages.
 
 ```
 src/app/                         routes: login, campaigns, campaign home
-  campaigns/[id]/page.tsx        campaign home: header + each module's panel
+  campaigns/[id]/page.tsx        campaign home: search box + a tile per module
   campaigns/[id]/<module>/       one-line routes into src/modules/
 src/modules/                     the features (see Modules)
 src/components/                  shared UI (user menu, visibility badge)

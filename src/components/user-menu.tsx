@@ -12,7 +12,7 @@ export async function UserMenu() {
 
   if (!data?.claims) {
     return (
-      <Link href="/login" className="btn-ghost">
+      <Link href="/login?mode=login" className="btn-ghost">
         {t("Log in")}
       </Link>
     );
@@ -26,7 +26,7 @@ export async function UserMenu() {
     .eq("role", "gm");
 
   return (
-    <div className="flex items-center gap-5">
+    <div className="flex flex-col items-start gap-4 md:flex-row md:items-center md:gap-5">
       {(count ?? 0) > 0 && <SideSwitch />}
       <Link href="/campaigns" className="nav-link">
         {t("My campaigns")}

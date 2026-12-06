@@ -1,10 +1,15 @@
 import type { Dictionary } from "./core";
 import { site } from "./de/site";
+import { archive } from "../modules/archive/de";
 import { bestiary } from "../modules/bestiary/de";
 import { characters } from "../modules/characters/de";
 import { library } from "../modules/library/de";
 import { lore } from "../modules/lore/de";
+import { maps } from "../modules/maps/de";
+import { notebook } from "../modules/notebook/de";
 import { notes } from "../modules/notes/de";
+import { quests } from "../modules/quests/de";
+import { search } from "../modules/search/de";
 import { table } from "../modules/table/de";
 
 /**
@@ -19,4 +24,9 @@ export const de: Dictionary = {
   ...bestiary,
   ...table,
   ...notes,
+  ...quests,
+  ...archive,
+  ...notebook,
+  ...maps,
+  ...search,
 };

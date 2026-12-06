@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Almendra, Grenze_Gotisch, IM_Fell_English, IM_Fell_English_SC } from "next/font/google";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { CampaignNav } from "@/components/campaign-nav";
+import { HeaderMenu } from "@/components/header-menu";
 import { LangSwitch } from "@/components/lang-switch";
 import { UserMenu } from "@/components/user-menu";
 import { LangRoot } from "@/i18n/lang-root";
@@ -29,12 +31,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={<Header />}>
           <LangRoot>
             <Header>
-              <LangSwitch />
-              <Suspense fallback={null}>
-                <UserMenu />
-              </Suspense>
+              <CampaignNav />
+              <HeaderMenu>
+                <LangSwitch />
+                <Suspense fallback={null}>
+                  <UserMenu />
+                </Suspense>
+              </HeaderMenu>
             </Header>
-            <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10">{children}</main>
+            <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-5 sm:py-10">{children}</main>
             <Footer />
           </LangRoot>
         </Suspense>
@@ -46,11 +51,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 function Header({ children }: { children?: ReactNode }) {
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-panel-2/90 backdrop-blur">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
-        <Link href="/" className="whitespace-nowrap font-head text-lg font-bold tracking-[0.14em] text-foreground" data-no-i18n>
+      <nav className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-5 md:py-3.5">
+        <Link href="/" className="min-w-0 truncate whitespace-nowrap font-head text-base font-bold tracking-[0.1em] text-foreground sm:text-lg sm:tracking-[0.14em]" data-no-i18n>
           Greedy World Archive
         </Link>
-        <div className="flex items-center gap-5">{children}</div>
+        <div className="flex shrink-0 items-center gap-2 md:gap-5">{children}</div>
       </nav>
     </header>
   );

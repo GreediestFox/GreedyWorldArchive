@@ -247,4 +247,10 @@ export const characters: Dictionary = {
   "You can only edit your own characters.": "Du kannst nur deine eigenen Charaktere bearbeiten.",
   "Character not found.": "Charakter nicht gefunden.",
   "Unexpected upload path.": "Unerwarteter Upload-Pfad.",
+  "Your heroes": "Deine Helden",
+  "My characters": "Meine Charaktere",
+  "The party": "Die Gruppe",
+  "The rest of the party": "Der Rest der Gruppe",
+  "You have no character in this campaign yet.": "Du hast in dieser Kampagne noch keinen Charakter.",
+  "Loading characters…": "Charaktere werden geladen …",
 };
