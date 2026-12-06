@@ -1,6 +1,7 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getT } from "@/i18n/server";
 
 // Target of the link in Supabase's sign-up confirmation email.
 export async function GET(request: NextRequest) {
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   } else if (tokenHash && type) {
     ({ error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type }));
   } else {
-    error = { message: "The confirmation link is missing its code." };
+    error = { message: (await getT())("The confirmation link is missing its code.") };
   }
 
   if (error) {

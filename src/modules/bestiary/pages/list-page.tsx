@@ -4,12 +4,14 @@ import type { Creature } from "@/modules/bestiary/statblock";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { loadCampaign } from "@/lib/campaign";
 import { CreatureToken } from "../stat-block";
+import { getT } from "@/i18n/server";
 
 function one(v: string | string[] | undefined) {
   return (Array.isArray(v) ? v[0] : v) ?? "";
 }
 
 async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bestiary">) {
+  const t = await getT();
   const { id } = await params;
   const sp = await searchParams;
   const q = one(sp.q).trim().slice(0, 100);
@@ -47,18 +49,18 @@ async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bes
         <Link href={`/campaigns/${id}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">
           ← {campaign.name}
         </Link>
-        <p className="eyebrow">Bestiary</p>
-        <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">Enemies and NPCs</h1>
+        <p className="eyebrow">{t("Bestiary")}</p>
+        <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">{t("Enemies and NPCs")}</h1>
         <p className="text-muted">
           {isObserver
-            ? "Every sheet in the bestiary, shared or not. You are observing, so nothing can be changed here."
+            ? t("Every sheet in the bestiary, shared or not. You are observing, so nothing can be changed here.")
             : isGm
-            ? "Stat blocks and tokens for everything your players might meet. Only you see them unless you share a sheet."
-            : "The sheets your GM has shared with the party."}
+            ? t("Stat blocks and tokens for everything your players might meet. Only you see them unless you share a sheet.")
+            : t("The sheets your GM has shared with the party.")}
         </p>
         {isGm && (
           <div className="pt-1">
-            <Link href={`${base}/new`} className="btn">New creature or import a PDF</Link>
+            <Link href={`${base}/new`} className="btn">{t("New creature or import a PDF")}</Link>
           </div>
         )}
       </section>
@@ -66,12 +68,12 @@ async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bes
       <form className="flex flex-wrap items-end gap-3" action={base}>
         {role !== "all" && <input type="hidden" name="role" value={role} />}
         <div className="min-w-56 flex-1">
-          <label htmlFor="bestiary-q" className="label">Search</label>
-          <input id="bestiary-q" name="q" defaultValue={q} className="input" placeholder="Name, type, CR or tag" />
+          <label htmlFor="bestiary-q" className="label">{t("Search")}</label>
+          <input id="bestiary-q" name="q" defaultValue={q} className="input" placeholder={t("Name, type, CR or tag")} />
         </div>
-        <button className="btn-ghost">Search</button>
-        <nav className="flex gap-1" aria-label="Show">
-          {([["all", `All (${all.length})`], ["enemy", `Enemies (${count("enemy")})`], ["npc", `NPCs (${count("npc")})`]] as const).map(([r, label]) => (
+        <button className="btn-ghost">{t("Search")}</button>
+        <nav className="flex gap-1" aria-label={t("Show")}>
+          {([["all", t("All ({n})", { n: all.length })], ["enemy", t("Enemies ({n})", { n: count("enemy") })], ["npc", t("NPCs ({n})", { n: count("npc") })]] as const).map(([r, label]) => (
             <Link key={r} href={href(r)} className={`btn-ghost ${role === r ? "bg-crimson" : ""}`} aria-current={role === r ? "page" : undefined}>
               {label}
             </Link>
@@ -80,7 +82,7 @@ async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bes
       </form>
 
       {shown.length === 0 ? (
-        <p className="text-muted">{all.length ? "Nothing matches." : isGm ? "No creatures yet. Create one or import a PDF." : "Nothing shared yet."}</p>
+        <p className="text-muted">{all.length ? t("Nothing matches.") : isGm ? t("No creatures yet. Create one or import a PDF.") : t("Nothing shared yet.")}</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((c) => (
@@ -90,14 +92,14 @@ async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bes
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-head text-xl font-bold">{c.name}</span>
                   <span className="block truncate text-sm text-muted">
-                    {[c.size, c.creature_type].filter(Boolean).join(" ") || (c.role === "npc" ? "NPC" : "Enemy")}
+                    {[t(c.size), c.creature_type].filter(Boolean).join(" ") || (c.role === "npc" ? t("NPC") : t("Enemy"))}
                   </span>
                   <span className="mt-1 flex flex-wrap gap-1.5 text-[0.8rem]">
-                    <span className="chip text-muted">AC {c.armor_class}</span>
-                    <span className="chip text-muted">HP {c.hp_max}</span>
-                    {c.challenge && <span className="chip text-muted">CR {c.challenge.split(" ")[0]}</span>}
-                    <span className={`chip ${c.role === "npc" ? "text-[#4fb3d9]" : "text-accent"}`}>{c.role === "npc" ? "NPC" : "Enemy"}</span>
-                    {seesAll && c.visible_to_players && <span className="chip border-[#5fd37a66] text-[#5fd37a]">Shared</span>}
+                    <span className="chip text-muted">{t("AC")} {c.armor_class}</span>
+                    <span className="chip text-muted">{t("HP")} {c.hp_max}</span>
+                    {c.challenge && <span className="chip text-muted">{t("CR")} {c.challenge.split(" ")[0]}</span>}
+                    <span className={`chip ${c.role === "npc" ? "text-[#4fb3d9]" : "text-accent"}`}>{c.role === "npc" ? t("NPC") : t("Enemy")}</span>
+                    {seesAll && c.visible_to_players && <span className="chip border-[#5fd37a66] text-[#5fd37a]">{t("Shared")}</span>}
                   </span>
                 </span>
               </Link>
@@ -109,9 +111,10 @@ async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bes
   );
 }
 
-export default function BestiaryPage(props: PageProps<"/campaigns/[id]/bestiary">) {
+export default async function BestiaryPage(props: PageProps<"/campaigns/[id]/bestiary">) {
+  const t = await getT();
   return (
-    <Suspense fallback={<p className="text-muted">Opening the bestiary…</p>}>
+    <Suspense fallback={<p className="text-muted">{t("Opening the bestiary…")}</p>}>
       <Bestiary {...props} />
     </Suspense>
   );

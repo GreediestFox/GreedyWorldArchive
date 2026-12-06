@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import type { FormState } from "@/lib/form-state";
 
@@ -16,7 +17,7 @@ function str(formData: FormData, key: string): string {
 export async function createLoreEntry(campaignId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const { supabase, userId } = await requireUser();
   const title = str(formData, "title");
-  if (!title) return { error: "Give the entry a title." };
+  if (!title) return { error: (await getT())("Give the entry a title.") };
   const { error } = await supabase.from("lore_entries").insert({
     campaign_id: campaignId,
     title,

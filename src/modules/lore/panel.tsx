@@ -6,9 +6,11 @@ import { signedUrls } from "@/modules/library/signed-urls";
 import type { CampaignContext } from "@/modules/types";
 import { deleteLoreEntry, setLoreVisibility } from "./actions";
 import { LoreForm } from "./lore-form";
+import { getT } from "@/i18n/server";
 
 /** Campaign home: lore entries written in the site, plus uploaded lore files. */
 export async function LorePanel({ ctx, number }: { ctx: CampaignContext; number: string }) {
+  const t = await getT();
   const { supabase, userId, campaign, isGm, seesAll } = ctx;
   const [loreRes, filesRes] = await Promise.all([
     supabase.from("lore_entries").select("*").eq("campaign_id", campaign.id).order("created_at", { ascending: false }).returns<LoreEntry[]>(),
@@ -21,8 +23,8 @@ export async function LorePanel({ ctx, number }: { ctx: CampaignContext; number:
   return (
     <section className="space-y-4">
       <p className="num">{number}</p>
-      <h2 className="section-title">Lore</h2>
-      {lore.length === 0 && loreFiles.length === 0 && <p className="text-sm text-muted">No lore yet.</p>}
+      <h2 className="section-title">{t("Lore")}</h2>
+      {lore.length === 0 && loreFiles.length === 0 && <p className="text-sm text-muted">{t("No lore yet.")}</p>}
       <div className="space-y-3">
         {lore.map((entry) => (
           <details key={entry.id} className="card border-l-[3px] border-l-crimson">
@@ -34,10 +36,10 @@ export async function LorePanel({ ctx, number }: { ctx: CampaignContext; number:
             {isGm && (
               <div className="mt-3 flex gap-2">
                 <form action={setLoreVisibility.bind(null, campaign.id, entry.id, !entry.visible_to_players)}>
-                  <button className="btn-ghost px-3 py-1 text-sm">{entry.visible_to_players ? "Hide" : "Show to players"}</button>
+                  <button className="btn-ghost px-3 py-1 text-sm">{entry.visible_to_players ? t("Hide") : t("Show to players")}</button>
                 </form>
                 <form action={deleteLoreEntry.bind(null, campaign.id, entry.id)}>
-                  <button className="btn-ghost btn-danger px-3 py-1 text-sm">Delete</button>
+                  <button className="btn-ghost btn-danger px-3 py-1 text-sm">{t("Delete")}</button>
                 </form>
               </div>
             )}

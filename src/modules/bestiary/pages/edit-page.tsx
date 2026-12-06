@@ -4,8 +4,10 @@ import { Suspense } from "react";
 import { sheetFields } from "@/modules/bestiary/statblock";
 import { CreatureEditor } from "../creature-editor";
 import { loadCreature } from "../data";
+import { getT } from "@/i18n/server";
 
 async function EditCreature({ params }: PageProps<"/campaigns/[id]/bestiary/[creatureId]/edit">) {
+  const t = await getT();
   const { id, creatureId } = await params;
   const { isGm, creature, tokenUrl } = await loadCreature(id, creatureId, `/campaigns/${id}/bestiary/${creatureId}/edit`);
   if (!isGm) notFound();
@@ -15,7 +17,7 @@ async function EditCreature({ params }: PageProps<"/campaigns/[id]/bestiary/[cre
         <Link href={`/campaigns/${id}/bestiary/${creatureId}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">
           ← {creature.name}
         </Link>
-        <h1 className="text-[clamp(2rem,5vw,3.5rem)] font-bold leading-tight">Edit {creature.name}</h1>
+        <h1 className="text-[clamp(2rem,5vw,3.5rem)] font-bold leading-tight">{t("Edit")} {creature.name}</h1>
       </section>
       <CreatureEditor
         campaignId={id}
@@ -32,9 +34,10 @@ async function EditCreature({ params }: PageProps<"/campaigns/[id]/bestiary/[cre
   );
 }
 
-export default function EditCreaturePage(props: PageProps<"/campaigns/[id]/bestiary/[creatureId]/edit">) {
+export default async function EditCreaturePage(props: PageProps<"/campaigns/[id]/bestiary/[creatureId]/edit">) {
+  const t = await getT();
   return (
-    <Suspense fallback={<p className="text-muted">Loading…</p>}>
+    <Suspense fallback={<p className="text-muted">{t("Loading…")}</p>}>
       <EditCreature {...props} />
     </Suspense>
   );

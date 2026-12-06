@@ -5,6 +5,7 @@ import { formatSize, previewOf } from "@/modules/library/files";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { FILE_KINDS, isFileKind, kindLabel, type CampaignFile, type FileKind } from "@/lib/types";
 import { loadCampaign } from "@/lib/campaign";
+import { getT } from "@/i18n/server";
 
 type Filters = {
   q: string;
@@ -60,6 +61,7 @@ function matches(file: CampaignFile, f: Filters) {
 const GLYPH: Record<string, string> = { text: "¶", pdf: "PDF", none: "?" };
 
 async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/library">) {
+  const t = await getT();
   const { id } = await params;
   const base = `/campaigns/${id}/library`;
   const f = readFilters(await searchParams);
@@ -116,22 +118,22 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
         <Link href={`/campaigns/${id}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">
           ← {campaign.name}
         </Link>
-        <p className="eyebrow">The archive</p>
-        <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">Library</h1>
+        <p className="eyebrow">{t("The archive")}</p>
+        <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">{t("Library")}</h1>
         <p className="text-muted">
           {isObserver
-            ? "Everything in this campaign's archive, shared or not. You are observing, so nothing can be changed here."
+            ? t("Everything in this campaign's archive, shared or not. You are observing, so nothing can be changed here.")
             : isGm
-            ? "Regional maps, battlemaps and lore for this campaign. Players only see what you share."
-            : "Maps, battlemaps and lore your GM has shared, and the handouts the party uploaded."}
+            ? t("Regional maps, battlemaps and lore for this campaign. Players only see what you share.")
+            : t("Maps, battlemaps and lore your GM has shared, and the handouts the party uploaded.")}
         </p>
       </section>
 
       {!isObserver && (
       <details className="group" open={all.length === 0}>
         <summary className="btn-ghost cursor-pointer list-none">
-          <span className="group-open:hidden">+ Upload files</span>
-          <span className="hidden group-open:inline">− Close upload</span>
+          <span className="group-open:hidden">{t("+ Upload files")}</span>
+          <span className="hidden group-open:inline">{t("− Close upload")}</span>
         </summary>
         <div className="mt-4">
           <UploadForm
@@ -143,9 +145,9 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
       </details>
       )}
 
-      {error && <p className="text-[#f26457]">Could not load files: {error.message}</p>}
+      {error && <p className="text-[#f26457]">{t("Could not load files:")} {error.message}</p>}
 
-      <nav className="flex flex-wrap gap-2" aria-label="File type">
+      <nav className="flex flex-wrap gap-2" aria-label={t("File type")}>
         {([{ value: "all", label: "All" }, ...FILE_KINDS] as { value: FileKind | "all"; label: string }[]).map((k) => (
           <Link
             key={k.value}
@@ -153,7 +155,7 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
             className={`btn-ghost ${f.kind === k.value ? "!bg-crimson" : ""}`}
             aria-current={f.kind === k.value ? "page" : undefined}
           >
-            {k.label} <span className="ml-2 text-muted">{countFor(k.value)}</span>
+            {t(k.label)} <span className="ml-2 text-muted">{countFor(k.value)}</span>
           </Link>
         ))}
       </nav>
@@ -162,33 +164,33 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
         {f.kind !== "all" && <input type="hidden" name="kind" value={f.kind} />}
         {f.tag && <input type="hidden" name="tag" value={f.tag} />}
         <div>
-          <label className="label" htmlFor="q">Search titles, notes and tags</label>
-          <input className="input" id="q" name="q" defaultValue={f.q} placeholder="Northreach, tavern, dragon…" />
+          <label className="label" htmlFor="q">{t("Search titles, notes and tags")}</label>
+          <input className="input" id="q" name="q" defaultValue={f.q} placeholder={t("Northreach, tavern, dragon…")} />
         </div>
         {seesAll && (
           <div>
-            <label className="label" htmlFor="show">Visibility</label>
+            <label className="label" htmlFor="show">{t("Visibility")}</label>
             <select className="input" id="show" name="show" defaultValue={f.show}>
-              <option value="all">All files</option>
-              <option value="shared">Shared with players</option>
-              <option value="hidden">GM only</option>
+              <option value="all">{t("All files")}</option>
+              <option value="shared">{t("Shared with players")}</option>
+              <option value="hidden">{t("GM only")}</option>
             </select>
           </div>
         )}
         <div>
-          <label className="label" htmlFor="sort">Order</label>
+          <label className="label" htmlFor="sort">{t("Order")}</label>
           <select className="input" id="sort" name="sort" defaultValue={f.sort}>
-            <option value="new">Newest first</option>
-            <option value="old">Oldest first</option>
-            <option value="title">By title</option>
+            <option value="new">{t("Newest first")}</option>
+            <option value="old">{t("Oldest first")}</option>
+            <option value="title">{t("By title")}</option>
           </select>
         </div>
-        <button className="btn">Search</button>
+        <button className="btn">{t("Search")}</button>
       </form>
 
       {tags.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="label mb-0 mr-1">Tags</span>
+          <span className="label mb-0 mr-1">{t("Tags")}</span>
           {tags.map((t) => {
             const active = f.tag.toLowerCase() === t.label.toLowerCase();
             return (
@@ -206,15 +208,15 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
 
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm text-muted">
         <span>
-          {shown.length} of {all.length} {all.length === 1 ? "file" : "files"}
+          {shown.length} {t("of")} {all.length} {all.length === 1 ? t("file") : t("files")}
         </span>
         {filtered && (
-          <Link href={base} className="nav-link text-accent">Clear filters</Link>
+          <Link href={base} className="nav-link text-accent">{t("Clear filters")}</Link>
         )}
       </div>
 
       {shown.length === 0 ? (
-        <p className="text-muted">{all.length === 0 ? "The library is empty. Upload your first map or lore file above." : "Nothing matches these filters."}</p>
+        <p className="text-muted">{all.length === 0 ? t("The library is empty. Upload your first map or lore file above.") : t("Nothing matches these filters.")}</p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((file) => {
@@ -235,13 +237,13 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-head text-lg font-bold leading-tight">{file.title}</span>
-                      <span className="chip shrink-0 text-muted">{kindLabel(file.kind)}</span>
+                      <span className="chip shrink-0 text-muted">{t(kindLabel(file.kind))}</span>
                     </div>
                     {file.description && <p className="line-clamp-2 text-sm text-muted">{file.description}</p>}
                     <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                       {seesAll && (
                         <span className={`chip ${file.visible_to_players ? "border-[#5fd37a66] text-[#5fd37a]" : ""}`}>
-                          {file.visible_to_players ? "Shared" : "GM only"}
+                          {file.visible_to_players ? t("Shared") : t("GM only")}
                         </span>
                       )}
                       {file.tags.map((t) => (
@@ -263,9 +265,10 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
   );
 }
 
-export default function LibraryPage(props: PageProps<"/campaigns/[id]/library">) {
+export default async function LibraryPage(props: PageProps<"/campaigns/[id]/library">) {
+  const t = await getT();
   return (
-    <Suspense fallback={<p className="text-muted">Opening the library…</p>}>
+    <Suspense fallback={<p className="text-muted">{t("Opening the library…")}</p>}>
       <Library {...props} />
     </Suspense>
   );

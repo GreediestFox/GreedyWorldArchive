@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { cleanPlayPatch, sheetFromForm } from "@/modules/characters/character-input";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
@@ -17,7 +18,7 @@ export type { FormState };
 export async function createCharacter(campaignId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const { supabase, userId } = await requireUser();
   const fields = sheetFromForm(formData);
-  if (!fields.name) return { error: "Give your character a name." };
+  if (!fields.name) return { error: (await getT())("Give your character a name.") };
   const { data, error } = await supabase
     .from("characters")
     .insert({ ...fields, hp_current: fields.hp_max, campaign_id: campaignId, owner_id: userId })
@@ -36,7 +37,7 @@ export async function updateCharacterSheet(
 ): Promise<FormState> {
   const { supabase } = await requireUser();
   const fields = sheetFromForm(formData);
-  if (!fields.name) return { error: "The character needs a name." };
+  if (!fields.name) return { error: (await getT())("The character needs a name.") };
   const { data, error } = await supabase
     .from("characters")
     .update({ ...fields, updated_at: new Date().toISOString() })
@@ -44,7 +45,7 @@ export async function updateCharacterSheet(
     .eq("campaign_id", campaignId)
     .select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "You can only edit your own characters." };
+  if (!data?.length) return { error: (await getT())("You can only edit your own characters.") };
   revalidatePath(`/campaigns/${campaignId}`, "layout");
   redirect(`/campaigns/${campaignId}/characters/${characterId}`);
 }
@@ -62,7 +63,7 @@ export async function patchCharacter(
     .eq("id", characterId)
     .eq("campaign_id", campaignId)
     .maybeSingle();
-  if (!current) return { error: "Character not found." };
+  if (!current) return { error: (await getT())("Character not found.") };
   const clean = cleanPlayPatch(patch, current);
   if (!Object.keys(clean).length) return {};
   const { data, error } = await supabase
@@ -72,7 +73,7 @@ export async function patchCharacter(
     .select("*")
     .returns<Character[]>();
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "You can only edit your own characters." };
+  if (!data?.length) return { error: (await getT())("You can only edit your own characters.") };
   revalidatePath(`/campaigns/${campaignId}`);
   return { character: data[0] };
 }
@@ -85,7 +86,7 @@ export async function setCharacterToken(
 ): Promise<{ error?: string }> {
   const { supabase } = await requireUser();
   if (path && !path.startsWith(`${campaignId}/characters/tokens/${characterId}-`)) {
-    return { error: "Unexpected upload path." };
+    return { error: (await getT())("Unexpected upload path.") };
   }
   const { data: before } = await supabase
     .from("characters")
@@ -98,7 +99,7 @@ export async function setCharacterToken(
     .eq("id", characterId)
     .select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "You can only edit your own characters." };
+  if (!data?.length) return { error: (await getT())("You can only edit your own characters.") };
   const old = before?.token_image_path;
   if (old && old !== path) await supabase.storage.from(STORAGE_BUCKET).remove([old]);
   revalidatePath(`/campaigns/${campaignId}`, "layout");

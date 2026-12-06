@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { signOut } from "@/app/actions";
+import { getT } from "@/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { SideSwitch } from "./side-switch";
 
 export async function UserMenu() {
+  const t = await getT();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const email = data?.claims?.email as string | undefined;
@@ -11,7 +13,7 @@ export async function UserMenu() {
   if (!data?.claims) {
     return (
       <Link href="/login" className="btn-ghost">
-        Log in
+        {t("Log in")}
       </Link>
     );
   }
@@ -27,11 +29,11 @@ export async function UserMenu() {
     <div className="flex items-center gap-5">
       {(count ?? 0) > 0 && <SideSwitch />}
       <Link href="/campaigns" className="nav-link">
-        My campaigns
+        {t("My campaigns")}
       </Link>
       <span className="hidden text-[0.95rem] italic text-muted md:inline">{email}</span>
       <form action={signOut}>
-        <button className="btn-ghost">Log out</button>
+        <button className="btn-ghost">{t("Log out")}</button>
       </form>
     </div>
   );

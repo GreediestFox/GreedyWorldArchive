@@ -1,6 +1,9 @@
+"use client";
+
 import { initials } from "@/modules/table/live";
 import { ENTRY_SECTIONS, type CreatureSheet } from "@/modules/bestiary/statblock";
 import { ABILITIES, abilityModifier } from "@/lib/types";
+import { useT } from "@/i18n/client";
 
 /** The creature's token as it will look on a battlemap. */
 export function CreatureToken({
@@ -48,22 +51,23 @@ function Line({ label, value }: { label: string; value: string }) {
 
 /** A 5e-style stat block in the site's dark-and-crimson look. */
 export function StatBlock({ sheet }: { sheet: CreatureSheet }) {
-  const kind = [sheet.size, sheet.creature_type].filter(Boolean).join(" ");
+  const t = useT();
+  const kind = [t(sheet.size), sheet.creature_type].filter(Boolean).join(" ");
   return (
     <article className="border-y-4 border-crimson bg-panel px-5 py-4 text-[1rem] leading-snug">
-      <h2 className="text-3xl font-bold text-accent [text-shadow:none]">{sheet.name || "Unnamed creature"}</h2>
+      <h2 className="text-3xl font-bold text-accent [text-shadow:none]">{sheet.name || t("Unnamed creature")}</h2>
       {(kind || sheet.alignment) && (
         <p className="italic text-muted">{[kind, sheet.alignment].filter(Boolean).join(", ")}</p>
       )}
       <Rule />
-      <Line label="Armor Class" value={`${sheet.armor_class}${sheet.armor_note ? ` (${sheet.armor_note})` : ""}`} />
-      <Line label="Hit Points" value={`${sheet.hp_max}${sheet.hit_dice ? ` (${sheet.hit_dice})` : ""}`} />
-      <Line label="Speed" value={sheet.speed} />
+      <Line label={t("Armor Class")} value={`${sheet.armor_class}${sheet.armor_note ? ` (${sheet.armor_note})` : ""}`} />
+      <Line label={t("Hit Points")} value={`${sheet.hp_max}${sheet.hit_dice ? ` (${sheet.hit_dice})` : ""}`} />
+      <Line label={t("Speed")} value={sheet.speed} />
       <Rule />
       <div className="grid grid-cols-6 gap-1 text-center">
         {ABILITIES.map((a) => (
           <div key={a}>
-            <div className="font-sc text-sm uppercase tracking-[0.1em] text-accent">{a}</div>
+            <div className="font-sc text-sm uppercase tracking-[0.1em] text-accent">{t(a.toUpperCase())}</div>
             <div>
               {sheet.abilities[a]} ({abilityModifier(sheet.abilities[a])})
             </div>
@@ -72,22 +76,22 @@ export function StatBlock({ sheet }: { sheet: CreatureSheet }) {
       </div>
       <Rule />
       <div className="space-y-0.5">
-        <Line label="Saving Throws" value={sheet.saving_throws} />
-        <Line label="Skills" value={sheet.skills} />
-        <Line label="Damage Vulnerabilities" value={sheet.damage_vulnerabilities} />
-        <Line label="Damage Resistances" value={sheet.damage_resistances} />
-        <Line label="Damage Immunities" value={sheet.damage_immunities} />
-        <Line label="Condition Immunities" value={sheet.condition_immunities} />
-        <Line label="Senses" value={sheet.senses} />
-        <Line label="Languages" value={sheet.languages} />
-        <Line label="Challenge" value={sheet.challenge} />
+        <Line label={t("Saving Throws")} value={sheet.saving_throws} />
+        <Line label={t("Skills")} value={sheet.skills} />
+        <Line label={t("Damage Vulnerabilities")} value={sheet.damage_vulnerabilities} />
+        <Line label={t("Damage Resistances")} value={sheet.damage_resistances} />
+        <Line label={t("Damage Immunities")} value={sheet.damage_immunities} />
+        <Line label={t("Condition Immunities")} value={sheet.condition_immunities} />
+        <Line label={t("Senses")} value={sheet.senses} />
+        <Line label={t("Languages")} value={sheet.languages} />
+        <Line label={t("Challenge")} value={sheet.challenge} />
       </div>
       {ENTRY_SECTIONS.map(([key, title]) => {
         const list = sheet[key];
         if (!list.length) return null;
         return (
           <section key={key} className="mt-3 space-y-2">
-            {key === "traits" ? <Rule /> : <h3 className="border-b border-crimson pb-0.5 text-xl font-bold text-accent">{title}</h3>}
+            {key === "traits" ? <Rule /> : <h3 className="border-b border-crimson pb-0.5 text-xl font-bold text-accent">{t(title)}</h3>}
             {list.map((e, i) => (
               <p key={i} className="whitespace-pre-wrap">
                 {e.name && <b className="font-bold italic">{e.name}. </b>}

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { getT } from "@/i18n/server";
 import { LoginForm } from "./login-form";
 
 async function LoginContent({ searchParams }: PageProps<"/login">) {
@@ -14,9 +15,10 @@ async function LoginContent({ searchParams }: PageProps<"/login">) {
   );
 }
 
-export default function LoginPage(props: PageProps<"/login">) {
+export default async function LoginPage(props: PageProps<"/login">) {
+  const t = await getT();
   return (
-    <Suspense fallback={<div className="card mx-auto max-w-sm">Loading…</div>}>
+    <Suspense fallback={<div className="card mx-auto max-w-sm">{t("Loading…")}</div>}>
       <LoginContent {...props} />
     </Suspense>
   );

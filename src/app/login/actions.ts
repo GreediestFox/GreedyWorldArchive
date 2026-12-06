@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { getT } from "@/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthState = { error?: string; message?: string };
@@ -39,5 +40,6 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
 
   // If email confirmation is turned off in Supabase, we are signed in already.
   if (data.session) redirect(next);
-  return { message: "Check your email for a confirmation link, then come back and log in." };
+  const t = await getT();
+  return { message: t("Check your email for a confirmation link, then come back and log in.") };
 }

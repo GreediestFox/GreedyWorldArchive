@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getLang, getT } from "@/i18n/server";
 
 const FEATURES = [
   {
@@ -18,27 +19,41 @@ const FEATURES = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const t = await getT();
+  const de = (await getLang()) === "de";
   return (
     <div className="-my-10 mx-[calc(50%-50vw)]">
       <section className="page-hero relative overflow-hidden px-5 pb-28 pt-24">
         <div className="mx-auto max-w-6xl">
-          <p className="eyebrow mb-4">A tabletop campaign archive</p>
-          <h1 className="mb-6 text-[clamp(3rem,9vw,6.5rem)] font-bold leading-[0.95]">
-            Will you <em>map</em> the world
-            <br />
-            or <em>conquer</em> it?
+          <p className="eyebrow mb-4">{t("A tabletop campaign archive")}</p>
+          {/* Both languages written out, because of the <em> words. */}
+          <h1 className="mb-6 text-[clamp(3rem,9vw,6.5rem)] font-bold leading-[0.95]" data-no-i18n>
+            {de ? (
+              <>
+                Wirst du die Welt <em>kartieren</em>
+                <br />
+                oder <em>erobern</em>?
+              </>
+            ) : (
+              <>
+                Will you <em>map</em> the world
+                <br />
+                or <em>conquer</em> it?
+              </>
+            )}
           </h1>
           <p className="max-w-xl text-xl text-[#d4cbbb]">
-            One place for our campaigns: regional maps, battlemaps, lore and handouts from the GM,
-            and a character sheet for every player.
+            {t(
+              "One place for our campaigns: regional maps, battlemaps, lore and handouts from the GM, and a character sheet for every player.",
+            )}
           </p>
           <div className="mt-8 flex flex-wrap gap-4">
             <Link href="/campaigns" className="btn">
-              Enter the archive
+              {t("Enter the archive")}
             </Link>
             <Link href="/login?mode=signup" className="btn btn-ghost px-7 py-2.5">
-              Create an account
+              {t("Create an account")}
             </Link>
           </div>
         </div>
@@ -49,20 +64,20 @@ export default function Home() {
           {FEATURES.map((f) => (
             <div key={f.num} className="border-t-2 border-crimson px-1 pt-4">
               <p className="num">{f.num}</p>
-              <h2 className="mb-2 text-2xl font-bold">{f.title}</h2>
-              <p className="text-[1.05rem] text-[#ccd2c0]">{f.text}</p>
+              <h2 className="mb-2 text-2xl font-bold">{t(f.title)}</h2>
+              <p className="text-[1.05rem] text-[#ccd2c0]">{t(f.text)}</p>
             </div>
           ))}
         </div>
       </section>
 
       <section className="px-5 py-20 text-center">
-        <h2 className="section-title center">Gather your party</h2>
+        <h2 className="section-title center">{t("Gather your party")}</h2>
         <p className="mx-auto mt-4 max-w-xl text-muted">
-          Start a campaign as the GM and share its invite code, or join a friend&apos;s campaign with theirs.
+          {t("Start a campaign as the GM and share its invite code, or join a friend's campaign with theirs.")}
         </p>
         <Link href="/campaigns" className="btn mt-8">
-          Go to my campaigns
+          {t("Go to my campaigns")}
         </Link>
       </section>
     </div>

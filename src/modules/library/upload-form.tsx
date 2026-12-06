@@ -6,6 +6,7 @@ import { parseTags } from "@/modules/library/files";
 import { createClient } from "@/lib/supabase/client";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { FILE_KINDS, type FileKind } from "@/lib/types";
+import { useT } from "@/i18n/client";
 
 const ACCEPT = "image/png,image/jpeg,image/webp,image/gif,text/plain,text/markdown,application/pdf,.txt,.md";
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -35,6 +36,7 @@ export function UploadForm({
   isGm: boolean;
   defaultKind?: FileKind;
 }) {
+  const t = useT();
   const router = useRouter();
   // Unique ids: Next keeps the previous page mounted (hidden) after a
   // client-side navigation, so the campaign page's form may still exist.
@@ -60,12 +62,12 @@ export function UploadForm({
     const data = new FormData(form);
     const files = data.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
     if (files.length === 0) {
-      setError("Choose at least one file.");
+      setError(t("Choose at least one file."));
       return;
     }
     const tooBig = files.find((f) => f.size > MAX_BYTES);
     if (tooBig) {
-      setError(`${tooBig.name} is over 50 MB.`);
+      setError(t("{name} is over 50 MB.", { name: tooBig.name }));
       return;
     }
 
@@ -81,7 +83,7 @@ export function UploadForm({
     const failed: string[] = [];
 
     for (const [i, file] of files.entries()) {
-      setProgress(files.length > 1 ? `Uploading ${i + 1} of ${files.length}…` : "Uploading…");
+      setProgress(files.length > 1 ? t("Uploading {n} of {total}…", { n: i + 1, total: files.length }) : t("Uploading…"));
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-80);
       const path = `${campaignId}/${crypto.randomUUID()}-${safeName}`;
       const mime = guessMime(file);
@@ -115,7 +117,7 @@ export function UploadForm({
     setBusy(false);
     setProgress(null);
     if (failed.length) {
-      setError(`Some files did not upload. ${failed.join(" · ")}`);
+      setError(`${t("Some files did not upload.")} ${failed.join(" · ")}`);
     } else {
       form.reset();
       setCount(0);
@@ -126,45 +128,45 @@ export function UploadForm({
   return (
     <form onSubmit={onSubmit} className="card grid gap-3 sm:grid-cols-2">
       <div className="sm:col-span-2">
-        <label className="label" htmlFor={`${uid}-file`}>Files (images, .txt, .md or .pdf, up to 50 MB each)</label>
+        <label className="label" htmlFor={`${uid}-file`}>{t("Files (images, .txt, .md or .pdf, up to 50 MB each)")}</label>
         <input id={`${uid}-file`} name="file" type="file" accept={ACCEPT} multiple required className="text-sm" onChange={onFilesChosen} />
       </div>
       <div>
-        <label className="label" htmlFor={`${uid}-title`}>Title</label>
+        <label className="label" htmlFor={`${uid}-title`}>{t("Title")}</label>
         <input
           className="input"
           id={`${uid}-title`}
           name="title"
-          placeholder={count > 1 ? "Each file keeps its own name" : "Defaults to the file name"}
+          placeholder={count > 1 ? t("Each file keeps its own name") : t("Defaults to the file name")}
           maxLength={200}
           disabled={count > 1}
         />
       </div>
       <div>
-        <label className="label" htmlFor={`${uid}-kind`}>Type</label>
+        <label className="label" htmlFor={`${uid}-kind`}>{t("Type")}</label>
         <select className="input" id={`${uid}-kind`} name="kind" value={kind} onChange={(e) => setKind(e.target.value as FileKind)}>
           {FILE_KINDS.map((k) => (
-            <option key={k.value} value={k.value}>{k.label}</option>
+            <option key={k.value} value={k.value}>{t(k.label)}</option>
           ))}
         </select>
       </div>
       <div className="sm:col-span-2">
-        <label className="label" htmlFor={`${uid}-tags`}>Tags, separated by commas</label>
-        <input className="input" id={`${uid}-tags`} name="tags" placeholder="Northreach, session 3, bandits" maxLength={600} />
+        <label className="label" htmlFor={`${uid}-tags`}>{t("Tags, separated by commas")}</label>
+        <input className="input" id={`${uid}-tags`} name="tags" placeholder={t("Northreach, session 3, bandits")} maxLength={600} />
       </div>
       <div className="sm:col-span-2">
-        <label className="label" htmlFor={`${uid}-description`}>Note (optional)</label>
-        <textarea className="input" id={`${uid}-description`} name="description" rows={2} maxLength={2000} placeholder="What players should know, or a reminder for yourself" />
+        <label className="label" htmlFor={`${uid}-description`}>{t("Note (optional)")}</label>
+        <textarea className="input" id={`${uid}-description`} name="description" rows={2} maxLength={2000} placeholder={t("What players should know, or a reminder for yourself")} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
         {isGm ? (
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="visible_to_players" /> Show to players now
+            <input type="checkbox" name="visible_to_players" /> {t("Show to players now")}
           </label>
         ) : (
-          <span className="text-sm text-muted">Your uploads are shared with the party.</span>
+          <span className="text-sm text-muted">{t("Your uploads are shared with the party.")}</span>
         )}
-        <button className="btn" disabled={busy}>{busy ? progress : count > 1 ? `Upload ${count} files` : "Upload"}</button>
+        <button className="btn" disabled={busy}>{busy ? progress : count > 1 ? t("Upload {n} files", { n: count }) : t("Upload")}</button>
       </div>
       {error && <p className="text-sm text-[#f26457] sm:col-span-2">{error}</p>}
     </form>
