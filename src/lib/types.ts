@@ -10,6 +10,14 @@ export const FILE_KINDS: { value: FileKind; label: string }[] = [
   { value: "other", label: "Other" },
 ];
 
+export function kindLabel(kind: FileKind): string {
+  return FILE_KINDS.find((k) => k.value === kind)?.label ?? "Other";
+}
+
+export function isFileKind(value: unknown): value is FileKind {
+  return FILE_KINDS.some((k) => k.value === value);
+}
+
 export type Campaign = {
   id: string;
   name: string;
@@ -27,9 +35,12 @@ export type CampaignFile = {
   storage_path: string;
   mime_type: string;
   size_bytes: number;
+  description: string;
+  tags: string[];
   visible_to_players: boolean;
   uploaded_by: string;
   created_at: string;
+  updated_at: string;
 };
 
 export type LoreEntry = {

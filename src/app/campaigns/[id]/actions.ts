@@ -55,7 +55,8 @@ export async function deleteLoreEntry(campaignId: string, loreId: string) {
 export async function setFileVisibility(campaignId: string, fileId: string, visible: boolean) {
   const { supabase } = await requireUser();
   await supabase.from("files").update({ visible_to_players: visible }).eq("id", fileId);
-  revalidatePath(`/campaigns/${campaignId}`);
+  // "layout" also refreshes the library pages under this campaign.
+  revalidatePath(`/campaigns/${campaignId}`, "layout");
 }
 
 export async function deleteFile(campaignId: string, fileId: string, storagePath: string) {
@@ -63,7 +64,7 @@ export async function deleteFile(campaignId: string, fileId: string, storagePath
   // Remove the stored object first: its read access depends on the row.
   await supabase.storage.from(STORAGE_BUCKET).remove([storagePath]);
   await supabase.from("files").delete().eq("id", fileId);
-  revalidatePath(`/campaigns/${campaignId}`);
+  revalidatePath(`/campaigns/${campaignId}`, "layout");
 }
 
 function characterFields(formData: FormData) {
