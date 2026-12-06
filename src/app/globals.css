@@ -11,11 +11,71 @@
   --panel: #120809;
   --panel-2: #050304;
   --moss: #16201a;
+  --moss-text: #eef0e4;
   --border: #ffffff1f;
   --crimson: #b3162a;
   --accent: #e0432f;
   --muted: #a89f8f;
   --glow: rgba(179, 22, 42, 0.45);
+  /* text on a crimson (accent) button */
+  --on-accent: var(--foreground);
+  /* thin lines and hover tints (white on dark themes) and see-through shades (black on dark themes) */
+  --line: #ffffff;
+  --shade: #000000;
+  --good: #5fd37a;
+  --bad: #f26457;
+  color-scheme: dark;
+}
+
+/*
+ * Themes, picked with the theme button in the header (components/theme-switch.tsx)
+ * and kept in this browser. "wulpisch" (above) is the default.
+ */
+:root[data-theme="light"] {
+  --background: #ffffff;
+  --foreground: #111111;
+  --panel: #f3f3f3;
+  --panel-2: #ffffff;
+  --moss: #e6e6e6;
+  --moss-text: #111111;
+  --border: #0000001f;
+  --crimson: #111111;
+  --accent: #3a3a3a;
+  --muted: #5e5e5e;
+  --glow: rgba(0, 0, 0, 0.14);
+  --on-accent: #ffffff;
+  --line: #000000;
+  --shade: #ffffff;
+  --good: #1d7a36;
+  --bad: #c0262d;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --background: #15171b;
+  --foreground: #e4e6ea;
+  --panel: #1e2126;
+  --panel-2: #101215;
+  --moss: #1b2722;
+  --moss-text: #e4e6ea;
+  --border: #ffffff1f;
+  --crimson: #4a78c9;
+  --accent: #7ba4ec;
+  --muted: #9aa1ab;
+  --glow: rgba(74, 120, 201, 0.35);
+  --on-accent: #ffffff;
+}
+
+/* custom: the person's own background, panel, text and accent colours are set
+   on <html> by the theme script; everything else is mixed from those four */
+:root[data-theme="custom"] {
+  --panel-2: color-mix(in oklab, var(--background) 82%, var(--shade));
+  --moss: color-mix(in oklab, var(--panel) 80%, #3f7a4f);
+  --moss-text: var(--foreground);
+  --border: color-mix(in oklab, var(--foreground) 14%, transparent);
+  --accent: color-mix(in oklab, var(--crimson) 75%, var(--foreground));
+  --muted: color-mix(in oklab, var(--foreground) 62%, var(--background));
+  --glow: color-mix(in oklab, var(--crimson) 40%, transparent);
 }
 
 @theme inline {
@@ -28,6 +88,11 @@
   --color-crimson: var(--crimson);
   --color-accent: var(--accent);
   --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-shade: var(--shade);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --color-on-accent: var(--on-accent);
   --font-head: var(--font-almendra), var(--font-grenze), var(--font-fell), Georgia, serif;
   --font-body: var(--font-fell), Georgia, serif;
   --font-sc: var(--font-fell-sc), Georgia, serif;
@@ -66,7 +131,7 @@ h1 em {
 
 ::selection {
   background: var(--crimson);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 @layer components {
@@ -82,17 +147,17 @@ h1 em {
   }
 
   .input {
-    @apply w-full border bg-black/40 px-4 py-2.5 text-foreground outline-none;
+    @apply w-full border bg-shade/40 px-4 py-2.5 text-foreground outline-none;
     font: inherit;
     font-size: 1rem;
-    border-color: #ffffff30;
+    border-color: color-mix(in oklab, var(--line) 19%, transparent);
   }
   .input:focus {
     border-color: var(--crimson);
     box-shadow: 0 0 0 3px var(--glow);
   }
   .input::placeholder {
-    color: #a89f8f99;
+    color: color-mix(in oklab, var(--muted) 60%, transparent);
   }
   select.input option {
     background: var(--panel);
@@ -109,6 +174,7 @@ h1 em {
   .btn {
     @apply px-7 py-2.5;
     background: var(--crimson);
+    color: var(--on-accent);
   }
   .btn:hover:not(:disabled) {
     background: var(--accent);
@@ -116,11 +182,12 @@ h1 em {
   }
   .btn-ghost {
     @apply px-4 py-1.5 text-[0.95rem];
-    background: #0006;
+    background: color-mix(in oklab, var(--shade) 40%, transparent);
     letter-spacing: 0.08em;
   }
   .btn-ghost:hover:not(:disabled) {
     background: var(--crimson);
+    color: var(--on-accent);
     box-shadow: 0 0 20px var(--glow);
   }
   .btn-danger:hover:not(:disabled) {
@@ -170,7 +237,7 @@ h1 em {
     @apply inline-block border px-2 py-px text-[0.8rem];
     font-family: var(--font-fell-sc), Georgia, serif;
     letter-spacing: 0.06em;
-    border-color: #ffffff30;
+    border-color: color-mix(in oklab, var(--line) 19%, transparent);
   }
 
   /* a page header that reaches the edges of <main> (its padding: px-4 py-6, sm: px-5 py-10) */
@@ -187,7 +254,7 @@ h1 em {
   .band-moss {
     position: relative;
     background: var(--moss);
-    color: #eef0e4;
+    color: var(--moss-text);
   }
   .band-moss::before,
   .band-moss::after {
@@ -259,7 +326,7 @@ h1 em {
   }
   .lang-btn:hover:not(:disabled),
   .lang-btn:focus-visible {
-    background: rgba(179, 22, 42, 0.15);
+    background: color-mix(in oklab, var(--crimson) 15%, transparent);
   }
   .lang-btn:disabled {
     cursor: wait;

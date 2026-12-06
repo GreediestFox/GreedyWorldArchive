@@ -23,7 +23,7 @@ export function LoreForm({ campaignId }: { campaignId: string }) {
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="visible_to_players" /> {t("Show to players now")}
       </label>
-      {state.error && <p className="text-sm text-[#f26457]">{state.error}</p>}
+      {state.error && <p className="text-sm text-bad">{state.error}</p>}
       <button className="btn" disabled={pending}>{t("Save entry")}</button>
     </form>
   );

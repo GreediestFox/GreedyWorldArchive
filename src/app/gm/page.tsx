@@ -28,7 +28,7 @@ async function GmCampaigns() {
     .order("joined_at", { ascending: false })
     .returns<Row[]>();
 
-  if (error) return <p className="text-[#f26457]">{t("Could not load campaigns: {error}", { error: error.message })}</p>;
+  if (error) return <p className="text-bad">{t("Could not load campaigns: {error}", { error: error.message })}</p>;
   const campaigns = (data ?? []).flatMap((r) => (r.campaigns ? [r.campaigns] : []));
   if (!campaigns.length) {
     return (

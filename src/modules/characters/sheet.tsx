@@ -25,7 +25,7 @@ function d20(): number {
 
 function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
   return (
-    <div className="border border-border border-t-2 border-t-crimson bg-black/30 px-3 py-2 text-center" title={hint}>
+    <div className="border border-border border-t-2 border-t-crimson bg-shade/30 px-3 py-2 text-center" title={hint}>
       <div className="label mb-0">{label}</div>
       <div className="font-head text-2xl font-bold">{value}</div>
     </div>
@@ -40,7 +40,7 @@ function Pips({ total, filled, onSet, disabled, label, tone = "crimson" }: {
   label: string;
   tone?: "crimson" | "green";
 }) {
-  const on = tone === "green" ? "bg-[#5fd37a] border-[#5fd37a]" : "bg-crimson border-accent";
+  const on = tone === "green" ? "bg-good border-good" : "bg-crimson border-accent";
   return (
     <span className="inline-flex gap-1" role="group" aria-label={label}>
       {Array.from({ length: total }, (_, i) => (
@@ -51,7 +51,7 @@ function Pips({ total, filled, onSet, disabled, label, tone = "crimson" }: {
           aria-label={`${label} ${i + 1}`}
           aria-pressed={i < filled}
           onClick={() => onSet(i < filled ? i : i + 1)}
-          className={`size-4 rotate-45 border transition ${i < filled ? on : "border-[#ffffff50] bg-black/40"} disabled:cursor-default`}
+          className={`size-4 rotate-45 border transition ${i < filled ? on : "border-[#ffffff50] bg-shade/40"} disabled:cursor-default`}
         />
       ))}
     </span>
@@ -184,7 +184,7 @@ export function CharacterSheet({
       </div>
 
       {readOnly && <p className="text-sm text-muted">{t("You are viewing")} {ownerName}{t("'s character. Only they (or the GM) can change it.")}</p>}
-      {error && <p className="border border-crimson bg-black/40 px-3 py-2 text-[#f26457]">{error}</p>}
+      {error && <p className="border border-crimson bg-shade/40 px-3 py-2 text-bad">{error}</p>}
 
       {/* Quick stats */}
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-8">
@@ -201,7 +201,7 @@ export function CharacterSheet({
           type="button"
           disabled={readOnly}
           onClick={() => save({ inspiration: !c.inspiration })}
-          className={`border px-3 py-2 text-center transition ${c.inspiration ? "border-accent bg-crimson/40 shadow-[0_0_20px_var(--glow)]" : "border-border bg-black/30"}`}
+          className={`border px-3 py-2 text-center transition ${c.inspiration ? "border-accent bg-crimson/40 shadow-[0_0_20px_var(--glow)]" : "border-border bg-shade/30"}`}
           aria-pressed={c.inspiration}
         >
           <div className="label mb-0">{t("Inspiration")}</div>
@@ -223,7 +223,7 @@ export function CharacterSheet({
                 <span className="text-2xl text-muted">/ {c.hp_max}</span>
                 {c.hp_temp > 0 && <span className="chip border-[#6fa8dc] text-[#9cc7ef]">+{c.hp_temp} {t("temp")}</span>}
               </div>
-              <div className="mt-2 h-2 w-full bg-black/50">
+              <div className="mt-2 h-2 w-full bg-shade/50">
                 <div className="h-full bg-crimson transition-all" style={{ width: `${hpPct}%` }} />
               </div>
             </div>
@@ -248,7 +248,7 @@ export function CharacterSheet({
               </div>
             )}
             {c.hp_current === 0 && (
-              <div className="space-y-1 border border-crimson/60 bg-black/30 p-3">
+              <div className="space-y-1 border border-crimson/60 bg-shade/30 p-3">
                 <p className="label">{t("Death saves")}</p>
                 <div className="flex items-center gap-3 text-sm">
                   <span className="w-20">{t("Successes")}</span>
@@ -312,7 +312,7 @@ export function CharacterSheet({
                 const save_ = saveBonus(c, a);
                 const profSave = c.save_proficiencies?.includes(a);
                 return (
-                  <div key={a} className="border border-border border-t-2 border-t-crimson bg-black/30 p-2 text-center">
+                  <div key={a} className="border border-border border-t-2 border-t-crimson bg-shade/30 p-2 text-center">
                     <button type="button" className="w-full" onClick={() => roll(t("{ability} check", { ability: t(ABILITY_NAMES[a]) }), mod)} title={t("Roll a {ability} check", { ability: t(ABILITY_NAMES[a]) })}>
                       <div className="label mb-0">{t(SHORT[a])}</div>
                       <div className="font-head text-3xl font-bold leading-tight text-accent">{signed(mod)}</div>
@@ -363,7 +363,7 @@ export function CharacterSheet({
             <ul className="space-y-1">
               {rolls.map((r, i) => (
                 <li key={r.id} className={`flex items-baseline gap-3 ${i === 0 ? "text-lg" : "text-sm text-muted"}`}>
-                  <span className={`font-head font-bold ${i === 0 ? "text-3xl text-accent" : ""} ${r.d20 === 20 ? "text-[#5fd37a]" : r.d20 === 1 ? "text-[#f26457]" : ""}`}>
+                  <span className={`font-head font-bold ${i === 0 ? "text-3xl text-accent" : ""} ${r.d20 === 20 ? "text-good" : r.d20 === 1 ? "text-bad" : ""}`}>
                     {r.d20 + r.bonus}
                   </span>
                   <span>{r.label}</span>
@@ -399,7 +399,7 @@ export function CharacterSheet({
           <section className="card space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-2xl font-bold">{t("Inventory")}</h2>
-              <span className={`text-sm ${weight > capacity ? "text-[#f26457]" : "text-muted"}`}>
+              <span className={`text-sm ${weight > capacity ? "text-bad" : "text-muted"}`}>
                 {t("Carrying")} {Math.round(weight * 10) / 10} / {capacity} {t("lb")}
               </span>
             </div>
@@ -628,7 +628,7 @@ function TokenPicture({ c, url, canEdit, onDone }: { c: Character; url: string |
       ) : (
         <span>{initials(c.token_label || c.name)}</span>
       )}
-      {busy && <span className="absolute inset-0 flex items-center justify-center bg-black/60 text-sm">…</span>}
+      {busy && <span className="absolute inset-0 flex items-center justify-center bg-shade/60 text-sm">…</span>}
     </div>
   );
 
@@ -655,7 +655,7 @@ function TokenPicture({ c, url, canEdit, onDone }: { c: Character; url: string |
           {t("Remove")}
         </button>
       )}
-      {err && <span className="max-w-40 text-center text-xs text-[#f26457]">{err}</span>}
+      {err && <span className="max-w-40 text-center text-xs text-bad">{err}</span>}
     </div>
   );
 }

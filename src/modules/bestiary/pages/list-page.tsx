@@ -74,7 +74,7 @@ async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bes
         <button className="btn-ghost">{t("Search")}</button>
         <nav className="flex gap-1" aria-label={t("Show")}>
           {([["all", t("All ({n})", { n: all.length })], ["enemy", t("Enemies ({n})", { n: count("enemy") })], ["npc", t("NPCs ({n})", { n: count("npc") })]] as const).map(([r, label]) => (
-            <Link key={r} href={href(r)} className={`btn-ghost ${role === r ? "bg-crimson" : ""}`} aria-current={role === r ? "page" : undefined}>
+            <Link key={r} href={href(r)} className={`btn-ghost ${role === r ? "bg-crimson text-on-accent" : ""}`} aria-current={role === r ? "page" : undefined}>
               {label}
             </Link>
           ))}
@@ -99,7 +99,7 @@ async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bes
                     <span className="chip text-muted">{t("HP")} {c.hp_max}</span>
                     {c.challenge && <span className="chip text-muted">{t("CR")} {c.challenge.split(" ")[0]}</span>}
                     <span className={`chip ${c.role === "npc" ? "text-[#4fb3d9]" : "text-accent"}`}>{c.role === "npc" ? t("NPC") : t("Enemy")}</span>
-                    {seesAll && c.visible_to_players && <span className="chip border-[#5fd37a66] text-[#5fd37a]">{t("Shared")}</span>}
+                    {seesAll && c.visible_to_players && <span className="chip border-good/40 text-good">{t("Shared")}</span>}
                   </span>
                 </span>
               </Link>

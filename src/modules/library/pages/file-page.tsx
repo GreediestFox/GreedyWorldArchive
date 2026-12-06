@@ -72,11 +72,11 @@ async function FileView({ params }: PageProps<"/campaigns/[id]/library/[fileId]"
           {preview === "image" && url && (
             <a href={url} target="_blank" rel="noreferrer" title={t("Open full size")}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={url} alt={file.title} className="w-full border border-white/10 bg-black/40" />
+              <img src={url} alt={file.title} className="w-full border border-line/10 bg-shade/40" />
             </a>
           )}
           {preview === "pdf" && url && (
-            <object data={url} type="application/pdf" className="h-[80vh] w-full border border-white/10 bg-black/40">
+            <object data={url} type="application/pdf" className="h-[80vh] w-full border border-line/10 bg-shade/40">
               <p className="p-4 text-muted">
                 {t("This browser can't show PDFs here.")} <a href={url} className="text-accent underline">{t("Open the PDF")}</a>.
               </p>
@@ -97,7 +97,7 @@ async function FileView({ params }: PageProps<"/campaigns/[id]/library/[fileId]"
             </article>
           )}
           {preview === "none" && <p className="text-muted">{t("No preview for this file type.")}</p>}
-          {!url && <p className="text-[#f26457]">{t("Could not get a link to this file.")}</p>}
+          {!url && <p className="text-bad">{t("Could not get a link to this file.")}</p>}
         </div>
 
         <aside className="space-y-6">
@@ -108,7 +108,7 @@ async function FileView({ params }: PageProps<"/campaigns/[id]/library/[fileId]"
               {new Date(file.created_at).toLocaleDateString(localeOf(await getLang()), { day: "numeric", month: "short", year: "numeric" })}
             </p>
             {isGm && (
-              <p className={file.visible_to_players ? "text-[#5fd37a]" : "text-muted"}>
+              <p className={file.visible_to_players ? "text-good" : "text-muted"}>
                 {file.visible_to_players ? t("Players can see this.") : t("Only GMs can see this.")}
               </p>
             )}
@@ -127,7 +127,7 @@ async function FileView({ params }: PageProps<"/campaigns/[id]/library/[fileId]"
                 </form>
               )}
               <EditFileForm file={file} isGm={isGm} />
-              <form action={deleteLibraryFile.bind(null, id, file.id, file.storage_path)} className="border-t border-white/10 pt-4">
+              <form action={deleteLibraryFile.bind(null, id, file.id, file.storage_path)} className="border-t border-line/10 pt-4">
                 <button className="btn-ghost btn-danger w-full">{t("Delete file")}</button>
               </form>
             </div>

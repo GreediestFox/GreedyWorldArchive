@@ -14,6 +14,20 @@ export const site: Dictionary = {
   "player side": "Spielerseite",
   "Maps, lore and heroes for our table.": "Karten, Lore und Helden für unseren Spieltisch.",
 
+  // Theme button
+  Theme: "Design",
+  "Change theme": "Design wechseln",
+  "Wulpisch (default)": "Wulpisch (Standard)",
+  Light: "Hell",
+  Dark: "Dunkel",
+  "Custom colours": "Eigene Farben",
+  Background: "Hintergrund",
+  Panels: "Flächen",
+  Text: "Text",
+  Accent: "Akzent",
+  "Reset colours": "Farben zurücksetzen",
+  "Saved in this browser.": "In diesem Browser gespeichert.",
+
   // Home
   "A tabletop campaign archive": "Ein Archiv für Pen-&-Paper-Kampagnen",
   "One place for our campaigns: regional maps, battlemaps, lore and handouts from the GM, and a character sheet for every player.":

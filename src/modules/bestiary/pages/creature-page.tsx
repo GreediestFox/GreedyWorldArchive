@@ -53,7 +53,7 @@ async function CreatureView({ params }: PageProps<"/campaigns/[id]/bestiary/[cre
 
           {isGm && (
             <section className="card space-y-2">
-              <p className={c.visible_to_players ? "text-sm text-[#5fd37a]" : "text-sm text-muted"}>
+              <p className={c.visible_to_players ? "text-sm text-good" : "text-sm text-muted"}>
                 {c.visible_to_players ? t("Players can read this sheet.") : t("Only GMs can see this sheet.")}
               </p>
               <Link href={`${base}/${c.id}/edit`} className="btn w-full">{t("Edit")}</Link>
@@ -66,7 +66,7 @@ async function CreatureView({ params }: PageProps<"/campaigns/[id]/bestiary/[cre
               {sourceUrl && (
                 <a href={sourceUrl} target="_blank" rel="noreferrer" className="btn-ghost w-full">{t("Open the source PDF")}</a>
               )}
-              <form action={deleteCreature.bind(null, id, c.id)} className="border-t border-white/10 pt-3">
+              <form action={deleteCreature.bind(null, id, c.id)} className="border-t border-line/10 pt-3">
                 <button className="btn-ghost btn-danger w-full">{t("Delete")}</button>
               </form>
             </section>

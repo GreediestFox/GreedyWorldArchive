@@ -154,7 +154,7 @@ export function CharacterSheetForm({ campaignId, character }: { campaignId: stri
               const mod = abilityMod(scores[a]);
               const proficient = saves.includes(a);
               return (
-                <div key={a} className="border border-border border-t-2 border-t-crimson bg-black/30 p-3 text-center">
+                <div key={a} className="border border-border border-t-2 border-t-crimson bg-shade/30 p-3 text-center">
                   <label className="label" htmlFor={id(`ab-${a}`)} title={t(ABILITY_NAMES[a])}>{t(SHORT[a])}</label>
                   <input
                     className="input text-center text-xl"
@@ -294,7 +294,7 @@ export function CharacterSheetForm({ campaignId, character }: { campaignId: stri
               {(c?.name ?? "?").slice(0, 2).toUpperCase()}
             </div>
             <Field label={t("Colour")} id={id("color")}>
-              <input className="h-11 w-20 cursor-pointer border border-border bg-black/40" id={id("color")} name="token_color" type="color" value={color} onChange={(e) => setColor(e.target.value)} />
+              <input className="h-11 w-20 cursor-pointer border border-border bg-shade/40" id={id("color")} name="token_color" type="color" value={color} onChange={(e) => setColor(e.target.value)} />
             </Field>
             <Field label={t("Label (blank = name)")} id={id("tlabel")}>
               <input className="input" id={id("tlabel")} name="token_label" maxLength={40} defaultValue={c?.token_label} />
@@ -313,7 +313,7 @@ export function CharacterSheetForm({ campaignId, character }: { campaignId: stri
         </section>
       </fieldset>
 
-      {state.error && <p className="text-[#f26457]">{state.error}</p>}
+      {state.error && <p className="text-bad">{state.error}</p>}
       <div className="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 sm:-mx-5 sm:px-5">
         <button className="btn" disabled={pending}>
           {pending ? t("Saving…") : c ? t("Save sheet") : t("Create character")}

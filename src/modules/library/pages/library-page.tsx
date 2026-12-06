@@ -145,14 +145,14 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
       </details>
       )}
 
-      {error && <p className="text-[#f26457]">{t("Could not load files:")} {error.message}</p>}
+      {error && <p className="text-bad">{t("Could not load files:")} {error.message}</p>}
 
       <nav className="flex flex-wrap gap-2" aria-label={t("File type")}>
         {([{ value: "all", label: "All" }, ...FILE_KINDS] as { value: FileKind | "all"; label: string }[]).map((k) => (
           <Link
             key={k.value}
             href={hrefWith(base, f, { kind: k.value })}
-            className={`btn-ghost ${f.kind === k.value ? "!bg-crimson" : ""}`}
+            className={`btn-ghost ${f.kind === k.value ? "!bg-crimson text-on-accent" : ""}`}
             aria-current={f.kind === k.value ? "page" : undefined}
           >
             {t(k.label)} <span className="ml-2 text-muted">{countFor(k.value)}</span>
@@ -197,7 +197,7 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
               <Link
                 key={t.label}
                 href={hrefWith(base, f, { tag: active ? "" : t.label })}
-                className={`chip transition hover:border-crimson ${active ? "border-crimson bg-crimson text-foreground" : "text-muted"}`}
+                className={`chip transition hover:border-crimson ${active ? "border-crimson bg-crimson text-on-accent" : "text-muted"}`}
               >
                 {t.label} · {t.n}
               </Link>
@@ -228,9 +228,9 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
                   {kind === "image" && url ? (
                     // Signed URLs change every hour, so next/image caching would not help.
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={url} alt="" loading="lazy" className="aspect-video w-full bg-black/40 object-cover" />
+                    <img src={url} alt="" loading="lazy" className="aspect-video w-full bg-shade/40 object-cover" />
                   ) : (
-                    <div className="flex aspect-video w-full items-center justify-center border border-white/10 bg-black/40 font-head text-5xl text-crimson">
+                    <div className="flex aspect-video w-full items-center justify-center border border-line/10 bg-shade/40 font-head text-5xl text-crimson">
                       {GLYPH[kind] ?? "?"}
                     </div>
                   )}
@@ -242,7 +242,7 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
                     {file.description && <p className="line-clamp-2 text-sm text-muted">{file.description}</p>}
                     <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                       {seesAll && (
-                        <span className={`chip ${file.visible_to_players ? "border-[#5fd37a66] text-[#5fd37a]" : ""}`}>
+                        <span className={`chip ${file.visible_to_players ? "border-good/40 text-good" : ""}`}>
                           {file.visible_to_players ? t("Shared") : t("GM only")}
                         </span>
                       )}

@@ -22,7 +22,8 @@ export type IconName =
   | "pen"
   | "eraser"
   | "undo"
-  | "trash";
+  | "trash"
+  | "palette";
 
 const PATHS: Record<IconName, ReactNode> = {
   search: (
@@ -107,6 +108,15 @@ const PATHS: Record<IconName, ReactNode> = {
   ),
   undo: <path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3" />,
   trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
+  // a painter's palette
+  palette: (
+    <>
+      <path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.6-2.1-.5-1.3.3-2.4 1.7-2.4H18a3 3 0 0 0 3-3C21 7 17 3 12 3z" />
+      <circle cx="7.5" cy="11" r="1.1" />
+      <circle cx="10" cy="7" r="1.1" />
+      <circle cx="14.5" cy="7" r="1.1" />
+    </>
+  ),
 };
 
 export function Icon({ name, className = "h-6 w-6", ...rest }: { name: IconName } & SVGProps<SVGSVGElement>) {

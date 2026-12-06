@@ -5,7 +5,7 @@ import type { Quest } from "@/lib/types";
 
 const STATUS_STYLE: Record<Quest["status"], string> = {
   open: "text-accent",
-  done: "border-[#5fd37a66] text-[#5fd37a]",
+  done: "border-good/40 text-good",
   failed: "text-muted line-through",
 };
 

@@ -36,8 +36,8 @@ export function NoteForm({ campaignId, note }: { campaignId: string; note?: Sess
         <textarea id={`${uid}-b`} className="input" name="body" rows={note ? 10 : 8} defaultValue={note?.body}
           placeholder={t("What happened, what the players are planning, hooks for next time…")} />
       </div>
-      {state.error && <p className="text-sm text-[#f26457]">{state.error}</p>}
-      {state.ok && note && <p className="text-sm text-[#5fd37a]">{t("Saved.")}</p>}
+      {state.error && <p className="text-sm text-bad">{state.error}</p>}
+      {state.ok && note && <p className="text-sm text-good">{t("Saved.")}</p>}
       <button className="btn" disabled={pending}>{note ? t("Save changes") : t("Save note")}</button>
     </form>
   );

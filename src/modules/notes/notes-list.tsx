@@ -29,7 +29,7 @@ export async function NotesList({ campaignId, notes, canEdit, openFirst }: {
           </summary>
           <div className="mt-3 whitespace-pre-wrap text-[1.05rem] leading-relaxed">{n.body || <span className="text-muted">{t("Empty.")}</span>}</div>
           {canEdit && (
-            <div className="mt-4 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+            <div className="mt-4 flex flex-wrap gap-2 border-t border-line/10 pt-3">
               <details className="w-full">
                 <summary className="btn-ghost inline-flex cursor-pointer list-none px-3 py-1 text-sm">{t("Edit")}</summary>
                 <div className="mt-3">

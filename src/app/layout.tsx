@@ -5,9 +5,11 @@ import { Suspense, type ReactNode } from "react";
 import { CampaignNav } from "@/components/campaign-nav";
 import { HeaderMenu } from "@/components/header-menu";
 import { LangSwitch } from "@/components/lang-switch";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { UserMenu } from "@/components/user-menu";
 import { LangRoot } from "@/i18n/lang-root";
 import { getT } from "@/i18n/server";
+import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
 const almendra = Almendra({ variable: "--font-almendra", weight: "700", subsets: ["latin", "latin-ext"] });
@@ -25,7 +27,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${almendra.variable} ${grenze.variable} ${fell.variable} ${fellSc.variable} h-full antialiased`}
+      // the theme script below sets data-theme (and custom colours) on <html> before React loads
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="flex min-h-full flex-col">
         {/* Everything reads the visitor's language (a cookie), so it streams in behind this boundary. */}
         <Suspense fallback={<Header />}>
@@ -34,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <CampaignNav />
               <HeaderMenu>
                 <LangSwitch />
+                <ThemeSwitch />
                 <Suspense fallback={null}>
                   <UserMenu />
                 </Suspense>
@@ -50,7 +58,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
 function Header({ children }: { children?: ReactNode }) {
   return (
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-panel-2/90 backdrop-blur">
+    <header className="sticky top-0 z-50 border-b border-line/10 bg-panel-2/90 backdrop-blur">
       <nav className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-5 md:py-3.5">
         <Link href="/" className="min-w-0 truncate whitespace-nowrap font-head text-base font-bold tracking-[0.1em] text-foreground sm:text-lg sm:tracking-[0.14em]" data-no-i18n>
           Greedy World Archive
@@ -64,7 +72,7 @@ function Header({ children }: { children?: ReactNode }) {
 async function Footer() {
   const t = await getT();
   return (
-    <footer className="border-t border-white/10 bg-panel-2 px-5 py-8 text-center text-[0.95rem] text-muted">
+    <footer className="border-t border-line/10 bg-panel-2 px-5 py-8 text-center text-[0.95rem] text-muted">
       <p className="font-sc tracking-[0.12em]" data-no-i18n>Greedy World Archive</p>
       <p className="mt-1 italic">{t("Maps, lore and heroes for our table.")}</p>
     </footer>

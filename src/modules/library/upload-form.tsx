@@ -168,7 +168,7 @@ export function UploadForm({
         )}
         <button className="btn" disabled={busy}>{busy ? progress : count > 1 ? t("Upload {n} files", { n: count }) : t("Upload")}</button>
       </div>
-      {error && <p className="text-sm text-[#f26457] sm:col-span-2">{error}</p>}
+      {error && <p className="text-sm text-bad sm:col-span-2">{error}</p>}
     </form>
   );
 }

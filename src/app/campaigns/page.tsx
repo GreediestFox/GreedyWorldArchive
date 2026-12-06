@@ -17,7 +17,7 @@ async function CampaignList() {
     .order("joined_at", { ascending: false })
     .returns<Row[]>();
 
-  if (error) return <p className="text-[#f26457]">{t("Could not load campaigns: {error}", { error: error.message })}</p>;
+  if (error) return <p className="text-bad">{t("Could not load campaigns: {error}", { error: error.message })}</p>;
   if (!data?.length) {
     return <p className="text-muted">{t("You are not in any campaign yet. Start one or join with an invite code.")}</p>;
   }
