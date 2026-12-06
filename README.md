@@ -28,6 +28,12 @@ Built with **Next.js 16** (App Router, TypeScript, Tailwind) and **Supabase**
   (`1d20+5`, `2d6+1d4`, `2d20kh1` for advantage). The party strip shows who
   is online and their HP.
 
+- **Bestiary** (`/campaigns/<id>/bestiary`): the GM's enemies and NPCs, each
+  with a 5e-style stat block and its token (picture or initials, colour, size
+  on the grid). Create sheets by hand, or convert a PDF or pasted stat block
+  (2014 and 2024 layouts, several creatures per PDF, two-column pages). The
+  source PDF stays with the sheet. Sheets are GM only until shared.
+
 Who can see and change what is enforced in the database with Row Level
 Security (see `supabase/migrations/0001_init.sql`), not only in the UI.
 
@@ -78,6 +84,8 @@ supabase/migrations/             database schema and security rules
 ## Ideas for next steps
 
 - Fog of war and a GM-only token layer for the table.
+- Place bestiary creatures on the table's battlemaps (tokens already have a
+  `creature_id` column for it).
 - Battlemap grid with tokens players can move.
 - Character portraits, inventory and spell lists.
 - Markdown rendering for lore, dice roller, session notes.

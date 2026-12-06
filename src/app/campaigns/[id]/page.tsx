@@ -93,6 +93,9 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
           <Link href={`/campaigns/${campaign.id}/session`} className="btn">
             {isGm ? "Open the table" : "Join the table"}
           </Link>
+          <Link href={`/campaigns/${campaign.id}/bestiary`} className="btn-ghost ml-3">
+            Bestiary
+          </Link>
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
           <span>
