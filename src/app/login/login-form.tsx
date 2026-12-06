@@ -57,8 +57,8 @@ export function LoginForm({ next, initialMode, startOpen }: { next: string; init
             autoComplete={isSignup ? "new-password" : "current-password"}
           />
         </div>
-        {state.error && <p className="text-sm text-[#f26457]">{state.error}</p>}
-        {state.message && <p className="text-sm text-[#5fd37a]">{state.message}</p>}
+        {state.error && <p className="text-sm text-bad">{state.error}</p>}
+        {state.message && <p className="text-sm text-good">{state.message}</p>}
         <button className="btn w-full" disabled={pending}>
           {pending ? t("Please wait…") : isSignup ? t("Sign up") : t("Log in")}
         </button>

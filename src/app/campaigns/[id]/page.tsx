@@ -9,7 +9,7 @@ import { MapsTile } from "@/modules/maps/maps-tile";
 const TILE =
   "card card-hover flex aspect-square w-full flex-col items-center justify-center gap-2 p-3 text-center sm:aspect-[4/3]";
 const HIGHLIGHT =
-  "flex aspect-square w-full flex-col items-center justify-center gap-2 border border-crimson bg-crimson/85 p-3 text-center transition duration-300 hover:-translate-y-[3px] hover:bg-accent hover:shadow-[0_10px_36px_-12px_var(--glow)] sm:aspect-[4/3]";
+  "flex aspect-square w-full flex-col items-center justify-center gap-2 border border-crimson bg-crimson/85 p-3 text-on-accent text-center transition duration-300 hover:-translate-y-[3px] hover:bg-accent hover:shadow-[0_10px_36px_-12px_var(--glow)] sm:aspect-[4/3]";
 
 // The campaign's home, laid out for a phone: a search box, then a tile per
 // module (Characters, Maps, Campaign, Archive, Notebook, the table), then
@@ -91,7 +91,7 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
         ))}
       </div>
 
-      <div className="space-y-1 border-t border-white/10 pt-4 text-sm">
+      <div className="space-y-1 border-t border-line/10 pt-4 text-sm">
         <p>
           <span className="text-muted">{t("Party:")}</span>{" "}
           {party.map((m) => `${m.profiles?.display_name || t("Unknown")}${m.role === "gm" ? ` (${t("GM")})` : ""}`).join(", ")}

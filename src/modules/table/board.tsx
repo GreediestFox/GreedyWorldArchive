@@ -218,13 +218,13 @@ function TokenView({
         )}
       </div>
       {ratio !== null && (
-        <div className="absolute left-[8%] right-[8%] bg-black/80" style={{ top: -d * 0.14, height: Math.max(3, d * 0.08) }}>
+        <div className="absolute left-[8%] right-[8%] bg-shade/80" style={{ top: -d * 0.14, height: Math.max(3, d * 0.08) }}>
           <div className="h-full" style={{ width: `${ratio * 100}%`, background: ratio > 0.5 ? "#5fd37a" : ratio > 0.25 ? "#d9a441" : "#f26457" }} />
         </div>
       )}
       {token.label && (
         <span
-          className="pointer-events-none absolute left-1/2 top-full mt-[2%] -translate-x-1/2 whitespace-nowrap bg-black/75 px-1 font-sc leading-tight text-foreground"
+          className="pointer-events-none absolute left-1/2 top-full mt-[2%] -translate-x-1/2 whitespace-nowrap bg-shade/75 px-1 font-sc leading-tight text-foreground"
           style={{ fontSize: font }}
         >
           {token.label}
@@ -244,7 +244,7 @@ function PingRing({ ping, layer }: { ping: Ping; layer: Layer }) {
       <div className="ping-ring absolute inset-0 rounded-full" style={{ borderColor: ping.color, borderWidth: 4 / layer.scale }} />
       <div className="ping-ring absolute inset-0 rounded-full [animation-delay:0.4s]" style={{ borderColor: ping.color, borderWidth: 3 / layer.scale }} />
       <span
-        className="absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap bg-black/75 px-1 font-sc"
+        className="absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap bg-shade/75 px-1 font-sc"
         style={{ fontSize: 13 / layer.scale, color: ping.color }}
       >
         {ping.name}

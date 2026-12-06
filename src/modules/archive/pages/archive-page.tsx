@@ -171,10 +171,10 @@ async function CreaturesTab({ ctx, role }: { ctx: Ctx; role: "enemy" | "npc" }) 
             <Link href={`/campaigns/${campaign.id}/bestiary/${c.id}`} className="card flex items-center gap-3 hover:border-accent">
               {url ? (
                 // eslint-disable-next-line @next/next/no-img-element -- signed Supabase URL
-                <img src={url} alt="" className="h-14 w-14 shrink-0 rounded-full border border-white/20 object-cover" />
+                <img src={url} alt="" className="h-14 w-14 shrink-0 rounded-full border border-line/20 object-cover" />
               ) : (
                 <span
-                  className="grid h-14 w-14 shrink-0 place-items-center rounded-full border border-white/20 font-head text-lg font-bold text-white"
+                  className="grid h-14 w-14 shrink-0 place-items-center rounded-full border border-line/20 font-head text-lg font-bold text-white"
                   style={{ background: c.token_color }}
                 >
                   {(c.token_label || c.name).slice(0, 2)}

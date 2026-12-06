@@ -184,7 +184,7 @@ export function NotebookEditor({ campaignId, page }: { campaignId: string; page:
         />
         <span
           role="status"
-          className={`text-sm ${status === "error" ? "text-[#f26457]" : status === "saved" ? "text-[#5fd37a]" : "text-muted"}`}
+          className={`text-sm ${status === "error" ? "text-bad" : status === "saved" ? "text-good" : "text-muted"}`}
         >
           {statusText}
         </span>
@@ -192,14 +192,14 @@ export function NotebookEditor({ campaignId, page }: { campaignId: string; page:
           {t("Save")}
         </button>
       </div>
-      {error && <p className="text-sm text-[#f26457]">{error}</p>}
+      {error && <p className="text-sm text-bad">{error}</p>}
 
-      <div className="sticky top-[52px] z-10 -mx-4 flex flex-wrap items-center gap-2 border-y border-white/10 bg-panel-2/95 px-4 py-2 backdrop-blur sm:mx-0 sm:border-x md:top-[62px]" role="toolbar" aria-label={t("Drawing tools")}>
+      <div className="sticky top-[52px] z-10 -mx-4 flex flex-wrap items-center gap-2 border-y border-line/10 bg-panel-2/95 px-4 py-2 backdrop-blur sm:mx-0 sm:border-x md:top-[62px]" role="toolbar" aria-label={t("Drawing tools")}>
         {INKS.map((c) => (
           <button
             key={c}
             type="button"
-            className={`h-8 w-8 rounded-full border-2 ${!erasing && ink === c ? "border-white" : "border-transparent"}`}
+            className={`h-8 w-8 rounded-full border-2 ${!erasing && ink === c ? "border-foreground" : "border-transparent"}`}
             style={{ background: c }}
             aria-label={t("Ink {color}", { color: c })}
             aria-pressed={!erasing && ink === c}
@@ -209,12 +209,12 @@ export function NotebookEditor({ campaignId, page }: { campaignId: string; page:
             }}
           />
         ))}
-        <span className="mx-1 h-6 w-px bg-white/15" />
+        <span className="mx-1 h-6 w-px bg-line/15" />
         {SIZES.map((s) => (
           <button
             key={s}
             type="button"
-            className={`${tool} ${size === s ? "border-crimson text-accent" : "border-white/15"}`}
+            className={`${tool} ${size === s ? "border-crimson text-accent" : "border-line/15"}`}
             aria-label={t("Line width {n}", { n: s })}
             aria-pressed={size === s}
             onClick={() => setSize(s)}
@@ -222,16 +222,16 @@ export function NotebookEditor({ campaignId, page }: { campaignId: string; page:
             <span className="rounded-full bg-current" style={{ width: Math.min(s + 2, 20), height: Math.min(s + 2, 20) }} />
           </button>
         ))}
-        <span className="mx-1 h-6 w-px bg-white/15" />
-        <button type="button" className={`${tool} ${erasing ? "border-crimson text-accent" : "border-white/15"}`}
+        <span className="mx-1 h-6 w-px bg-line/15" />
+        <button type="button" className={`${tool} ${erasing ? "border-crimson text-accent" : "border-line/15"}`}
           aria-pressed={erasing} aria-label={t("Eraser")} title={t("Eraser")} onClick={() => setErasing((x) => !x)}>
           <Icon name="eraser" className="h-5 w-5" />
         </button>
-        <button type="button" className={`${tool} border-white/15 disabled:opacity-40`} disabled={!canUndo}
+        <button type="button" className={`${tool} border-line/15 disabled:opacity-40`} disabled={!canUndo}
           aria-label={t("Undo")} title={t("Undo")} onClick={undoStep}>
           <Icon name="undo" className="h-5 w-5" />
         </button>
-        <button type="button" className={`${tool} border-white/15`} aria-label={t("Clear the drawing")} title={t("Clear the drawing")} onClick={clear}>
+        <button type="button" className={`${tool} border-line/15`} aria-label={t("Clear the drawing")} title={t("Clear the drawing")} onClick={clear}>
           <Icon name="trash" className="h-5 w-5" />
         </button>
       </div>
@@ -240,7 +240,7 @@ export function NotebookEditor({ campaignId, page }: { campaignId: string; page:
         ref={canvasRef}
         width={W}
         height={H}
-        className="mx-auto block w-full max-w-2xl cursor-crosshair touch-none border border-white/15 bg-[#120809] [background-image:radial-gradient(#ffffff14_1px,transparent_1px)] [background-size:24px_24px]"
+        className="mx-auto block w-full max-w-2xl cursor-crosshair touch-none border border-line/15 bg-[#120809] [background-image:radial-gradient(#ffffff14_1px,transparent_1px)] [background-size:24px_24px]"
         aria-label={t("Drawing area")}
         onPointerDown={down}
         onPointerMove={move}

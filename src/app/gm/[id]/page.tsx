@@ -69,7 +69,7 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
           <div className="card space-y-3">
             <h3 className="text-2xl font-bold">{t("Players")}</h3>
             <p className="text-sm text-muted">{t("Friends join as players with this code under My campaigns.")}</p>
-            <code className="block border border-crimson bg-black/50 px-3 py-2 font-mono text-lg text-accent" data-testid="invite-code">
+            <code className="block border border-crimson bg-shade/50 px-3 py-2 font-mono text-lg text-accent" data-testid="invite-code">
               {campaign.invite_code}
             </code>
             <form action={newInviteCode.bind(null, id)}>
@@ -82,11 +82,11 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
               {t("For your tablet: sign in there with a second account and join with this code. It sees what the players see at the table, every character sheet, the whole bestiary, all lore and your session notes, and can change nothing. Keep this code to yourself.")}
             </p>
             {observerCode ? (
-              <code className="block border border-white/20 bg-black/50 px-3 py-2 font-mono text-lg" data-testid="observer-code">
+              <code className="block border border-line/20 bg-shade/50 px-3 py-2 font-mono text-lg" data-testid="observer-code">
                 {observerCode}
               </code>
             ) : (
-              <p className="text-sm text-[#f26457]">{t("No observer code yet. The database update 0008 has not been run.")}</p>
+              <p className="text-sm text-bad">{t("No observer code yet. The database update 0008 has not been run.")}</p>
             )}
             <form action={newObserverCode.bind(null, id)}>
               <button className="btn-ghost text-sm">{t("New code (the old one stops working)")}</button>
@@ -98,7 +98,7 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
       <section className="space-y-4">
         <p className="num">II</p>
         <h2 className="section-title">{t("Members")}</h2>
-        <ul className="divide-y divide-white/10 border border-white/10 bg-panel">
+        <ul className="divide-y divide-line/10 border border-line/10 bg-panel">
           {sorted.map((m) => (
             <li key={m.user_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <span>

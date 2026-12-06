@@ -6,7 +6,7 @@ import { useT } from "@/i18n/client";
 export function VisibilityBadge({ visible }: { visible: boolean }) {
   const t = useT();
   return (
-    <span className={`chip ${visible ? "border-[#5fd37a66] text-[#5fd37a]" : "text-muted"}`}>
+    <span className={`chip ${visible ? "border-good/40 text-good" : "text-muted"}`}>
       {visible ? t("Shared") : t("GM only")}
     </span>
   );

@@ -212,7 +212,7 @@ export function PanZoom({
         <button type="button" className="btn-ghost h-9 w-9 px-0 text-sm" title={t("Show the whole picture")}
           onClick={() => onChange(FIT)}>{t("Fit")}</button>
         {ready && (
-          <span className="chip pointer-events-none bg-black/60 text-muted">{Math.round(view.zoom * 100)}%</span>
+          <span className="chip pointer-events-none bg-shade/60 text-muted">{Math.round(view.zoom * 100)}%</span>
         )}
       </div>
     </div>

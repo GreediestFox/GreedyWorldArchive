@@ -16,8 +16,8 @@ export function PlayerNotesForm({ campaignId, body }: { campaignId: string; body
         placeholder={t("Names, clues, debts, who lied to us…")} />
       <div className="flex items-center gap-3">
         <button className="btn" disabled={pending}>{pending ? t("Saving…") : t("Save notes")}</button>
-        {state.ok && !pending && <span className="text-sm text-[#5fd37a]">{t("Saved.")}</span>}
-        {state.error && <span className="text-sm text-[#f26457]">{state.error}</span>}
+        {state.ok && !pending && <span className="text-sm text-good">{t("Saved.")}</span>}
+        {state.error && <span className="text-sm text-bad">{state.error}</span>}
       </div>
     </form>
   );

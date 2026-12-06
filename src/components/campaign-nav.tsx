@@ -26,7 +26,7 @@ export function CampaignNav() {
     else router.push(onHome ? "/campaigns" : home);
   }
 
-  const cls = "grid h-9 w-9 place-items-center border border-white/20 text-foreground transition hover:border-crimson hover:text-accent";
+  const cls = "grid h-9 w-9 place-items-center border border-line/20 text-foreground transition hover:border-crimson hover:text-accent";
   return (
     <div className="flex items-center gap-2">
       <button type="button" className={cls} onClick={back} aria-label={t("Back")} title={t("Back")}>

@@ -209,10 +209,10 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
             {t("Convert the text")}
           </button>
           {found.length > 1 && (
-            <div className="space-y-2 border-t border-white/10 pt-3">
+            <div className="space-y-2 border-t border-line/10 pt-3">
               <ul className="space-y-1.5">
                 {found.map((s, i) => (
-                  <li key={i} className="flex items-center justify-between gap-2 border border-white/10 bg-black/30 px-3 py-1.5">
+                  <li key={i} className="flex items-center justify-between gap-2 border border-line/10 bg-shade/30 px-3 py-1.5">
                     <span>
                       <b className="font-head">{s.name || t("Unnamed")}</b>{" "}
                       <span className="text-sm text-muted">{t("AC")} {s.armor_class} {t("· HP")} {s.hp_max}{s.challenge ? ` · CR ${s.challenge.split(" ")[0]}` : ""}</span>
@@ -244,7 +244,7 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
                   role="radio"
                   aria-checked={sheet.role === r}
                   onClick={() => set("role", r)}
-                  className={`btn-ghost ${sheet.role === r ? "bg-crimson" : ""}`}
+                  className={`btn-ghost ${sheet.role === r ? "bg-crimson text-on-accent" : ""}`}
                 >
                   {r === "enemy" ? t("Enemy") : t("NPC")}
                 </button>
@@ -398,7 +398,7 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
                   aria-label={t("Colour {c}", { c })}
                   aria-pressed={sheet.token_color === c}
                   onClick={() => set("token_color", c)}
-                  className={`h-7 w-7 rounded-full border-2 ${sheet.token_color === c ? "border-white" : "border-transparent"}`}
+                  className={`h-7 w-7 rounded-full border-2 ${sheet.token_color === c ? "border-foreground" : "border-transparent"}`}
                   style={{ background: c }}
                 />
               ))}
@@ -407,7 +407,7 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
                 aria-label={t("Any colour")}
                 value={sheet.token_color}
                 onChange={(e) => set("token_color", e.target.value)}
-                className="h-7 w-9 cursor-pointer border border-white/20 bg-transparent"
+                className="h-7 w-9 cursor-pointer border border-line/20 bg-transparent"
               />
             </div>
           </div>
@@ -424,8 +424,8 @@ export function CreatureEditor({ campaignId, existing }: { campaignId: string; e
           </Field>
         </section>
 
-        {error && <p role="alert" className="border border-[#f26457] bg-[#7a1020]/30 p-3 text-sm">{error}</p>}
-        {note && !error && <p className="border border-white/10 bg-black/40 p-3 text-sm text-muted" role="status">{note}</p>}
+        {error && <p role="alert" className="border border-bad bg-[#7a1020]/30 p-3 text-sm">{error}</p>}
+        {note && !error && <p className="border border-line/10 bg-shade/40 p-3 text-sm text-muted" role="status">{note}</p>}
         <button type="button" className="btn w-full" disabled={!!busy || !sheet.name.trim()} onClick={save}>
           {busy ?? (existing ? t("Save changes") : t("Save to the bestiary"))}
         </button>

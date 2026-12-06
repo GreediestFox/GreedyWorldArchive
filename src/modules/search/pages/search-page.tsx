@@ -114,7 +114,7 @@ async function Results({ id, q }: { id: string; q: string }) {
           <h2 className="eyebrow flex items-center gap-2 text-sm">
             <Icon name={g.icon} className="h-4 w-4" /> {g.label} · {g.hits.length}
           </h2>
-          <ul className="divide-y divide-white/10 border border-white/10 bg-panel">
+          <ul className="divide-y divide-line/10 border border-line/10 bg-panel">
             {g.hits.map((h) => (
               <li key={h.href}>
                 <Link href={h.href} className="block px-4 py-3 transition hover:bg-crimson/15">

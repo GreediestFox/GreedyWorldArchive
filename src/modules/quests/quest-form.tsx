@@ -60,8 +60,8 @@ export function QuestForm({ campaignId, quest, npcs }: { campaignId: string; que
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="visible_to_players" defaultChecked={quest?.visible_to_players} /> {t("Show to players")}
       </label>
-      {state.error && <p className="text-sm text-[#f26457]">{state.error}</p>}
-      {state.ok && quest && <p className="text-sm text-[#5fd37a]">{t("Saved.")}</p>}
+      {state.error && <p className="text-sm text-bad">{state.error}</p>}
+      {state.ok && quest && <p className="text-sm text-good">{t("Saved.")}</p>}
       <button className="btn" disabled={pending}>{quest ? t("Save changes") : t("Add quest")}</button>
     </form>
   );

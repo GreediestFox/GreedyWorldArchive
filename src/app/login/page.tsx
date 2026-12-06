@@ -9,7 +9,7 @@ async function LoginContent({ searchParams }: PageProps<"/login">) {
   const error = typeof params.error === "string" ? params.error : null;
   return (
     <>
-      {error && <p className="mb-4 text-center text-sm text-[#f26457]">{error}</p>}
+      {error && <p className="mb-4 text-center text-sm text-bad">{error}</p>}
       <LoginForm next={next} initialMode={mode} startOpen={Boolean(error) || params.mode === "signup" || params.mode === "login"} />
     </>
   );

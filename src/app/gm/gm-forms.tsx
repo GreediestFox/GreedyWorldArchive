@@ -32,7 +32,7 @@ export function MemberControls({ campaignId, userId, role, isMe }: { campaignId:
           </button>
         </form>
       </div>
-      {error && <p className="text-sm text-[#f26457]">{error}</p>}
+      {error && <p className="text-sm text-bad">{error}</p>}
     </div>
   );
 }
@@ -51,8 +51,8 @@ export function CampaignDetailsForm({ campaignId, name, description }: { campaig
         <label className="label" htmlFor={`${uid}-d`}>{t("Description")}</label>
         <textarea id={`${uid}-d`} className="input" name="description" defaultValue={description} rows={2} />
       </div>
-      {state.error && <p className="text-sm text-[#f26457]">{state.error}</p>}
-      {state.ok && <p className="text-sm text-[#5fd37a]">{t("Saved.")}</p>}
+      {state.error && <p className="text-sm text-bad">{state.error}</p>}
+      {state.ok && <p className="text-sm text-good">{t("Saved.")}</p>}
       <button className="btn" disabled={pending}>{t("Save")}</button>
     </form>
   );

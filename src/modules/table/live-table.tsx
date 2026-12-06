@@ -446,7 +446,7 @@ export function LiveTable({
   return (
     <div className="relative left-1/2 -my-6 sm:-my-10 flex w-screen -translate-x-1/2 flex-col lg:h-[calc(100dvh-58px)]">
       {/* Top bar */}
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-white/10 bg-panel px-4 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line/10 bg-panel px-4 py-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
           <Link href={`/campaigns/${campaignId}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">
             ← {campaignName}
@@ -469,14 +469,14 @@ export function LiveTable({
         </div>
       </div>
       {error && (
-        <p role="alert" className="border-b border-white/10 bg-[#7a1020]/40 px-4 py-1.5 text-sm">
+        <p role="alert" className="border-b border-line/10 bg-[#7a1020]/40 px-4 py-1.5 text-sm">
           {error}
         </p>
       )}
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Tools */}
-        <nav className="flex shrink-0 select-none gap-1 border-b border-white/10 bg-panel-2 p-1.5 lg:flex-col lg:border-b-0 lg:border-r" aria-label={t("Tools")}>
+        <nav className="flex shrink-0 select-none gap-1 border-b border-line/10 bg-panel-2 p-1.5 lg:flex-col lg:border-b-0 lg:border-r" aria-label={t("Tools")}>
           <ToolButton label={t("Move and pan (drag tokens, drag the map)")} on={tool === "move"} onClick={() => setTool("move")} disabled={!isMap}>
             <path d="M12 2v20M2 12h20M12 2l-3 3m3-3 3 3M12 22l-3-3m3 3 3-3M2 12l3-3m-3 3 3 3M22 12l-3-3m3 3-3 3" />
           </ToolButton>
@@ -488,7 +488,7 @@ export function LiveTable({
             <path d="M3 17 17 3l4 4L7 21z" />
             <path d="m7 13 2 2m1-5 2 2m1-5 2 2" />
           </ToolButton>
-          <span className="mx-1 w-px bg-white/10 lg:mx-0 lg:my-1 lg:h-px lg:w-auto" />
+          <span className="mx-1 w-px bg-line/10 lg:mx-0 lg:my-1 lg:h-px lg:w-auto" />
           {isGm ? (
             <ToolButton
               label={shareView ? t("Players follow your view (click to look around alone)") : t("Looking around alone (click to bring players with you)")}
@@ -545,7 +545,7 @@ export function LiveTable({
           />
 
           {selectedToken && canMove(selectedToken) && (
-            <div className="absolute left-3 top-3 flex flex-wrap items-center gap-2 border border-white/10 bg-panel/95 p-2 text-sm">
+            <div className="absolute left-3 top-3 flex flex-wrap items-center gap-2 border border-line/10 bg-panel/95 p-2 text-sm">
               <span className="font-head font-bold">{selectedToken.label || t("Token")}</span>
               {isGm && (
                 <>
@@ -565,8 +565,8 @@ export function LiveTable({
         </div>
 
         {/* Sidebar */}
-        <aside className="flex h-[70dvh] shrink-0 flex-col border-t border-white/10 bg-panel lg:h-auto lg:w-[340px] lg:border-l lg:border-t-0">
-          <div className="flex border-b border-white/10" role="tablist">
+        <aside className="flex h-[70dvh] shrink-0 flex-col border-t border-line/10 bg-panel lg:h-auto lg:w-[340px] lg:border-l lg:border-t-0">
+          <div className="flex border-b border-line/10" role="tablist">
             {tabs.map((t) => (
               <button
                 key={t.id}
@@ -676,7 +676,7 @@ function ToolButton({
 function StatusDot({ status }: { status: "connecting" | "live" | "lost" }) {
   const t = useT();
   const label = t({ connecting: "Connecting…", live: "Live", lost: "Reconnecting…" }[status]);
-  const color = { connecting: "bg-[#a89f8f]", live: "bg-[#5fd37a]", lost: "bg-[#f26457]" }[status];
+  const color = { connecting: "bg-[#a89f8f]", live: "bg-good", lost: "bg-bad" }[status];
   return (
     <span className="flex items-center gap-2 font-sc tracking-[0.1em]" role="status">
       <span className={`inline-block h-2.5 w-2.5 rounded-full ${color}`} />
@@ -710,7 +710,7 @@ function PartyStrip({ party, online, characters }: { party: PartyMember[]; onlin
               </div>
               {hero && <div className="truncate text-[0.7rem] leading-tight text-muted">{hero.name}</div>}
               {ratio !== null && (
-                <div className="mt-1 h-1 bg-black/70">
+                <div className="mt-1 h-1 bg-shade/70">
                   <div className="h-full" style={{ width: `${ratio * 100}%`, background: ratio > 0.5 ? "#5fd37a" : ratio > 0.25 ? "#d9a441" : "#f26457" }} />
                 </div>
               )}
@@ -756,7 +756,7 @@ function Stage({ shown, loading, isGm, board }: { shown: Shown; loading: boolean
     );
   }
 
-  if (!url) return <p className="grid h-full place-items-center text-[#f26457]">{t("Could not open this file.")}</p>;
+  if (!url) return <p className="grid h-full place-items-center text-bad">{t("Could not open this file.")}</p>;
   if (previewOf(content.mime_type) === "pdf") {
     return <object data={url} type="application/pdf" className="absolute inset-0 h-full w-full" aria-label={content.title} />;
   }

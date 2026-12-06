@@ -83,9 +83,9 @@ export function ChatPanel({
       </div>
 
       {readOnly ? (
-        <p className="border-t border-white/10 p-3 text-sm text-muted">{t("Observing: you can read the chat, not write or roll.")}</p>
+        <p className="border-t border-line/10 p-3 text-sm text-muted">{t("Observing: you can read the chat, not write or roll.")}</p>
       ) : (
-      <div className="space-y-2 border-t border-white/10 p-3">
+      <div className="space-y-2 border-t border-line/10 p-3">
         <div className="flex flex-wrap gap-1" role="group" aria-label={t("Quick dice")}>
           {[4, 6, 8, 10, 12, 20, 100].map((d) => (
             <button key={d} type="button" className="btn-ghost px-2 py-1 text-sm" onClick={() => onRoll(`1d${d}`)}>
@@ -140,7 +140,7 @@ function Message({ m, who, mine }: { m: ChatMessage; who?: PartyMember; mine: bo
   const color = who?.color ?? "#a89f8f";
   const time = new Date(m.created_at).toLocaleTimeString(localeOf(useLang()), { hour: "2-digit", minute: "2-digit" });
   return (
-    <div className={`border-l-2 bg-black/30 px-3 py-2 ${m.to_gm ? "border-dashed" : ""}`} style={{ borderLeftColor: color }}>
+    <div className={`border-l-2 bg-shade/30 px-3 py-2 ${m.to_gm ? "border-dashed" : ""}`} style={{ borderLeftColor: color }}>
       <div className="flex items-baseline justify-between gap-2 text-[0.8rem]">
         <span className="font-sc tracking-[0.06em]" style={{ color }}>
           {name}
@@ -168,7 +168,7 @@ function Roll({ m }: { m: ChatMessage }) {
       <div className="flex items-center gap-3">
         <span
           className={`grid h-11 min-w-11 place-items-center border px-2 font-head text-2xl font-bold ${
-            crit ? "border-[#5fd37a] text-[#5fd37a]" : fumble ? "border-[#f26457] text-[#f26457]" : "border-crimson"
+            crit ? "border-good text-good" : fumble ? "border-bad text-bad" : "border-crimson"
           }`}
         >
           {roll.total}
@@ -185,8 +185,8 @@ function Roll({ m }: { m: ChatMessage }) {
             .join(" ")}
         </span>
       </div>
-      {crit && <p className="eyebrow mt-1 text-sm text-[#5fd37a]">{t("Natural 20!")}</p>}
-      {fumble && <p className="eyebrow mt-1 text-sm text-[#f26457]">{t("Natural 1")}</p>}
+      {crit && <p className="eyebrow mt-1 text-sm text-good">{t("Natural 20!")}</p>}
+      {fumble && <p className="eyebrow mt-1 text-sm text-bad">{t("Natural 1")}</p>}
     </div>
   );
 }
@@ -244,7 +244,7 @@ export function PartyPanel({
         const ratio = c.hp_max > 0 ? Math.max(0, Math.min(1, c.hp_current / c.hp_max)) : 0;
         const onMap = tokens.some((t) => t.character_id === c.id);
         return (
-          <details key={c.id} className="border border-white/10 bg-black/30" open={mine}>
+          <details key={c.id} className="border border-line/10 bg-shade/30" open={mine}>
             <summary className="flex cursor-pointer items-center gap-3 p-2.5">
               <span
                 className="grid h-10 w-10 shrink-0 place-items-center font-head font-bold text-white"
@@ -257,7 +257,7 @@ export function PartyPanel({
                 <span className="block truncate text-[0.8rem] text-muted">
                   {[c.ancestry, c.class_name].filter(Boolean).join(" ")} {t("· Lv")} {c.level} {t("· AC")} {c.armor_class}
                 </span>
-                <span className="mt-1 block h-1.5 bg-black/70" title={`HP ${c.hp_current}/${c.hp_max}`}>
+                <span className="mt-1 block h-1.5 bg-shade/70" title={`HP ${c.hp_current}/${c.hp_max}`}>
                   <span
                     className="block h-full"
                     style={{ width: `${ratio * 100}%`, background: ratio > 0.5 ? "#5fd37a" : ratio > 0.25 ? "#d9a441" : "#f26457" }}
@@ -265,7 +265,7 @@ export function PartyPanel({
                 </span>
               </span>
             </summary>
-            <div className="space-y-3 border-t border-white/10 p-2.5">
+            <div className="space-y-3 border-t border-line/10 p-2.5">
               <div className="flex items-center gap-2 text-sm">
                 <span className="font-sc tracking-[0.08em] text-muted">{t("HP")}</span>
                 {canEdit && (
@@ -289,7 +289,7 @@ export function PartyPanel({
                       key={a}
                       type="button"
                       disabled={readOnly}
-                      className="border border-white/10 bg-black/40 py-1 text-center enabled:hover:border-crimson"
+                      className="border border-line/10 bg-shade/40 py-1 text-center enabled:hover:border-crimson"
                       title={readOnly ? t(ABILITY_NAMES[a]) : t("Roll a {ability} check", { ability: t(ABILITY_NAMES[a]) })}
                       onClick={() => onRoll(`1d20${mod === "+0" ? "" : mod}`, `${c.name}: ${t("{ability} check", { ability: t(ABILITY_NAMES[a]) })}`)}
                     >
@@ -395,7 +395,7 @@ export function ShowPanel({
                       disabled={on}
                       aria-pressed={on}
                       className={`block w-full border px-3 py-2 text-left transition ${
-                        on ? "border-crimson bg-crimson/20" : "cursor-pointer border-white/10 bg-black/30 hover:border-crimson"
+                        on ? "border-crimson bg-crimson/20" : "cursor-pointer border-line/10 bg-shade/30 hover:border-crimson"
                       }`}
                     >
                       <span className="block truncate font-head text-[1.05rem] font-bold">{c.title}</span>
@@ -422,7 +422,7 @@ function GridSettings({ grid, onGrid }: { grid: Grid | null; onGrid: (g: Grid | 
   const g = grid ?? { size: 70, ox: 0, oy: 0, feet: 5 };
   const set = (patch: Partial<Grid>) => onGrid({ ...g, ...patch });
   return (
-    <section className="space-y-2 border border-white/10 bg-black/30 p-3">
+    <section className="space-y-2 border border-line/10 bg-shade/30 p-3">
       <div className="flex items-center justify-between">
         <h2 className="eyebrow text-sm">{t("Grid")}</h2>
         <label className="flex items-center gap-2 text-sm">
@@ -482,7 +482,7 @@ function AddToken({ onAdd }: { onAdd: (label: string, color: string, size: numbe
   const [size, setSize] = useState(1);
   return (
     <form
-      className="space-y-2 border border-white/10 bg-black/30 p-3"
+      className="space-y-2 border border-line/10 bg-shade/30 p-3"
       onSubmit={(e) => {
         e.preventDefault();
         onAdd(label.trim() || t("Monster"), color, size);
@@ -500,7 +500,7 @@ function AddToken({ onAdd }: { onAdd: (label: string, color: string, size: numbe
             aria-label={t("Colour {c}", { c })}
             aria-pressed={color === c}
             onClick={() => setColor(c)}
-            className={`h-6 w-6 rounded-full border-2 ${color === c ? "border-white" : "border-transparent"}`}
+            className={`h-6 w-6 rounded-full border-2 ${color === c ? "border-foreground" : "border-transparent"}`}
             style={{ background: c }}
           />
         ))}

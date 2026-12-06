@@ -35,7 +35,7 @@ async function Notebook({ params, searchParams }: PageProps<"/campaigns/[id]/not
           <button className="btn">{t("+ New page")}</button>
         </form>
       </PageHeader>
-      {typeof sp.error === "string" && <p className="text-sm text-[#f26457]">{sp.error}</p>}
+      {typeof sp.error === "string" && <p className="text-sm text-bad">{sp.error}</p>}
       {pages.length === 0 ? (
         <p className="text-muted">{t("Your notebook is empty. Start a page to sketch a map or jot down what happened.")}</p>
       ) : (
@@ -43,7 +43,7 @@ async function Notebook({ params, searchParams }: PageProps<"/campaigns/[id]/not
           {pages.map((p) => (
             <li key={p.id}>
               <Link href={`/campaigns/${id}/notebook/${p.id}`} className="card card-hover block p-0">
-                <div className="aspect-[3/4] border-b border-white/10 bg-[#120809] [background-image:radial-gradient(#ffffff14_1px,transparent_1px)] [background-size:12px_12px]">
+                <div className="aspect-[3/4] border-b border-line/10 bg-[#120809] [background-image:radial-gradient(#ffffff14_1px,transparent_1px)] [background-size:12px_12px]">
                   {p.drawing ? (
                     // eslint-disable-next-line @next/next/no-img-element -- a data: URL
                     <img src={p.drawing} alt="" className="h-full w-full object-contain" />

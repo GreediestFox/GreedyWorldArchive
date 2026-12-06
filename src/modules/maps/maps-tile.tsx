@@ -31,7 +31,7 @@ export function MapsTile({ campaignId, className }: { campaignId: string; classN
           // A tap on the dark backdrop closes it.
           if (e.target === e.currentTarget) setOpen(false);
         }}
-        className="m-auto w-[min(92vw,26rem)] border border-crimson bg-panel p-0 text-foreground shadow-[0_0_60px_-10px_var(--glow)] backdrop:bg-black/70"
+        className="m-auto w-[min(92vw,26rem)] border border-crimson bg-panel p-0 text-foreground shadow-[0_0_60px_-10px_var(--glow)] backdrop:bg-shade/70"
         aria-labelledby="maps-dialog-title"
       >
         <div className="space-y-4 p-5">
