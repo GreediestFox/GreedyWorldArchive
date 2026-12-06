@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { parseTags } from "@/lib/files";
 import { createClient } from "@/lib/supabase/client";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { FILE_KINDS, type FileKind } from "@/lib/types";
@@ -16,93 +17,156 @@ function guessMime(file: File): string {
   return "application/octet-stream";
 }
 
+function titleFromName(name: string) {
+  return name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim() || name;
+}
+
 /**
  * Uploads straight from the browser to Supabase Storage, so large maps don't
  * pass through the server (Vercel caps request bodies at about 4.5 MB).
+ * Several files can go at once; they share the type, tags and visibility.
  */
-export function UploadForm({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
+export function UploadForm({
+  campaignId,
+  isGm,
+  defaultKind,
+}: {
+  campaignId: string;
+  isGm: boolean;
+  defaultKind?: FileKind;
+}) {
   const router = useRouter();
+  // Unique ids: Next keeps the previous page mounted (hidden) after a
+  // client-side navigation, so the campaign page's form may still exist.
+  const uid = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [count, setCount] = useState(0);
+  const [kind, setKind] = useState<FileKind>(defaultKind ?? (isGm ? "region_map" : "handout"));
+
+  function onFilesChosen(event: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? []);
+    setCount(files.length);
+    // Text and PDFs are almost always lore; switch away from a map type.
+    if (files.length && files.every((f) => !guessMime(f).startsWith("image/")) && (kind === "region_map" || kind === "battlemap")) {
+      setKind("lore");
+    }
+  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const file = data.get("file");
-    if (!(file instanceof File) || file.size === 0) {
-      setError("Choose a file.");
+    const files = data.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
+    if (files.length === 0) {
+      setError("Choose at least one file.");
       return;
     }
-    if (file.size > MAX_BYTES) {
-      setError("Files can be at most 50 MB.");
+    const tooBig = files.find((f) => f.size > MAX_BYTES);
+    if (tooBig) {
+      setError(`${tooBig.name} is over 50 MB.`);
       return;
     }
+
+    const title = String(data.get("title") ?? "").trim();
+    const description = String(data.get("description") ?? "").trim().slice(0, 2000);
+    const tags = parseTags(String(data.get("tags") ?? ""));
+    // Players' own uploads are shared with the group; the GM chooses.
+    const visible = isGm ? data.get("visible_to_players") === "on" : true;
 
     setBusy(true);
     setError(null);
     const supabase = createClient();
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-80);
-    const path = `${campaignId}/${crypto.randomUUID()}-${safeName}`;
-    const mime = guessMime(file);
+    const failed: string[] = [];
 
-    const upload = await supabase.storage
-      .from(STORAGE_BUCKET)
-      .upload(path, file, { contentType: mime, upsert: false });
-    if (upload.error) {
-      setBusy(false);
-      setError(upload.error.message);
-      return;
+    for (const [i, file] of files.entries()) {
+      setProgress(files.length > 1 ? `Uploading ${i + 1} of ${files.length}…` : "Uploading…");
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-80);
+      const path = `${campaignId}/${crypto.randomUUID()}-${safeName}`;
+      const mime = guessMime(file);
+
+      const upload = await supabase.storage
+        .from(STORAGE_BUCKET)
+        .upload(path, file, { contentType: mime, upsert: false });
+      if (upload.error) {
+        failed.push(`${file.name}: ${upload.error.message}`);
+        continue;
+      }
+
+      const insert = await supabase.from("files").insert({
+        campaign_id: campaignId,
+        kind,
+        // A typed title only makes sense for a single file.
+        title: (files.length === 1 && title) || titleFromName(file.name),
+        description,
+        tags,
+        storage_path: path,
+        mime_type: mime,
+        size_bytes: file.size,
+        visible_to_players: visible,
+      });
+      if (insert.error) {
+        await supabase.storage.from(STORAGE_BUCKET).remove([path]);
+        failed.push(`${file.name}: ${insert.error.message}`);
+      }
     }
 
-    const title = String(data.get("title") ?? "").trim() || file.name;
-    const insert = await supabase.from("files").insert({
-      campaign_id: campaignId,
-      kind: data.get("kind") as FileKind,
-      title,
-      storage_path: path,
-      mime_type: mime,
-      size_bytes: file.size,
-      // Players' own uploads are shared with the group; the GM chooses.
-      visible_to_players: isGm ? data.get("visible_to_players") === "on" : true,
-    });
-    if (insert.error) {
-      await supabase.storage.from(STORAGE_BUCKET).remove([path]);
-      setBusy(false);
-      setError(insert.error.message);
-      return;
-    }
-
-    form.reset();
     setBusy(false);
+    setProgress(null);
+    if (failed.length) {
+      setError(`Some files did not upload. ${failed.join(" · ")}`);
+    } else {
+      form.reset();
+      setCount(0);
+    }
     router.refresh();
   }
 
   return (
-    <form onSubmit={onSubmit} className="card grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-      <div className="sm:col-span-3">
-        <label className="label" htmlFor="file">File (image, .txt, .md or .pdf, up to 50 MB)</label>
-        <input id="file" name="file" type="file" accept={ACCEPT} required className="text-sm" />
+    <form onSubmit={onSubmit} className="card grid gap-3 sm:grid-cols-2">
+      <div className="sm:col-span-2">
+        <label className="label" htmlFor={`${uid}-file`}>Files (images, .txt, .md or .pdf, up to 50 MB each)</label>
+        <input id={`${uid}-file`} name="file" type="file" accept={ACCEPT} multiple required className="text-sm" onChange={onFilesChosen} />
       </div>
       <div>
-        <label className="label" htmlFor="title">Title</label>
-        <input className="input" id="title" name="title" placeholder="Defaults to the file name" maxLength={200} />
+        <label className="label" htmlFor={`${uid}-title`}>Title</label>
+        <input
+          className="input"
+          id={`${uid}-title`}
+          name="title"
+          placeholder={count > 1 ? "Each file keeps its own name" : "Defaults to the file name"}
+          maxLength={200}
+          disabled={count > 1}
+        />
       </div>
       <div>
-        <label className="label" htmlFor="kind">Type</label>
-        <select className="input" id="kind" name="kind" defaultValue={isGm ? "region_map" : "handout"}>
+        <label className="label" htmlFor={`${uid}-kind`}>Type</label>
+        <select className="input" id={`${uid}-kind`} name="kind" value={kind} onChange={(e) => setKind(e.target.value as FileKind)}>
           {FILE_KINDS.map((k) => (
             <option key={k.value} value={k.value}>{k.label}</option>
           ))}
         </select>
       </div>
-      <button className="btn" disabled={busy}>{busy ? "Uploading…" : "Upload"}</button>
-      {isGm && (
-        <label className="flex items-center gap-2 text-sm sm:col-span-3">
-          <input type="checkbox" name="visible_to_players" /> Show to players now
-        </label>
-      )}
-      {error && <p className="text-sm text-[#f26457] sm:col-span-3">{error}</p>}
+      <div className="sm:col-span-2">
+        <label className="label" htmlFor={`${uid}-tags`}>Tags, separated by commas</label>
+        <input className="input" id={`${uid}-tags`} name="tags" placeholder="Northreach, session 3, bandits" maxLength={600} />
+      </div>
+      <div className="sm:col-span-2">
+        <label className="label" htmlFor={`${uid}-description`}>Note (optional)</label>
+        <textarea className="input" id={`${uid}-description`} name="description" rows={2} maxLength={2000} placeholder="What players should know, or a reminder for yourself" />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
+        {isGm ? (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="visible_to_players" /> Show to players now
+          </label>
+        ) : (
+          <span className="text-sm text-muted">Your uploads are shared with the party.</span>
+        )}
+        <button className="btn" disabled={busy}>{busy ? progress : count > 1 ? `Upload ${count} files` : "Upload"}</button>
+      </div>
+      {error && <p className="text-sm text-[#f26457] sm:col-span-2">{error}</p>}
     </form>
   );
 }

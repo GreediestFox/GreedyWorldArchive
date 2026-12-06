@@ -27,7 +27,9 @@ Security (see `supabase/migrations/0001_init.sql`), not only in the UI.
 1. Create a free project at <https://supabase.com/dashboard>.
 2. Open **SQL Editor**, paste the contents of
    `supabase/migrations/0001_init.sql` and run it. This creates the tables,
-   security rules and the private `campaign-files` storage bucket.
+   security rules and the private `campaign-files` storage bucket. Then run
+   the other files in `supabase/migrations/` in number order (0002, then
+   0005 for full character sheets, and 0003/0004 when they exist).
 3. In **Authentication > URL Configuration**, set **Site URL** to your site
    (e.g. `http://localhost:3000` while developing, your Vercel URL later) and
    add `http://localhost:3000/auth/confirm` and
