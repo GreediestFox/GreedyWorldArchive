@@ -103,7 +103,12 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
       </section>
 
       <section className="space-y-4">
-        <h2 className="section-title">Upload</h2>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 className="section-title">Upload</h2>
+          <Link href={`/campaigns/${campaign.id}/library`} className="btn-ghost">
+            Open the library ({files.length}) →
+          </Link>
+        </div>
         <UploadForm campaignId={campaign.id} isGm={isGm} />
       </section>
 
@@ -126,7 +131,9 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
                   url && <a href={url} target="_blank" rel="noreferrer" className="text-accent underline">Open file</a>
                 )}
                 <figcaption className="flex items-center justify-between gap-2 text-sm">
-                  <span className="font-head text-lg font-bold">{f.title}</span>
+                  <Link href={`/campaigns/${campaign.id}/library/${f.id}`} className="font-head text-lg font-bold hover:text-accent">
+                    {f.title}
+                  </Link>
                   <span className="flex items-center gap-2">
                     <span className="chip text-muted">{f.kind === "battlemap" ? "Battlemap" : "Region"}</span>
                     {isGm && <VisibilityBadge visible={f.visible_to_players} />}
