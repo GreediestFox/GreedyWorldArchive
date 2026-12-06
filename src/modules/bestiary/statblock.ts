@@ -6,7 +6,7 @@
  * can't place ends up in the description, so nothing is lost.
  */
 
-import { ABILITIES, type Ability } from "./types";
+import { ABILITIES, type Ability } from "@/lib/types";
 
 export type Entry = { name: string; text: string };
 

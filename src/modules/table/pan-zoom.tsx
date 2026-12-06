@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { FIT, MAX_ZOOM, MIN_ZOOM, cleanView, type View } from "@/lib/live";
+import { FIT, MAX_ZOOM, MIN_ZOOM, cleanView, type View } from "@/modules/table/live";
 
 type Size = { w: number; h: number };
 export type Point = { x: number; y: number };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { initials, type Grid, type Token, type View } from "@/lib/live";
+import { initials, type Grid, type Token, type View } from "@/modules/table/live";
 import { PanZoom, type Layer, type Point } from "./pan-zoom";
 
 export type Tool = "move" | "ping" | "measure";

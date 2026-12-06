@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { STORAGE_BUCKET } from "@/lib/supabase/env";
+import type { FormState } from "@/lib/form-state";
 
-export type FormState = { error?: string; ok?: boolean };
+export type { FormState };
 
 function str(formData: FormData, key: string): string {
   return String(formData.get(key) ?? "").trim();
@@ -42,19 +42,4 @@ export async function deleteLoreEntry(campaignId: string, loreId: string) {
   const { supabase } = await requireUser();
   await supabase.from("lore_entries").delete().eq("id", loreId);
   revalidatePath(`/campaigns/${campaignId}`);
-}
-
-export async function setFileVisibility(campaignId: string, fileId: string, visible: boolean) {
-  const { supabase } = await requireUser();
-  await supabase.from("files").update({ visible_to_players: visible }).eq("id", fileId);
-  // "layout" also refreshes the library pages under this campaign.
-  revalidatePath(`/campaigns/${campaignId}`, "layout");
-}
-
-export async function deleteFile(campaignId: string, fileId: string, storagePath: string) {
-  const { supabase } = await requireUser();
-  // Remove the stored object first: its read access depends on the row.
-  await supabase.storage.from(STORAGE_BUCKET).remove([storagePath]);
-  await supabase.from("files").delete().eq("id", fileId);
-  revalidatePath(`/campaigns/${campaignId}`, "layout");
 }

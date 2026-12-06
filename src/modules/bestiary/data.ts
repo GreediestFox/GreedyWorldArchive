@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import type { Creature } from "@/lib/statblock";
+import type { Creature } from "@/modules/bestiary/statblock";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
-import { loadCampaign } from "../library/data";
+import { loadCampaign } from "@/lib/campaign";
 
 /** Loads one creature of the campaign with a link to its token picture, or 404s. */
 export async function loadCreature(campaignId: string, creatureId: string, next: string) {

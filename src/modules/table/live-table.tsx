@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { previewOf } from "@/lib/files";
+import { previewOf } from "@/modules/library/files";
 import {
   FIT,
   cleanGrid,
@@ -17,7 +17,7 @@ import {
   type PartyMember,
   type Token,
   type View,
-} from "@/lib/live";
+} from "@/modules/table/live";
 import { createClient } from "@/lib/supabase/client";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import type { Character } from "@/lib/types";

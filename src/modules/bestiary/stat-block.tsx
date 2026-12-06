@@ -1,5 +1,5 @@
-import { initials } from "@/lib/live";
-import { ENTRY_SECTIONS, type CreatureSheet } from "@/lib/statblock";
+import { initials } from "@/modules/table/live";
+import { ENTRY_SECTIONS, type CreatureSheet } from "@/modules/bestiary/statblock";
 import { ABILITIES, abilityModifier } from "@/lib/types";
 
 /** The creature's token as it will look on a battlemap. */

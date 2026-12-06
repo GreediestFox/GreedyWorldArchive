@@ -1,0 +1,34 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { requireUser } from "@/lib/auth";
+import { CharacterSheetForm } from "../sheet-form";
+
+async function NewContent({ params }: PageProps<"/campaigns/[id]/characters/new">) {
+  const { id } = await params;
+  const { supabase } = await requireUser(`/campaigns/${id}/characters/new`);
+  const { data: campaign } = await supabase.from("campaigns").select("name").eq("id", id).maybeSingle();
+  if (!campaign) notFound();
+
+  return (
+    <div className="space-y-6">
+      <Link href={`/campaigns/${id}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← Back to {campaign.name}</Link>
+      <div>
+        <p className="eyebrow">New character</p>
+        <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">Create your hero</h1>
+        <p className="mt-2 text-muted">
+          Pick a class to fill in its hit die, saving throws and spellcasting. Everything can be changed later.
+        </p>
+      </div>
+      <CharacterSheetForm campaignId={id} />
+    </div>
+  );
+}
+
+export default function NewCharacterPage(props: PageProps<"/campaigns/[id]/characters/new">) {
+  return (
+    <Suspense fallback={<p className="text-muted">Loading…</p>}>
+      <NewContent {...props} />
+    </Suspense>
+  );
+}

@@ -2,7 +2,7 @@
 // character columns. Row Level Security decides who may write; this only
 // keeps the values sane so the database checks don't reject them.
 import { CONDITIONS, SKILL_KEYS, SPELL_LEVELS } from "./dnd";
-import { ABILITIES, type Ability, type Attack, type Character, type Currency, type InventoryItem, type SpellSlots } from "./types";
+import { ABILITIES, type Ability, type Attack, type Character, type Currency, type InventoryItem, type SpellSlots } from "@/lib/types";
 
 export function clampInt(v: unknown, fallback: number, min: number, max: number): number {
   const n = typeof v === "number" ? Math.trunc(v) : Number.parseInt(String(v ?? ""), 10);
