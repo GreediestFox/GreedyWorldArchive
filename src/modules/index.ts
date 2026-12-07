@@ -7,6 +7,7 @@ import { maps } from "./maps/module";
 import { notebook } from "./notebook/module";
 import { notes } from "./notes/module";
 import { quests } from "./quests/module";
+import { rules } from "./rules/module";
 import { search } from "./search/module";
 import { table } from "./table/module";
 import type { Role } from "@/lib/types";
@@ -20,6 +21,7 @@ import type { CampaignModule } from "./types";
  */
 export const MODULES: CampaignModule[] = [
   characters,
+  rules,
   maps,
   quests,
   archive,

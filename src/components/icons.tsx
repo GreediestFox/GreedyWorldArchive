@@ -17,6 +17,7 @@ export type IconName =
   | "table"
   | "library"
   | "bestiary"
+  | "rules"
   | "notes"
   | "crown"
   | "pen"
@@ -89,6 +90,14 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   // a fanged skull, simplified
+  // an open book with a rune
+  rules: (
+    <>
+      <path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z" />
+      <path d="M12 6v13" />
+      <path d="M7 9l1.5 3L7 15M17 9l-1.5 3 1.5 3" />
+    </>
+  ),
   bestiary: (
     <>
       <path d="M6 16v-5a6 6 0 0 1 12 0v5l-2 1v3h-8v-3z" />

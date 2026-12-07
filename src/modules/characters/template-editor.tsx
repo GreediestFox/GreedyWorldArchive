@@ -6,14 +6,25 @@ import { useT } from "@/i18n/client";
 import { SAMPLE_CHARACTER } from "./sample-character";
 import { CharacterOverview, FullSheet } from "./sheet-blocks";
 import { deleteTemplate, saveTemplate } from "./template-actions";
-import { BLOCK_KINDS, newBlockId, type BlockKind, type SheetBlock, type SheetTemplate } from "./templates";
+import { BLOCK_KINDS, newBlockId, type BlockKind, type SheetBlock, type SheetRules, type SheetTemplate } from "./templates";
 
 /**
  * GM side: design a character sheet template. Blocks in order, each with a
  * title and an "on the overview" switch; "Own values" blocks get their own
  * named fields. A preview with a made-up hero shows the result.
  */
-export function TemplateEditor({ campaignId, template, usedBy }: { campaignId: string; template: SheetTemplate; usedBy: number }) {
+export function TemplateEditor({
+  campaignId,
+  template,
+  usedBy,
+  ruleTags = [],
+}: {
+  campaignId: string;
+  template: SheetTemplate;
+  usedBy: number;
+  /** Tags of the campaign's rules entries, with how many entries carry each. */
+  ruleTags?: { tag: string; n: number }[];
+}) {
   const t = useT();
   const uid = useId();
   const router = useRouter();
@@ -21,6 +32,7 @@ export function TemplateEditor({ campaignId, template, usedBy }: { campaignId: s
   const [description, setDescription] = useState(template.description);
   const [published, setPublished] = useState(template.published);
   const [blocks, setBlocks] = useState<SheetBlock[]>(template.layout.blocks);
+  const [rules, setRules] = useState<SheetRules>(template.layout.rules ?? { mode: "all", tags: [] });
   const [adding, setAdding] = useState<BlockKind>("fields");
   const [preview, setPreview] = useState<"overview" | "full">("overview");
   const [msg, setMsg] = useState<{ ok?: boolean; error?: string } | null>(null);
@@ -55,9 +67,12 @@ export function TemplateEditor({ campaignId, template, usedBy }: { campaignId: s
   }
   function save() {
     startSaving(async () => {
-      const res = await saveTemplate(campaignId, template.id, { name, description, published, layout: { blocks } });
+      const res = await saveTemplate(campaignId, template.id, { name, description, published, layout: { blocks, rules } });
       if (res.error) return setMsg({ error: res.error });
-      if (res.layout) setBlocks(res.layout.blocks);
+      if (res.layout) {
+        setBlocks(res.layout.blocks);
+        setRules(res.layout.rules ?? { mode: "all", tags: [] });
+      }
       setMsg({ ok: true });
       router.refresh();
     });
@@ -150,6 +165,44 @@ export function TemplateEditor({ campaignId, template, usedBy }: { campaignId: s
             </div>
             <p className="text-sm text-muted">{t(BLOCK_KINDS.find((k) => k.kind === adding)!.hint)}</p>
           </div>
+        </section>
+
+        <section className="card space-y-3" data-testid="sheet-rules">
+          <h2 className="text-2xl font-bold">{t("Rules this sheet uses")}</h2>
+          <p className="text-sm text-muted">{t("Skills, abilities, items and the rest come from the campaign's rules database. Use all of them, or only entries with certain tags (e.g. a tag per system or class).")}</p>
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <label className="flex items-center gap-2">
+              <input type="radio" name={`${uid}-rules`} checked={rules.mode === "all"} onChange={() => { setRules({ mode: "all", tags: rules.tags }); dirty(); }} className="size-4 accent-[var(--crimson)]" />
+              {t("All entries")}
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="radio" name={`${uid}-rules`} checked={rules.mode === "tags"} onChange={() => { setRules({ mode: "tags", tags: rules.tags }); dirty(); }} className="size-4 accent-[var(--crimson)]" />
+              {t("Only entries with these tags")}
+            </label>
+          </div>
+          {rules.mode === "tags" && (
+            ruleTags.length === 0 ? (
+              <p className="text-sm text-muted">{t("No tags in the rules database yet. Give entries tags there first.")}</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {ruleTags.map(({ tag, n }) => {
+                  const on = rules.tags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => { setRules({ mode: "tags", tags: on ? rules.tags.filter((x) => x !== tag) : [...rules.tags, tag] }); dirty(); }}
+                      className={`chip cursor-pointer font-sc ${on ? "border-crimson bg-crimson text-on-accent" : "hover:border-crimson"}`}
+                    >
+                      {tag} <span className="opacity-70">{n}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )
+          )}
+          <a href={`/campaigns/${campaignId}/rules`} className="inline-block text-sm text-accent hover:underline">{t("Open the rules database →")}</a>
         </section>
 
         <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 border border-border bg-panel-2/95 p-3 backdrop-blur">

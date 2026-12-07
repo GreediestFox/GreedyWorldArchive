@@ -402,3 +402,12 @@ h1 em {
     break-inside: avoid;
   }
 }
+
+/* Rules database cards: the checkered ground of the recipe book. */
+.rules-thumb {
+  background: repeating-conic-gradient(
+      color-mix(in oklab, var(--background) 88%, var(--line)) 0 25%,
+      color-mix(in oklab, var(--background) 94%, var(--line)) 0 50%
+    )
+    0 0 / 22px 22px;
+}
