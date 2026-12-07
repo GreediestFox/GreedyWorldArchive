@@ -21,6 +21,7 @@ async function Sheet({ params }: PageProps<"/campaigns/[id]/characters/[characte
         <Link href={base} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {character.name}</Link>
         <div className="flex flex-wrap gap-2">
           <Link href={`${base}/play`} className="btn-ghost">{t("Play sheet")}</Link>
+          {canEdit && <Link href={`${base}/rules`} className="btn-ghost">{t("Skills & items")}</Link>}
           {canEdit && <Link href={`${base}/edit`} className="btn-ghost">{t("Edit sheet")}</Link>}
           <PrintButton label={t("Download PDF")} />
         </div>

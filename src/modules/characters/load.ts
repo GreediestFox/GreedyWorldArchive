@@ -31,7 +31,11 @@ export async function loadCharacter(campaignId: string, characterId: string, nex
   // The rules database (migration 0012); empty when it isn't there.
   const { entries: all } = await loadEntries(supabase, campaignId);
   const entries = entriesForLayout(all, layout);
-  const rules: SheetRulesData = { entries, icons: await iconLinks(supabase, entries) };
+  const rules: SheetRulesData = {
+    entries,
+    icons: await iconLinks(supabase, entries),
+    owned: Array.isArray(character.rule_owned) ? character.rule_owned : [],
+  };
   return {
     supabase,
     userId,
