@@ -5,62 +5,67 @@ import { PageHeader } from "@/components/page-header";
 import { getT } from "@/i18n/server";
 import { loadCampaign } from "@/lib/campaign";
 import type { Character } from "@/lib/types";
+import { signedUrls } from "@/modules/library/signed-urls";
+import { CharacterCard } from "../character-card";
 
 export const metadata: Metadata = { title: "Characters · Greedy World Archive" };
 
-/** Card for one character: name, class line, HP and AC. Also used by the campaign overview. */
-export async function CharacterCard({ c, href, playedBy }: { c: Character; href: string; playedBy?: string }) {
-  const t = await getT();
-  return (
-    <Link href={href} className="card block hover:border-accent">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-head text-xl font-bold">{c.name}</span>
-        <span className="chip shrink-0 text-accent">{t("Level")} {c.level}</span>
-      </div>
-      <div className="text-sm text-muted">{[c.ancestry, c.class_name && t(c.class_name)].filter(Boolean).join(" ")}</div>
-      <div className="mt-1 text-sm text-muted">
-        {t("HP")} {c.hp_current}/{c.hp_max}
-        {c.hp_temp > 0 ? ` (+${c.hp_temp})` : ""} {t("· AC")} {c.armor_class}
-        {playedBy && <> {t("· played by")} {playedBy}</>}
-      </div>
-      {c.conditions?.length > 0 && (
-        <div className="mt-1 flex flex-wrap gap-1">
-          {c.conditions.map((x) => (
-            <span key={x} className="chip text-accent">{t(x)}</span>
-          ))}
-        </div>
-      )}
-    </Link>
-  );
-}
+const SORTS = {
+  "name": { label: "Name: A–Z", cmp: (a: Character, b: Character) => a.name.localeCompare(b.name) },
+  "name-desc": { label: "Name: Z–A", cmp: (a: Character, b: Character) => b.name.localeCompare(a.name) },
+  "level": { label: "Level", cmp: (a: Character, b: Character) => b.level - a.level || a.name.localeCompare(b.name) },
+  "recent": { label: "Last changed", cmp: (a: Character, b: Character) => b.updated_at.localeCompare(a.updated_at) },
+} as const;
+type SortKey = keyof typeof SORTS;
 
-async function Characters({ params }: PageProps<"/campaigns/[id]/characters">) {
+async function Characters({ params, searchParams }: PageProps<"/campaigns/[id]/characters">) {
   const t = await getT();
   const { id } = await params;
+  const sp = await searchParams;
+  const sort: SortKey = typeof sp.sort === "string" && sp.sort in SORTS ? (sp.sort as SortKey) : "name";
   const { supabase, userId, campaign, isObserver, nameOf } = await loadCampaign(id, `/campaigns/${id}/characters`);
-  const { data } = await supabase.from("characters").select("*").eq("campaign_id", id).order("name").returns<Character[]>();
-  const all = data ?? [];
+  const { data } = await supabase.from("characters").select("*").eq("campaign_id", id).returns<Character[]>();
+  const all = [...(data ?? [])].sort(SORTS[sort].cmp);
+  const urls = await signedUrls(supabase, all.map((c) => c.token_image_path).filter((p): p is string => Boolean(p)));
   const mine = all.filter((c) => c.owner_id === userId);
   const others = all.filter((c) => c.owner_id !== userId);
+  const card = (c: Character, playedBy?: string) => (
+    <li key={c.id}>
+      <CharacterCard
+        c={c}
+        href={`/campaigns/${id}/characters/${c.id}`}
+        playedBy={playedBy}
+        url={c.token_image_path ? urls.get(c.token_image_path) ?? null : null}
+      />
+    </li>
+  );
 
   return (
-    <div className="space-y-8">
-      <PageHeader back={`/campaigns/${id}`} backLabel={campaign.name} eyebrow={t("Your heroes")} title={t("Characters")} />
+    <div className="space-y-6">
+      <PageHeader back={`/campaigns/${id}`} backLabel={campaign.name} eyebrow={t("Your heroes")} title={t("Characters")}>
+        <nav className="flex flex-wrap items-center gap-1.5 text-sm" aria-label={t("Sort")}>
+          <span className="text-muted">{t("Sort:")}</span>
+          {(Object.keys(SORTS) as SortKey[]).map((k) => (
+            <Link
+              key={k}
+              href={k === "name" ? `/campaigns/${id}/characters` : `/campaigns/${id}/characters?sort=${k}`}
+              className={`chip ${k === sort ? "border-accent text-accent" : "text-muted hover:text-foreground"}`}
+              aria-current={k === sort ? "true" : undefined}
+              scroll={false}
+            >
+              {t(SORTS[k].label)}
+            </Link>
+          ))}
+        </nav>
+      </PageHeader>
 
       {!isObserver && (
         <section className="space-y-3">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="section-title">{t("My characters")}</h2>
-            <Link href={`/campaigns/${id}/characters/new`} className="btn">{t("Create a character")}</Link>
-          </div>
+          <h2 className="section-title">{t("My characters")}</h2>
           {mine.length === 0 ? (
             <p className="text-muted">{t("You have no character in this campaign yet.")}</p>
           ) : (
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {mine.map((c) => (
-                <li key={c.id}><CharacterCard c={c} href={`/campaigns/${id}/characters/${c.id}`} /></li>
-              ))}
-            </ul>
+            <ul className="grid gap-3 md:grid-cols-2">{mine.map((c) => card(c))}</ul>
           )}
         </section>
       )}
@@ -70,13 +75,21 @@ async function Characters({ params }: PageProps<"/campaigns/[id]/characters">) {
         {others.length === 0 ? (
           <p className="text-muted">{t("No other characters yet.")}</p>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {others.map((c) => (
-              <li key={c.id}><CharacterCard c={c} href={`/campaigns/${id}/characters/${c.id}`} playedBy={nameOf(c.owner_id)} /></li>
-            ))}
-          </ul>
+          <ul className="grid gap-3 md:grid-cols-2">{others.map((c) => card(c, nameOf(c.owner_id)))}</ul>
         )}
       </section>
+
+      {!isObserver && (
+        <div className="sticky bottom-3 z-10 pt-2">
+          <Link
+            href={`/campaigns/${id}/characters/new`}
+            className="btn w-full uppercase shadow-[0_6px_24px_var(--glow)] md:mx-auto md:flex md:max-w-md"
+            data-testid="create-character"
+          >
+            {t("Create new character")}
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

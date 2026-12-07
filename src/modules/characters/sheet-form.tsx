@@ -18,7 +18,7 @@ function Field({ label, id, children, className = "" }: { label: string; id: str
 }
 
 /** The full create / edit form for a 5e-style character sheet. */
-export function CharacterSheetForm({ campaignId, character }: { campaignId: string; character?: Character }) {
+export function CharacterSheetForm({ campaignId, character, templateId }: { campaignId: string; character?: Character; templateId?: string }) {
   const t = useT();
   const uid = useId();
   const id = (k: string) => `${uid}-${k}`;
@@ -54,6 +54,7 @@ export function CharacterSheetForm({ campaignId, character }: { campaignId: stri
 
   return (
     <form action={action} className="space-y-8">
+      {templateId && <input type="hidden" name="template_id" value={templateId} />}
       <fieldset disabled={pending} className="space-y-8">
         {/* Identity */}
         <section className="card space-y-4">

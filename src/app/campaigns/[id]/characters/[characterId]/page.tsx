@@ -1,2 +1,2 @@
 // Route only: the page lives in its module.
-export { default } from "@/modules/characters/pages/sheet-page";
+export { default } from "@/modules/characters/pages/overview-page";

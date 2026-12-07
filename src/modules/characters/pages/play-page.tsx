@@ -7,10 +7,10 @@ import type { Character } from "@/lib/types";
 import { CharacterSheet } from "../sheet";
 import { getT } from "@/i18n/server";
 
-async function CharacterContent({ params }: PageProps<"/campaigns/[id]/characters/[characterId]">) {
+async function CharacterContent({ params }: PageProps<"/campaigns/[id]/characters/[characterId]/play">) {
   const t = await getT();
   const { id, characterId } = await params;
-  const { supabase, userId } = await requireUser(`/campaigns/${id}/characters/${characterId}`);
+  const { supabase, userId } = await requireUser(`/campaigns/${id}/characters/${characterId}/play`);
 
   const { data: character } = await supabase
     .from("characters").select("*").eq("id", characterId).eq("campaign_id", id).maybeSingle<Character>();
@@ -29,7 +29,7 @@ async function CharacterContent({ params }: PageProps<"/campaigns/[id]/character
 
   return (
     <div className="space-y-6">
-      <Link href={`/campaigns/${id}/characters`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {t("Characters")}</Link>
+      <Link href={`/campaigns/${id}/characters/${characterId}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {character.name}</Link>
       <CharacterSheet
         key={character.id}
         initial={character}
@@ -41,7 +41,7 @@ async function CharacterContent({ params }: PageProps<"/campaigns/[id]/character
   );
 }
 
-export default async function CharacterPage(props: PageProps<"/campaigns/[id]/characters/[characterId]">) {
+export default async function CharacterPage(props: PageProps<"/campaigns/[id]/characters/[characterId]/play">) {
   const t = await getT();
   return (
     <Suspense fallback={<p className="text-muted">{t("Loading character…")}</p>}>
