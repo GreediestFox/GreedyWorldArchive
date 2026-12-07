@@ -162,4 +162,33 @@ export const site: Dictionary = {
   "Close menu": "Menü schließen",
   "Get started": "Los geht's",
   "Welcome back, {name}": "Willkommen zurück, {name}",
+  // GM password lock (migration 0010)
+  "Too many wrong tries. Try again in 1 minute.": "Zu viele falsche Versuche. Versuch es in 1 Minute noch einmal.",
+  "Too many wrong tries. Try again in {n} minutes.": "Zu viele falsche Versuche. Versuch es in {n} Minuten noch einmal.",
+  "That is not your GM password.": "Das ist nicht dein SL-Passwort.",
+  "The two passwords are not the same.": "Die beiden Passwörter stimmen nicht überein.",
+  "The GM password needs at least 4 characters.": "Das SL-Passwort braucht mindestens 4 Zeichen.",
+  "Your current GM password is not right.": "Dein aktuelles SL-Passwort stimmt nicht.",
+  "The GM side is locked": "Die SL-Seite ist gesperrt",
+  "Type your GM password to open it on this device. It stays open for 8 hours, or until you lock it.":
+    "Gib dein SL-Passwort ein, um sie auf diesem Gerät zu öffnen. Sie bleibt 8 Stunden offen oder bis du sie sperrst.",
+  "GM password": "SL-Passwort",
+  Unlock: "Entsperren",
+  "Set a GM password": "SL-Passwort festlegen",
+  "The GM side locks itself on every new login, so players on your phone or tablet cannot switch to it. Use a password your players do not know, not your login password.":
+    "Die SL-Seite sperrt sich bei jeder neuen Anmeldung, damit Spieler an deinem Handy oder Tablet nicht zu ihr wechseln können. Nimm ein Passwort, das deine Spieler nicht kennen, nicht dein Anmeldepasswort.",
+  "Repeat the GM password": "SL-Passwort wiederholen",
+  "Save and open the GM side": "Speichern und SL-Seite öffnen",
+  "GM side open on this device until {time}.": "SL-Seite auf diesem Gerät offen bis {time}.",
+  "GM side open on this device.": "SL-Seite auf diesem Gerät offen.",
+  "Lock now": "Jetzt sperren",
+  "Change GM password": "SL-Passwort ändern",
+  "GM password changed.": "SL-Passwort geändert.",
+  "Current GM password": "Aktuelles SL-Passwort",
+  "New GM password": "Neues SL-Passwort",
+  "The GM password lock needs the database update 0010. Until it has been run, the GM side stays open.":
+    "Die SL-Passwortsperre braucht das Datenbank-Update 0010. Bis es ausgeführt wurde, bleibt die SL-Seite offen.",
+  "Lock the GM side on this device": "SL-Seite auf diesem Gerät sperren",
+  Lock: "Sperren",
+  "Locked: needs the GM password": "Gesperrt: braucht das SL-Passwort",
 };

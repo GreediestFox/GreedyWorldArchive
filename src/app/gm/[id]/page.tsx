@@ -10,6 +10,8 @@ import { NotesList } from "@/modules/notes/notes-list";
 import { newInviteCode, newObserverCode } from "../actions";
 import { CampaignDetailsForm, MemberControls } from "../gm-forms";
 import { getT } from "@/i18n/server";
+import { requireUser } from "@/lib/auth";
+import { GmGate } from "../gm-gate";
 
 export const metadata: Metadata = { title: "GM side · Greedy World Archive" };
 
@@ -148,11 +150,29 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
   );
 }
 
+/** Players go straight to the player side; GMs meet the GM password first. */
+async function Gated(props: PageProps<"/gm/[id]">) {
+  const { id } = await props.params;
+  const { supabase, userId } = await requireUser(`/gm/${id}`);
+  const { data } = await supabase
+    .from("campaign_members")
+    .select("role")
+    .eq("campaign_id", id)
+    .eq("user_id", userId)
+    .maybeSingle<{ role: Role }>();
+  if (data?.role !== "gm") redirect(`/campaigns/${id}`);
+  return (
+    <GmGate next={`/gm/${id}`}>
+      <GmCampaign {...props} />
+    </GmGate>
+  );
+}
+
 export default async function GmCampaignPage(props: PageProps<"/gm/[id]">) {
   const t = await getT();
   return (
     <Suspense fallback={<p className="text-muted">{t("Loading…")}</p>}>
-      <GmCampaign {...props} />
+      <Gated {...props} />
     </Suspense>
   );
 }

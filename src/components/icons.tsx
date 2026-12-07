@@ -25,7 +25,9 @@ export type IconName =
   | "trash"
   | "palette"
   | "eye"
-  | "eyeOff";
+  | "eyeOff"
+  | "lock"
+  | "unlock";
 
 const PATHS: Record<IconName, ReactNode> = {
   search: (
@@ -125,6 +127,8 @@ const PATHS: Record<IconName, ReactNode> = {
       <circle cx="12" cy="12" r="3" />
     </>
   ),
+  lock: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 15v2" />,
+  unlock: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2M12 15v2" />,
   eyeOff: (
     <>
       <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />

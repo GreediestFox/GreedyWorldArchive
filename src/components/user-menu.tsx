@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signOut } from "@/app/actions";
 import { getT } from "@/i18n/server";
+import { getGmLock } from "@/lib/gm-lock";
 import { createClient } from "@/lib/supabase/server";
 import { SideSwitch } from "./side-switch";
 
@@ -24,10 +25,12 @@ export async function UserMenu() {
     .select("campaign_id", { count: "exact", head: true })
     .eq("user_id", data.claims.sub)
     .eq("role", "gm");
+  const isGm = (count ?? 0) > 0;
+  const lock = isGm ? await getGmLock(supabase) : null;
 
   return (
     <div className="flex flex-col items-start gap-4 md:flex-row md:items-center md:gap-5">
-      {(count ?? 0) > 0 && <SideSwitch />}
+      {lock && <SideSwitch locked={!lock.unlocked} canLock={lock.unlocked && lock.hasPassword} />}
       <Link href="/campaigns" className="nav-link">
         {t("My campaigns")}
       </Link>
