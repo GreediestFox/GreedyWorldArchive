@@ -355,3 +355,50 @@ h1 em {
     transition: none !important;
   }
 }
+
+/*
+ * Printing (the character sheet's "PDF" button prints the page; the browser's
+ * "Save as PDF" makes the file). Paper colours whatever the theme, and only
+ * the page's own content: no header, footer, cookie notice or buttons.
+ */
+@media print {
+  :root,
+  :root[data-theme] {
+    --background: #ffffff;
+    --foreground: #1a1112;
+    --panel: #ffffff;
+    --panel-2: #ffffff;
+    --border: #00000033;
+    --crimson: #b3162a;
+    --accent: #9c1225;
+    --muted: #5a5050;
+    --glow: transparent;
+    --on-accent: #ffffff;
+    --line: #000000;
+    --shade: #ffffff;
+    color-scheme: light;
+  }
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+  body > header,
+  body > footer,
+  header.sticky,
+  footer,
+  [data-no-print] {
+    display: none !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  body {
+    font-size: 10pt;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .card {
+    break-inside: avoid;
+  }
+}

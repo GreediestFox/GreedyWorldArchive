@@ -128,6 +128,10 @@ export type Character = {
   token_label: string;
   token_size: number;
   token_image_path: string | null;
+  /** The sheet template it was made with (migration 0011); null = classic. */
+  template_id?: string | null;
+  /** Values of the template's own fields, by field id. */
+  sheet_data?: Record<string, string | number>;
   updated_at: string;
 };
 

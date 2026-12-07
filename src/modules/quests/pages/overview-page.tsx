@@ -6,7 +6,7 @@ import { VisibilityBadge } from "@/components/visibility-badge";
 import { getT } from "@/i18n/server";
 import { loadCampaign } from "@/lib/campaign";
 import type { Character, Quest } from "@/lib/types";
-import { CharacterCard } from "@/modules/characters/pages/list-page";
+import { CharacterCard } from "@/modules/characters/character-card";
 import { PlayerNotesForm } from "../player-notes-form";
 import { QuestCard } from "../quest-card";
 

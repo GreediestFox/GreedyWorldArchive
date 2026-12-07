@@ -19,9 +19,16 @@ export async function createCharacter(campaignId: string, _prev: FormState, form
   const { supabase, userId } = await requireUser();
   const fields = sheetFromForm(formData);
   if (!fields.name) return { error: (await getT())("Give your character a name.") };
+  // The sheet template picked first; it must be one this campaign offers.
+  const templateId = String(formData.get("template_id") ?? "") || null;
+  if (templateId) {
+    const { data: tpl } = await supabase
+      .from("sheet_templates").select("id").eq("id", templateId).eq("campaign_id", campaignId).maybeSingle();
+    if (!tpl) return { error: (await getT())("That character sheet is not available.") };
+  }
   const { data, error } = await supabase
     .from("characters")
-    .insert({ ...fields, hp_current: fields.hp_max, campaign_id: campaignId, owner_id: userId })
+    .insert({ ...fields, template_id: templateId, hp_current: fields.hp_max, campaign_id: campaignId, owner_id: userId })
     .select("id")
     .single();
   if (error) return { error: error.message };

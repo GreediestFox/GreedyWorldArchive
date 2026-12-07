@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { getT } from "@/i18n/server";
+import { loadCharacter } from "../load";
+import { CharacterOverview } from "../sheet-blocks";
+
+export const metadata: Metadata = { title: "Character · Greedy World Archive" };
+
+/** The small character overview (phone first), with the ways into the full sheet. */
+async function Overview({ params }: PageProps<"/campaigns/[id]/characters/[characterId]">) {
+  const t = await getT();
+  const { id, characterId } = await params;
+  const base = `/campaigns/${id}/characters/${characterId}`;
+  const { character, canEdit, ownerName, tokenUrl, layout, templateName } = await loadCharacter(id, characterId, base);
+
+  return (
+    <div className="space-y-4">
+      <Link href={`/campaigns/${id}/characters`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {t("Characters")}</Link>
+      <CharacterOverview c={character} layout={layout} url={tokenUrl} />
+      <div className="mx-auto flex max-w-md flex-col gap-2">
+        <p className="text-center text-sm text-muted">
+          <span className="chip mr-2 text-accent">{templateName}</span>
+          {t("played by")} {ownerName}
+        </p>
+        <Link href={`${base}/sheet`} className="btn">{t("Full sheet")}</Link>
+        <div className="grid grid-cols-2 gap-2">
+          <Link href={`${base}/play`} className="btn-ghost">{t("Play sheet")}</Link>
+          {canEdit && <Link href={`${base}/edit`} className="btn-ghost">{t("Edit sheet")}</Link>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default async function CharacterOverviewPage(props: PageProps<"/campaigns/[id]/characters/[characterId]">) {
+  const t = await getT();
+  return (
+    <Suspense fallback={<p className="text-muted">{t("Loading character…")}</p>}>
+      <Overview {...props} />
+    </Suspense>
+  );
+}
