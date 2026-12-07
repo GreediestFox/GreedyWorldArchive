@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "i18n:check": "node scripts/i18n-check.mjs"
+    "i18n:check": "node scripts/i18n-check.mjs",
+    "test:rules": "node --experimental-strip-types --no-warnings --import ./scripts/ts-register.mjs scripts/rules.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

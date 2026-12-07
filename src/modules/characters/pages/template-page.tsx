@@ -17,10 +17,14 @@ async function Editor({ params }: PageProps<"/gm/[id]/sheets/[templateId]">) {
   const { id, templateId } = await params;
   const { supabase, campaign, isGm } = await loadCampaign(id, `/gm/${id}/sheets/${templateId}`);
   if (!isGm) redirect(`/campaigns/${id}`);
-  const [{ data: template }, { count }] = await Promise.all([
+  const [{ data: template }, { count }, { data: ruleRows }] = await Promise.all([
     supabase.from("sheet_templates").select("*").eq("id", templateId).eq("campaign_id", id).maybeSingle<SheetTemplate>(),
     supabase.from("characters").select("id", { count: "exact", head: true }).eq("template_id", templateId),
+    supabase.from("rule_entries").select("tags").eq("campaign_id", id).returns<{ tags: string[] }[]>(),
   ]);
+  const tagCount = new Map<string, number>();
+  for (const r of ruleRows ?? []) for (const tg of r.tags ?? []) tagCount.set(tg, (tagCount.get(tg) ?? 0) + 1);
+  const ruleTags = [...tagCount].map(([tag, n]) => ({ tag, n })).sort((a, b) => a.tag.localeCompare(b.tag, "de"));
   if (!template) notFound();
 
   return (
@@ -34,6 +38,7 @@ async function Editor({ params }: PageProps<"/gm/[id]/sheets/[templateId]">) {
         campaignId={id}
         template={{ ...template, layout: cleanLayout(template.layout) }}
         usedBy={count ?? 0}
+        ruleTags={ruleTags}
       />
     </div>
   );

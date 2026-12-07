@@ -1,0 +1,250 @@
+// Works out a character's numbers from the rules database: base values,
+// skill formulas, bonuses of the entries the character has, conditions and
+// progression milestones. Pure; runs on the server and in the browser.
+import { evalFormula, parseFormula, refKey, type FormulaNode } from "@/lib/formula";
+import type { RuleEffect, RuleEntry, RuleMilestone } from "./types";
+
+export type Owned = { entryId: string; /** Points the character put into a skill. */ points?: number };
+
+export type ValuePart = { label: string; op: RuleEffect["op"]; amount: number; from?: string };
+
+export type Computed = {
+  name: string;
+  value: number;
+  base: number;
+  parts: ValuePart[];
+  entryId?: string;
+  max?: number | null;
+};
+
+export type SheetResult = {
+  get(name: string): Computed | undefined;
+  values: Map<string, Computed>;
+  /** Entries the character has, incl. ones unlocked by milestones. */
+  owned: Set<string>;
+  /** Entries whose condition fails right now. */
+  blocked: Set<string>;
+  /** Milestones reached, by skill entry id. */
+  reached: Map<string, RuleMilestone[]>;
+  /** Problems: unknown names, loops, broken formulas. */
+  problems: string[];
+};
+
+type Base = Record<string, number | string>;
+
+const cache = new Map<string, FormulaNode | null | Error>();
+function tree(src: string): FormulaNode | null {
+  const hit = cache.get(src);
+  if (hit instanceof Error) throw hit;
+  if (hit !== undefined) return hit;
+  try {
+    const n = parseFormula(src);
+    if (cache.size > 2000) cache.clear();
+    cache.set(src, n);
+    return n;
+  } catch (e) {
+    cache.set(src, e as Error);
+    throw e;
+  }
+}
+
+/**
+ * base   values the sheet itself holds (HP, Strength, the GM's own values),
+ *        as numbers or formulas, by reference name
+ * entries every rules entry the sheet uses
+ * owned  what the character has (skills are always there; abilities, items
+ *        and the rest only when owned)
+ */
+export function computeSheet(base: Base, entries: RuleEntry[], ownedIn: Owned[]): SheetResult {
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const byName = new Map<string, RuleEntry>();
+  for (const e of entries) {
+    if (!byName.has(refKey(e.ref || e.name))) byName.set(refKey(e.ref || e.name), e);
+    if (!byName.has(refKey(e.name))) byName.set(refKey(e.name), e);
+  }
+  const baseMap = new Map(Object.entries(base).map(([k, v]) => [refKey(k), { name: k, v }]));
+  const points = new Map<string, number>();
+  const owned = new Set<string>();
+  for (const o of ownedIn) {
+    if (!byId.has(o.entryId)) continue;
+    owned.add(o.entryId);
+    if (o.points) points.set(o.entryId, (points.get(o.entryId) ?? 0) + o.points);
+  }
+
+  let result!: SheetResult;
+  for (let pass = 0; pass < 8; pass++) {
+    result = runPass(baseMap, byName, entries, owned, points);
+    let grew = false;
+    for (const ms of result.reached.values())
+      for (const m of ms) if (m.unlock && byId.has(m.unlock) && !owned.has(m.unlock)) { owned.add(m.unlock); grew = true; }
+    if (!grew) break;
+  }
+  return result;
+}
+
+function runPass(
+  baseMap: Map<string, { name: string; v: number | string }>,
+  byName: Map<string, RuleEntry>,
+  entries: RuleEntry[],
+  owned: Set<string>,
+  points: Map<string, number>,
+): SheetResult {
+  const problems = new Set<string>();
+  const values = new Map<string, Computed>();
+  const busy = new Set<string>();
+  const condMemo = new Map<string, boolean>();
+  const condBusy = new Set<string>();
+  const reachedMemo = new Map<string, RuleMilestone[]>();
+
+  const present = (e: RuleEntry) => e.kind === "skill" || owned.has(e.id);
+
+  // Effects by target name, from owned entries and reached milestones.
+  type Src = { effect: RuleEffect; entry: RuleEntry; milestone?: RuleMilestone };
+  const effectsFor = new Map<string, Src[]>();
+  const pushEffect = (s: Src) => {
+    const k = refKey(s.effect.target);
+    if (!effectsFor.has(k)) effectsFor.set(k, []);
+    effectsFor.get(k)!.push(s);
+  };
+  for (const e of entries) {
+    if (!present(e)) continue;
+    for (const effect of e.effects ?? []) pushEffect({ effect, entry: e });
+    for (const m of e.milestones ?? []) if (m.effect) pushEffect({ effect: m.effect, entry: e, milestone: m });
+  }
+
+  const scope = {
+    get: (name: string) => value(name)?.value,
+    has: (name: string) => {
+      const e = byName.get(refKey(name));
+      if (!e) return false;
+      if (e.kind === "skill") return owned.has(e.id) || (value(name)?.value ?? 0) > 0;
+      return owned.has(e.id) && active(e);
+    },
+  };
+
+  function run(src: string, where: string): number {
+    if (!src.trim()) return 0;
+    try {
+      const missing = new Set<string>();
+      const v = evalFormula(tree(src), scope, missing);
+      for (const m of missing) problems.add(`${where}: unknown name "${m}"`);
+      return v;
+    } catch (e) {
+      problems.add(`${where}: ${(e as Error).message}`);
+      return 0;
+    }
+  }
+
+  function active(e: RuleEntry): boolean {
+    if (!e.requires?.trim()) return true;
+    const memo = condMemo.get(e.id);
+    if (memo !== undefined) return memo;
+    if (condBusy.has(e.id)) return false;
+    condBusy.add(e.id);
+    const ok = run(e.requires, `${e.name} (condition)`) !== 0;
+    condBusy.delete(e.id);
+    condMemo.set(e.id, ok);
+    return ok;
+  }
+
+  function milestonesReached(e: RuleEntry): RuleMilestone[] {
+    const memo = reachedMemo.get(e.id);
+    if (memo) return memo;
+    const ms = e.milestones ?? [];
+    if (!ms.length) return [];
+    const v = values.get(refKey(e.ref || e.name))?.value ?? value(e.ref || e.name)?.value ?? 0;
+    const out = ms.filter((m) => v >= m.at);
+    reachedMemo.set(e.id, out);
+    return out;
+  }
+
+  function value(name: string): Computed | undefined {
+    const k = refKey(name);
+    const done = values.get(k);
+    if (done) return done;
+    if (busy.has(k)) {
+      problems.add(`"${name}" depends on itself`);
+      return { name, value: 0, base: 0, parts: [] };
+    }
+    const entry = byName.get(k);
+    const own = baseMap.get(k);
+    if (!entry && !own) return undefined;
+    busy.add(k);
+
+    let baseV = 0;
+    let label = name;
+    if (own) {
+      label = own.name;
+      baseV = typeof own.v === "number" ? own.v : run(own.v, own.name);
+    }
+    if (entry) {
+      label = entry.ref || entry.name;
+      if (entry.formula) baseV += run(entry.formula, entry.name);
+      else if (!own && entry.kind !== "skill") baseV = owned.has(entry.id) ? 1 : 0;
+      baseV += points.get(entry.id) ?? 0;
+    }
+
+    const parts: ValuePart[] = [];
+    if (entry && points.get(entry.id)) parts.push({ label: "Points", op: "+", amount: points.get(entry.id)! });
+    let v = baseV;
+    const srcs = effectsFor.get(k) ?? [];
+    const applies = (s: Src) => {
+      if (!active(s.entry)) return false;
+      if (s.milestone) {
+        // The skill's own milestone can't depend on the value it changes.
+        if (refKey(s.entry.ref || s.entry.name) === k) return false;
+        return milestonesReached(s.entry).includes(s.milestone);
+      }
+      return true;
+    };
+    const live = srcs.filter(applies);
+    for (const op of ["=", "+", "-", "*"] as const) {
+      for (const s of live.filter((x) => x.effect.op === op)) {
+        const amount = run(s.effect.formula, `${s.entry.name} → ${s.effect.target}`);
+        if (op === "=") v = amount;
+        else if (op === "+") v += amount;
+        else if (op === "-") v -= amount;
+        else v *= amount;
+        parts.push({ label: s.effect.label || s.milestone?.title || s.entry.name, op, amount, from: s.entry.id });
+      }
+    }
+    busy.delete(k);
+    const out: Computed = { name: label, value: v, base: baseV, parts, entryId: entry?.id, max: entry?.max_value ?? null };
+    values.set(k, out);
+    return out;
+  }
+
+  for (const [, b] of baseMap) value(b.name);
+  for (const e of entries) if (present(e)) value(e.ref || e.name);
+  const blocked = new Set<string>();
+  for (const e of entries) if (owned.has(e.id) && !active(e)) blocked.add(e.id);
+  const reached = new Map<string, RuleMilestone[]>();
+  for (const e of entries) if (e.kind === "skill" || owned.has(e.id)) {
+    const r = milestonesReached(e);
+    if (r.length) reached.set(e.id, r);
+  }
+
+  return {
+    get: (name) => values.get(refKey(name)),
+    values,
+    owned: new Set(owned),
+    blocked,
+    reached,
+    problems: [...problems],
+  };
+}
+
+/** Every name a formula can use, for the # picker and the checker. */
+export function knownNames(base: string[], entries: Pick<RuleEntry, "name" | "ref" | "kind">[]): { name: string; group: string }[] {
+  const seen = new Set<string>();
+  const out: { name: string; group: string }[] = [];
+  const add = (name: string, group: string) => {
+    const k = refKey(name);
+    if (!name.trim() || seen.has(k)) return;
+    seen.add(k);
+    out.push({ name, group });
+  };
+  for (const b of base) add(b, "sheet");
+  for (const e of entries) add(e.ref || e.name, e.kind);
+  return out;
+}

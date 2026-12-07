@@ -9,6 +9,7 @@ import { maps } from "../modules/maps/de";
 import { notebook } from "../modules/notebook/de";
 import { notes } from "../modules/notes/de";
 import { quests } from "../modules/quests/de";
+import { rules } from "../modules/rules/de";
 import { search } from "../modules/search/de";
 import { table } from "../modules/table/de";
 
@@ -29,4 +30,5 @@ export const de: Dictionary = {
   ...notebook,
   ...maps,
   ...search,
+  ...rules,
 };

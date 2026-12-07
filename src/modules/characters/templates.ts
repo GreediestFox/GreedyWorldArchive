@@ -29,7 +29,13 @@ export type SheetBlock = {
   fields?: SheetField[];
 };
 
-export type SheetLayout = { blocks: SheetBlock[] };
+/**
+ * Which rules database entries (migration 0012) the sheet uses: all of the
+ * campaign's, or only those carrying one of the tags.
+ */
+export type SheetRules = { mode: "all" | "tags"; tags: string[] };
+
+export type SheetLayout = { blocks: SheetBlock[]; rules?: SheetRules };
 
 export type SheetTemplate = {
   id: string;
@@ -117,7 +123,13 @@ export function cleanLayout(v: unknown): SheetLayout {
     }
     blocks.push(block);
   }
-  return { blocks };
+  const out: SheetLayout = { blocks };
+  const r = (raw as { rules?: Partial<SheetRules> }).rules;
+  if (r && r.mode === "tags") {
+    const tags = [...new Set((Array.isArray(r.tags) ? r.tags : []).map((x) => str(x, 40).trim()).filter(Boolean))].slice(0, 40);
+    out.rules = { mode: "tags", tags };
+  }
+  return out;
 }
 
 /** The layout a character is shown with: its template's, or the classic one. */

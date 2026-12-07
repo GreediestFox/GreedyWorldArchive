@@ -1,0 +1,431 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useId, useMemo, useState, useTransition } from "react";
+import { useT } from "@/i18n/client";
+import { refKey } from "@/lib/formula";
+import { createClient } from "@/lib/supabase/client";
+import { STORAGE_BUCKET } from "@/lib/supabase/env";
+import { deleteEntry, saveEntry } from "./actions";
+import { ProgressionTrack, SkillBar } from "./bars";
+import { computeSheet } from "./engine";
+import { FormulaInput, type NameOption } from "./formula-input";
+import { RuleCard } from "./rule-card";
+import { KIND_FIELDS, RULE_KINDS, newId, type RuleEffect, type RuleEntry, type RuleKind, type RuleMilestone } from "./types";
+
+type Draft = Omit<RuleEntry, "campaign_id" | "created_at" | "updated_at" | "sort"> & { full_desc: string; tagsText: string };
+
+/**
+ * GM side: edit one rules entry. Icon, names, both descriptions, the base
+ * formula, kind values, the condition, bonuses ("+5 Revolver") and, for
+ * skills, the progression track with what each step unlocks.
+ */
+export function EntryEditor({
+  campaignId,
+  entry,
+  fullDesc,
+  iconUrl,
+  others,
+  sheetNames,
+  sampleBase,
+}: {
+  campaignId: string;
+  entry: RuleEntry;
+  fullDesc: string;
+  iconUrl: string | null;
+  /** Every other entry of the campaign (for names, unlocks and the preview). */
+  others: RuleEntry[];
+  /** The sheet's own values (HP, Strength, own fields…). */
+  sheetNames: string[];
+  /** The sample hero's values, to show what formulas work out to. */
+  sampleBase: Record<string, number>;
+}) {
+  const t = useT();
+  const uid = useId();
+  const router = useRouter();
+  const [d, setD] = useState<Draft>({ ...entry, full_desc: fullDesc, tagsText: entry.tags.join(", ") });
+  const [icon, setIcon] = useState<{ path: string | null; url: string | null }>({ path: entry.icon_path, url: iconUrl });
+  const [msg, setMsg] = useState<{ ok?: boolean; error?: string } | null>(null);
+  const [saving, startSaving] = useTransition();
+  const [uploading, setUploading] = useState(false);
+  const [tryValue, setTryValue] = useState<number | null>(null);
+  const [testOwned, setTestOwned] = useState<string[]>([]);
+
+  const set = (patch: Partial<Draft>) => { setD((x) => ({ ...x, ...patch })); setMsg(null); };
+  const kindInfo = RULE_KINDS.find((k) => k.kind === d.kind)!;
+
+  const names: NameOption[] = useMemo(() => {
+    const out: NameOption[] = sheetNames.map((n) => ({ name: n, group: "sheet" }));
+    for (const e of others) out.push({ name: e.ref || e.name, group: e.kind });
+    out.push({ name: d.ref || d.name, group: d.kind });
+    const seen = new Set<string>();
+    return out.filter((n) => n.name && !seen.has(n.name.toLowerCase()) && seen.add(n.name.toLowerCase()));
+  }, [sheetNames, others, d.ref, d.name, d.kind]);
+
+  // The draft as an entry, worked out with the sample hero who has it.
+  const asEntry: RuleEntry = useMemo(
+    () => ({ ...entry, ...d, tags: d.tagsText.split(",").map((s) => s.trim()).filter(Boolean), icon_path: icon.path }),
+    [entry, d, icon.path],
+  );
+  const result = useMemo(
+    () => computeSheet(sampleBase, [...others, asEntry], [{ entryId: entry.id }, ...testOwned.map((entryId) => ({ entryId }))]),
+    [sampleBase, others, asEntry, entry.id, testOwned],
+  );
+  // Entries whose bonuses change this one: tick them to try them out.
+  const myKeys = new Set([refKey(d.ref || d.name), refKey(d.name)]);
+  const affecting = others.filter((o) => o.kind !== "skill" && o.effects.some((e) => myKeys.has(refKey(e.target))));
+  const me = result.get(d.ref || d.name);
+  const calcOf = (src: string) => {
+    if (!src.trim()) return null;
+    const r = computeSheet(sampleBase, [...others, { ...asEntry, formula: src, effects: [], milestones: [], requires: "" }], [{ entryId: entry.id }]);
+    return r.get(d.ref || d.name)?.value ?? null;
+  };
+
+  async function upload(file: File) {
+    setMsg(null);
+    const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/jpeg" ? "jpg" : file.type === "image/gif" ? "gif" : null;
+    if (!ext) return setMsg({ error: t("Use a PNG, JPG, WebP or GIF picture.") });
+    if (file.size > 3 * 1024 * 1024) return setMsg({ error: t("Keep the picture under 3 MB.") });
+    setUploading(true);
+    const path = `${campaignId}/rules/icons/${entry.id}-${Date.now()}.${ext}`;
+    const supabase = createClient();
+    const { error } = await supabase.storage.from(STORAGE_BUCKET).upload(path, file, { contentType: file.type });
+    setUploading(false);
+    if (error) return setMsg({ error: error.message });
+    setIcon({ path, url: URL.createObjectURL(file) });
+  }
+
+  function save() {
+    startSaving(async () => {
+      const res = await saveEntry(campaignId, entry.id, {
+        ...d,
+        tags: d.tagsText.split(","),
+        icon_path: icon.path,
+      });
+      if (res.error) return setMsg({ error: res.error });
+      setMsg({ ok: true });
+      router.refresh();
+    });
+  }
+
+  // --- bonuses and milestones -------------------------------------------
+  const setEffect = (i: number, patch: Partial<RuleEffect>) => set({ effects: d.effects.map((e, j) => (j === i ? { ...e, ...patch } : e)) });
+  const setMs = (i: number, patch: Partial<RuleMilestone>) => set({ milestones: d.milestones.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
+  const max = d.max_value ?? 20;
+  const shownValue = tryValue ?? me?.value ?? 0;
+  const unlockName = (id: string) => others.find((o) => o.id === id)?.name ?? null;
+
+  const OPS: { op: RuleEffect["op"]; label: string }[] = [
+    { op: "+", label: "+ add" },
+    { op: "-", label: "− take away" },
+    { op: "*", label: "× multiply" },
+    { op: "=", label: "= set to" },
+  ];
+
+  return (
+    <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="min-w-0 space-y-6">
+        {/* --- name, kind, icon ------------------------------------------ */}
+        <section className="card space-y-4">
+          <div className="flex flex-wrap gap-4">
+            <div className="w-32 shrink-0 space-y-2">
+              <div className="rules-thumb relative aspect-square border border-line/15">
+                {icon.url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={icon.url} alt="" className="absolute inset-0 size-full object-contain p-2" />
+                ) : (
+                  <span className="absolute inset-0 grid place-items-center font-head text-4xl text-muted">{(d.name || "?").slice(0, 1)}</span>
+                )}
+              </div>
+              <label className="btn-ghost w-full cursor-pointer px-2 text-sm">
+                {uploading ? t("Uploading…") : icon.path ? t("Change icon") : t("Upload icon")}
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
+              </label>
+              {icon.path && (
+                <button type="button" className="btn-ghost btn-danger w-full px-2 text-sm" onClick={() => { setIcon({ path: null, url: null }); setMsg(null); }}>
+                  {t("Remove icon")}
+                </button>
+              )}
+            </div>
+            <div className="min-w-56 flex-1 space-y-3">
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                <div>
+                  <label className="label" htmlFor={`${uid}-name`}>{t("Name")}</label>
+                  <input id={`${uid}-name`} className="input" value={d.name} maxLength={80} onChange={(e) => set({ name: e.target.value, ...(d.ref === d.name ? { ref: e.target.value } : {}) })} />
+                </div>
+                <div>
+                  <label className="label" htmlFor={`${uid}-kind`}>{t("Kind")}</label>
+                  <select id={`${uid}-kind`} className="input" value={d.kind} onChange={(e) => set({ kind: e.target.value as RuleKind })}>
+                    {RULE_KINDS.map((k) => <option key={k.kind} value={k.kind}>{t(k.title)}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="label" htmlFor={`${uid}-ref`}>{t("Reference name")}</label>
+                <input id={`${uid}-ref`} className="input font-mono" value={d.ref} maxLength={80} onChange={(e) => set({ ref: e.target.value })} data-testid="ref-input" />
+                <p className="mt-1 text-[0.85rem] text-muted">
+                  {t("Formulas use it as")} <code className="font-mono text-accent">[{d.ref || d.name}]</code>. {t("Renaming it breaks formulas that use the old name.")}
+                </p>
+              </div>
+              <div>
+                <label className="label" htmlFor={`${uid}-tags`}>{t("Tags (comma between)")}</label>
+                <input id={`${uid}-tags`} className="input" value={d.tagsText} maxLength={600} placeholder={t("e.g. Combat, Europunk")} onChange={(e) => set({ tagsText: e.target.value })} />
+              </div>
+              <p className="text-sm text-muted">{t(kindInfo.hint)}</p>
+            </div>
+          </div>
+        </section>
+
+        {/* --- descriptions ---------------------------------------------- */}
+        <section className="card space-y-4">
+          <div>
+            <label className="label" htmlFor={`${uid}-short`}>{t("Short description (players see it)")}</label>
+            <textarea id={`${uid}-short`} className="input min-h-20" value={d.short_desc} maxLength={500} onChange={(e) => set({ short_desc: e.target.value })} />
+            <p className="text-right text-[0.8rem] text-muted">{d.short_desc.length} / 500</p>
+          </div>
+          <div>
+            <label className="label" htmlFor={`${uid}-full`}>{t("Full description")}</label>
+            <textarea id={`${uid}-full`} className="input min-h-48" value={d.full_desc} maxLength={20000} onChange={(e) => set({ full_desc: e.target.value })} />
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={d.full_public} onChange={(e) => set({ full_public: e.target.checked })} />
+              {t("Players can read the full description too")}
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={d.hidden} onChange={(e) => set({ hidden: e.target.checked })} />
+              {t("Leave it off the players' list")}
+            </label>
+          </div>
+        </section>
+
+        {/* --- values ---------------------------------------------------- */}
+        <section className="card space-y-4">
+          <h2 className="text-2xl font-bold">{t("Values")}</h2>
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_9rem]">
+            <FormulaInput
+              label={d.kind === "skill" ? t("Starting value (formula)") : t("Value (formula, optional)")}
+              value={d.formula}
+              onChange={(v) => set({ formula: v })}
+              names={names}
+              placeholder={"rounddown(([Dexterity] + [Strength Mod] - 10) / 2)"}
+              result={calcOf(d.formula)}
+              testId="formula-input"
+            />
+            {d.kind === "skill" && (
+              <div>
+                <label className="label" htmlFor={`${uid}-max`}>{t("Bar maximum")}</label>
+                <input id={`${uid}-max`} type="number" className="input" value={d.max_value ?? ""} onChange={(e) => set({ max_value: e.target.value === "" ? null : Number(e.target.value) })} />
+              </div>
+            )}
+          </div>
+          {KIND_FIELDS[d.kind].length > 0 && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {KIND_FIELDS[d.kind].map((f) => (
+                <div key={f.key}>
+                  <label className="label" htmlFor={`${uid}-k-${f.key}`}>{t(f.label)}</label>
+                  {f.type === "ref" ? (
+                    <select id={`${uid}-k-${f.key}`} className="input" value={String(d.data[f.key] ?? "")} onChange={(e) => set({ data: { ...d.data, [f.key]: e.target.value } })}>
+                      <option value="">—</option>
+                      {others.filter((o) => o.kind === f.refKind).map((o) => <option key={o.id} value={o.ref || o.name}>{o.name}</option>)}
+                    </select>
+                  ) : (
+                    <input
+                      id={`${uid}-k-${f.key}`}
+                      className="input"
+                      inputMode={f.type === "number" ? "decimal" : undefined}
+                      value={String(d.data[f.key] ?? "")}
+                      onChange={(e) => set({ data: { ...d.data, [f.key]: e.target.value } })}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          <FormulaInput
+            label={t("Only works while (condition, optional)")}
+            value={d.requires}
+            onChange={(v) => set({ requires: v })}
+            names={names}
+            placeholder={'[Revolver] >= 10 and has("Cowboy")'}
+            compact
+          />
+        </section>
+
+        {/* --- bonuses --------------------------------------------------- */}
+        <section className="card space-y-3">
+          <h2 className="text-2xl font-bold">{t("Bonuses and penalties")}</h2>
+          <p className="text-sm text-muted">{t("While a character has this entry, it changes other values. The amount can be a formula, e.g. if([Revolver] >= 10, 5, 2).")}</p>
+          {d.effects.map((e, i) => (
+            <div key={e.id} className="space-y-2 border border-line/15 bg-shade/20 p-3" data-testid="effect-row">
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-40 flex-1">
+                  <label className="label" htmlFor={`${uid}-et-${e.id}`}>{t("Changes")}</label>
+                  <input id={`${uid}-et-${e.id}`} list={`${uid}-names`} className="input py-1.5" value={e.target} placeholder={"Revolver"} onChange={(x) => setEffect(i, { target: x.target.value })} />
+                </div>
+                <div>
+                  <label className="label" htmlFor={`${uid}-eo-${e.id}`}>{t("How")}</label>
+                  <select id={`${uid}-eo-${e.id}`} className="input w-auto py-1.5" value={e.op} onChange={(x) => setEffect(i, { op: x.target.value as RuleEffect["op"] })}>
+                    {OPS.map((o) => <option key={o.op} value={o.op}>{t(o.label)}</option>)}
+                  </select>
+                </div>
+                <div className="min-w-32 flex-1">
+                  <label className="label" htmlFor={`${uid}-el-${e.id}`}>{t("Shown as (optional)")}</label>
+                  <input id={`${uid}-el-${e.id}`} className="input py-1.5" value={e.label ?? ""} placeholder={d.name} onChange={(x) => setEffect(i, { label: x.target.value })} />
+                </div>
+                <button type="button" className="btn-ghost btn-danger px-2 py-1 text-sm" onClick={() => set({ effects: d.effects.filter((_, j) => j !== i) })} aria-label={t("Remove")}>×</button>
+              </div>
+              <FormulaInput value={e.formula} onChange={(v) => setEffect(i, { formula: v })} names={names} placeholder="5" compact />
+            </div>
+          ))}
+          <button type="button" className="btn-ghost text-sm" onClick={() => set({ effects: [...d.effects, { id: newId(), target: "", op: "+", formula: "" }] })}>
+            {t("+ Bonus or penalty")}
+          </button>
+        </section>
+
+        {/* --- progression ----------------------------------------------- */}
+        {d.kind === "skill" && (
+          <section className="card space-y-3">
+            <h2 className="text-2xl font-bold">{t("Progression")}</h2>
+            <p className="text-sm text-muted">{t("Steps on the skill's bar. When the value reaches a step, its text shows as reached, and it can unlock another entry or an extra calculation.")}</p>
+            {d.milestones.map((m, i) => (
+              <div key={m.id} className="space-y-2 border border-line/15 bg-shade/20 p-3" data-testid="milestone-row">
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="w-24">
+                    <label className="label" htmlFor={`${uid}-ma-${m.id}`}>{t("At value")}</label>
+                    <input id={`${uid}-ma-${m.id}`} type="number" className="input py-1.5" value={m.at} onChange={(x) => setMs(i, { at: Number(x.target.value) })} />
+                  </div>
+                  <div className="min-w-40 flex-1">
+                    <label className="label" htmlFor={`${uid}-mt-${m.id}`}>{t("Title")}</label>
+                    <input id={`${uid}-mt-${m.id}`} className="input py-1.5" value={m.title} maxLength={80} onChange={(x) => setMs(i, { title: x.target.value })} />
+                  </div>
+                  <button type="button" className="btn-ghost btn-danger px-2 py-1 text-sm" onClick={() => set({ milestones: d.milestones.filter((_, j) => j !== i) })} aria-label={t("Remove")}>×</button>
+                </div>
+                <textarea className="input min-h-16 py-1.5" aria-label={t("What it means")} placeholder={t("What it means")} value={m.text} maxLength={1000} onChange={(x) => setMs(i, { text: x.target.value })} />
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <label className="label" htmlFor={`${uid}-mu-${m.id}`}>{t("Unlocks entry")}</label>
+                    <select id={`${uid}-mu-${m.id}`} className="input py-1.5" value={m.unlock ?? ""} onChange={(x) => setMs(i, { unlock: x.target.value || null })}>
+                      <option value="">—</option>
+                      {RULE_KINDS.map((k) => {
+                        const list = others.filter((o) => o.kind === k.kind);
+                        return list.length ? (
+                          <optgroup key={k.kind} label={t(k.plural)}>
+                            {list.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                          </optgroup>
+                        ) : null;
+                      })}
+                    </select>
+                  </div>
+                  <div>
+                    <p className="label">{t("Extra calculation")}</p>
+                    {m.effect ? (
+                      <div className="flex gap-1">
+                        <input list={`${uid}-names`} className="input min-w-0 flex-1 py-1.5" aria-label={t("Changes")} placeholder={"Armor"} value={m.effect.target} onChange={(x) => setMs(i, { effect: { ...m.effect!, target: x.target.value } })} />
+                        <select className="input w-auto py-1.5" aria-label={t("How")} value={m.effect.op} onChange={(x) => setMs(i, { effect: { ...m.effect!, op: x.target.value as RuleEffect["op"] } })}>
+                          {OPS.map((o) => <option key={o.op} value={o.op}>{o.op}</option>)}
+                        </select>
+                        <button type="button" className="btn-ghost btn-danger px-2 py-1 text-sm" onClick={() => setMs(i, { effect: null })} aria-label={t("Remove")}>×</button>
+                      </div>
+                    ) : (
+                      <button type="button" className="btn-ghost text-sm" onClick={() => setMs(i, { effect: { id: newId(), target: "", op: "+", formula: "" } })}>{t("+ Calculation")}</button>
+                    )}
+                  </div>
+                </div>
+                {m.effect && <FormulaInput value={m.effect.formula} onChange={(v) => setMs(i, { effect: { ...m.effect!, formula: v } })} names={names} placeholder="1" compact />}
+              </div>
+            ))}
+            <button
+              type="button"
+              className="btn-ghost text-sm"
+              onClick={() => {
+                const last = d.milestones.reduce((a, m) => Math.max(a, m.at), 0);
+                set({ milestones: [...d.milestones, { id: newId(), at: Math.min(max, last + 5), title: "", text: "", unlock: null, effect: null }] });
+              }}
+            >
+              {t("+ Step")}
+            </button>
+          </section>
+        )}
+
+        <datalist id={`${uid}-names`}>
+          {names.map((n) => <option key={n.name} value={n.name} />)}
+        </datalist>
+
+        <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 border border-border bg-panel-2/95 p-3 backdrop-blur">
+          <button type="button" className="btn" onClick={save} disabled={saving || uploading}>{saving ? t("Saving…") : t("Save entry")}</button>
+          {msg?.ok && <span className="text-sm text-good">{t("Saved.")}</span>}
+          {msg?.error && <span className="text-sm text-bad">{msg.error}</span>}
+          <form
+            action={deleteEntry.bind(null, campaignId, entry.id)}
+            className="ml-auto"
+            onSubmit={(e) => { if (!window.confirm(t("Delete {name} for good?", { name: entry.name }))) e.preventDefault(); }}
+          >
+            <button className="btn-ghost btn-danger">{t("Delete entry")}</button>
+          </form>
+        </div>
+      </div>
+
+      {/* --- preview -------------------------------------------------- */}
+      <aside className="space-y-4 xl:sticky xl:top-20 xl:self-start">
+        <h2 className="text-2xl font-bold">{t("Preview")}</h2>
+        <div className="max-w-56">
+          <RuleCard entry={asEntry} iconUrl={icon.url} kindLabel={t(kindInfo.title)} />
+        </div>
+        {d.kind === "skill" && (
+          <div className="card space-y-3">
+            <SkillBar label={d.name || "—"} value={shownValue} base={tryValue ?? me?.base ?? 0} max={max} milestones={d.milestones} />
+            {affecting.length > 0 && (
+              <div className="space-y-1">
+                <p className="label">{t("The sample hero has")}</p>
+                {affecting.map((o) => (
+                  <label key={o.id} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-[var(--crimson)]"
+                      checked={testOwned.includes(o.id)}
+                      onChange={(e) => { setTryValue(null); setTestOwned((xs) => (e.target.checked ? [...xs, o.id] : xs.filter((x) => x !== o.id))); }}
+                    />
+                    {o.name}
+                    <span className="font-mono text-[0.8rem] text-muted">
+                      {o.effects.filter((x) => myKeys.has(refKey(x.target))).map((x) => `${x.op}${x.formula}`).join(" ")}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+            <label className="block text-sm">
+              <span className="label">{t("Try a value")}</span>
+              <input type="range" min={0} max={max} step={1} value={shownValue} onChange={(e) => setTryValue(Number(e.target.value))} className="w-full accent-[var(--crimson)]" />
+            </label>
+            {d.milestones.length > 0 && (
+              <ProgressionTrack
+                value={shownValue}
+                base={tryValue ?? me?.base ?? 0}
+                max={max}
+                milestones={[...d.milestones].sort((a, b) => a.at - b.at)}
+                unlockName={unlockName}
+                reachedText={t("Reached")}
+                nextText={t("Next")}
+              />
+            )}
+          </div>
+        )}
+        {me && me.parts.length > 0 && (
+          <div className="card space-y-1 text-sm">
+            <p className="label">{t("Sample hero: how the value is made")}</p>
+            <p>{t("Base")} <b>{Math.round(me.base * 100) / 100}</b></p>
+            {me.parts.map((p, i) => <p key={i}>{p.op} {Math.round(p.amount * 100) / 100} <span className="text-muted">({p.label})</span></p>)}
+            <p className="border-t border-line/15 pt-1">= <b>{Math.round(me.value * 100) / 100}</b></p>
+          </div>
+        )}
+        {result.problems.length > 0 && (
+          <div className="card space-y-1 border-bad/50 text-sm">
+            <p className="label text-bad">{t("Problems in the rules")}</p>
+            {result.problems.slice(0, 8).map((p) => <p key={p} className="text-bad">{p}</p>)}
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}
