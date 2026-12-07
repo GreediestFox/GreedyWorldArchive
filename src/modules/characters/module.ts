@@ -8,5 +8,5 @@ export const characters: CampaignModule = {
   path: "characters",
   tile: { icon: "characters" },
   Panel: SheetTemplatesPanel,
-  migrations: ["0001_init.sql", "0005_character_sheets.sql", "0011_sheet_templates.sql"],
+  migrations: ["0001_init.sql", "0005_character_sheets.sql", "0011_sheet_templates.sql", "0013_character_rules.sql"],
 };

@@ -351,4 +351,17 @@ export const characters: Dictionary = {
   "Your own named values (numbers or short text), for stats 5e doesn't have.":
     "Deine eigenen benannten Werte (Zahlen oder kurzer Text), für Werte, die 5e nicht hat.",
   "A free text box with your own title.": "Ein freies Textfeld mit eigenem Titel.",
+
+  // Skills & items page (stage 3: the player's side of the rules)
+  "Skills & items": "Fertigkeiten & Gegenstände",
+  "This sheet has no rules entries or own values yet. The GM sets them up on the GM side.":
+    "Dieser Bogen hat noch keine Regeleinträge oder eigenen Werte. Die Spielleitung richtet sie auf der SL-Seite ein.",
+  "One point less for {name}": "Einen Punkt weniger für {name}",
+  "One point more for {name}": "Einen Punkt mehr für {name}",
+  "Next at {n}: {title}": "Nächste Stufe bei {n}: {title}",
+  Has: "Besitzt",
+  "Nothing yet. Add something below.": "Noch nichts. Füge unten etwas hinzu.",
+  "Unlocked by progress": "Durch Fortschritt freigeschaltet",
+  "Remove {name}": "{name} entfernen",
+  "The database update 0013 has not been run yet.": "Das Datenbank-Update 0013 wurde noch nicht ausgeführt.",
 };

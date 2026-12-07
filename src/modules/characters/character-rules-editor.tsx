@@ -1,0 +1,235 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useId, useMemo, useState, useTransition } from "react";
+import { useT } from "@/i18n/client";
+import type { Character } from "@/lib/types";
+import { SkillBar } from "@/modules/rules/bars";
+import { characterBase } from "@/modules/rules/base-values";
+import { computeSheet, type Owned } from "@/modules/rules/engine";
+import { RULE_KINDS, type RuleEntry, type RuleKind } from "@/modules/rules/types";
+import { saveCharacterRules } from "./rules-actions";
+import type { SheetLayout } from "./templates";
+
+const fmt = (v: number) => String(Math.round(v * 100) / 100);
+
+/**
+ * Phone first: put points into skills (the bars fill), add and remove
+ * abilities, items and the rest from the sheet's rules, and fill in the
+ * sheet's own values. Numbers update while you tap; Save stores them.
+ */
+export function CharacterRulesEditor({
+  c,
+  layout,
+  entries,
+  icons,
+}: {
+  c: Character;
+  layout: SheetLayout;
+  entries: RuleEntry[];
+  icons: Record<string, string>;
+}) {
+  const t = useT();
+  const uid = useId();
+  const router = useRouter();
+  const [owned, setOwned] = useState<Owned[]>(c.rule_owned ?? []);
+  const [sheetData, setSheetData] = useState<Record<string, string | number>>(c.sheet_data ?? {});
+  const [addKind, setAddKind] = useState<RuleKind>("ability");
+  const [query, setQuery] = useState("");
+  const [msg, setMsg] = useState<{ ok?: boolean; error?: string } | null>(null);
+  const [saving, startSaving] = useTransition();
+
+  const draft = useMemo(() => ({ ...c, sheet_data: sheetData }), [c, sheetData]);
+  const result = useMemo(() => computeSheet(characterBase(draft, layout), entries, owned), [draft, layout, entries, owned]);
+  const byId = useMemo(() => new Map(entries.map((e) => [e.id, e])), [entries]);
+  const mine = new Set(owned.map((o) => o.entryId));
+  const unlocked = [...result.owned].filter((id) => !mine.has(id));
+  const skills = entries.filter((e) => e.kind === "skill");
+  const kinds = RULE_KINDS.filter((k) => k.kind !== "skill" && entries.some((e) => e.kind === k.kind));
+
+  const touch = () => setMsg(null);
+  const pointsOf = (id: string) => owned.find((o) => o.entryId === id)?.points ?? 0;
+  function setPoints(id: string, points: number) {
+    setOwned((os) => {
+      const rest = os.filter((o) => o.entryId !== id);
+      return points ? [...rest, { entryId: id, points }] : rest;
+    });
+    touch();
+  }
+  function add(id: string) {
+    setOwned((os) => (os.some((o) => o.entryId === id) ? os : [...os, { entryId: id }]));
+    touch();
+  }
+  function drop(id: string) {
+    setOwned((os) => os.filter((o) => o.entryId !== id));
+    touch();
+  }
+  function save() {
+    startSaving(async () => {
+      const res = await saveCharacterRules(c.campaign_id, c.id, { owned, sheetData });
+      if (res.error) return setMsg({ error: res.error });
+      setMsg({ ok: true });
+      router.refresh();
+    });
+  }
+
+  const own = layout.blocks.flatMap((b) => (b.fields ?? []).filter((f) => !f.formula && f.label).map((f) => ({ f, block: b })));
+  const texts = layout.blocks.filter((b) => b.kind === "text");
+  const needle = query.trim().toLocaleLowerCase("de");
+  const offer = entries.filter(
+    (e) => e.kind === addKind && !mine.has(e.id) && !result.owned.has(e.id) && !e.hidden &&
+      (!needle || [e.name, e.short_desc, ...e.tags].join(" ").toLocaleLowerCase("de").includes(needle)),
+  );
+  const Icon = ({ e, size = "size-10" }: { e: RuleEntry; size?: string }) => (
+    <span className={`rules-thumb relative ${size} shrink-0 border border-line/10`}>
+      {e.icon_path && icons[e.icon_path] ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={icons[e.icon_path]} alt="" className="absolute inset-0 size-full object-contain p-0.5" />
+      ) : (
+        <span className="absolute inset-0 grid place-items-center font-head text-muted">{e.name.slice(0, 1)}</span>
+      )}
+    </span>
+  );
+  const bonusText = (e: RuleEntry) => e.effects.map((x) => `${x.op}${x.formula} ${x.target}`).join(", ");
+
+  if (!entries.length && !own.length && !texts.length) {
+    return <p className="text-muted">{t("This sheet has no rules entries or own values yet. The GM sets them up on the GM side.")}</p>;
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6 pb-24">
+      {skills.length > 0 && (
+        <section className="space-y-3 border border-border bg-panel p-3" data-testid="skill-points">
+          <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Skills")}</h2>
+          {skills.map((e) => {
+            const v = result.get(e.ref || e.name);
+            const max = e.max_value ?? 20;
+            const p = pointsOf(e.id);
+            const reached = result.reached.get(e.id) ?? [];
+            const next = e.milestones.find((m) => (v?.value ?? 0) < m.at);
+            return (
+              <div key={e.id} className="space-y-1" data-testid="skill-row">
+                <div className="flex items-end gap-2">
+                  <div className="min-w-0 flex-1">
+                    <SkillBar label={e.name} value={v?.value ?? 0} base={(v?.base ?? 0) - p} max={max} milestones={e.milestones} />
+                  </div>
+                  <div className="flex shrink-0 items-center">
+                    <button type="button" className="btn-ghost size-9 p-0 text-lg" onClick={() => setPoints(e.id, p - 1)} aria-label={t("One point less for {name}", { name: e.name })}>−</button>
+                    <span className="w-9 text-center font-head text-lg" aria-label={t("Points")}>{p}</span>
+                    <button type="button" className="btn-ghost size-9 p-0 text-lg" onClick={() => setPoints(e.id, p + 1)} aria-label={t("One point more for {name}", { name: e.name })}>+</button>
+                  </div>
+                </div>
+                <p className="flex flex-wrap gap-x-3 text-[0.8rem] text-muted">
+                  {v && v.parts.length > 0 && <span>{fmt(v.base - p)} {v.parts.map((x) => `${x.op} ${fmt(x.amount)} ${x.label === "Points" ? t("Points") : x.label}`).join(" ")}</span>}
+                  {reached.length > 0 && <span className="text-good">✓ {reached.map((m) => m.title).join(", ")}</span>}
+                  {next && <span>{t("Next at {n}: {title}", { n: fmt(next.at), title: next.title })}</span>}
+                </p>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {kinds.length > 0 && (
+        <section className="space-y-3 border border-border bg-panel p-3" data-testid="owned-entries">
+          <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Has")}</h2>
+          {owned.filter((o) => byId.get(o.entryId)?.kind !== "skill").length + unlocked.length === 0 && (
+            <p className="text-sm italic text-muted">{t("Nothing yet. Add something below.")}</p>
+          )}
+          <ul className="space-y-2">
+            {[...owned.map((o) => o.entryId), ...unlocked]
+              .map((id) => byId.get(id))
+              .filter((e): e is RuleEntry => !!e && e.kind !== "skill")
+              .map((e) => {
+                const fromStep = !mine.has(e.id);
+                const off = result.blocked.has(e.id);
+                return (
+                  <li key={e.id} className={`flex items-start gap-2 ${off ? "opacity-60" : ""}`} data-testid="owned-entry">
+                    <Icon e={e} />
+                    <span className="min-w-0 flex-1">
+                      <b className="font-head">{e.name}</b>
+                      <span className="ml-2 font-sc text-[0.75rem] text-muted">{t(RULE_KINDS.find((k) => k.kind === e.kind)!.title)}</span>
+                      {e.short_desc && <span className="block text-sm text-muted">{e.short_desc}</span>}
+                      {e.effects.length > 0 && <span className="block font-mono text-[0.8rem] text-accent">{bonusText(e)}</span>}
+                      {fromStep && <span className="block text-[0.8rem] text-good">{t("Unlocked by progress")}</span>}
+                      {off && <span className="block text-[0.8rem] text-bad">{t("Not active right now")}</span>}
+                    </span>
+                    {!fromStep && (
+                      <button type="button" className="btn-ghost btn-danger px-2 py-0.5 text-sm" onClick={() => drop(e.id)} aria-label={t("Remove {name}", { name: e.name })}>×</button>
+                    )}
+                  </li>
+                );
+              })}
+          </ul>
+
+          <div className="space-y-2 border-t border-line/10 pt-3">
+            <p className="label">{t("Add")}</p>
+            <div className="flex flex-wrap gap-1">
+              {kinds.map((k) => (
+                <button key={k.kind} type="button" onClick={() => setAddKind(k.kind)} className={`chip cursor-pointer font-sc ${addKind === k.kind ? "border-crimson bg-crimson text-on-accent" : "hover:border-crimson"}`}>
+                  {t(k.plural)}
+                </button>
+              ))}
+            </div>
+            <label htmlFor={`${uid}-q`} className="sr-only">{t("Search")}</label>
+            <input id={`${uid}-q`} className="input py-1.5" placeholder={t("Search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+            <ul className="max-h-80 space-y-1 overflow-auto">
+              {offer.length === 0 && <li className="text-sm text-muted">{t("Nothing matches.")}</li>}
+              {offer.map((e) => (
+                <li key={e.id}>
+                  <button type="button" onClick={() => add(e.id)} className="flex w-full items-start gap-2 border border-transparent p-1.5 text-left hover:border-crimson" data-testid="offer-entry">
+                    <Icon e={e} size="size-9" />
+                    <span className="min-w-0 flex-1">
+                      <b className="font-head">{e.name}</b>
+                      {e.short_desc && <span className="block truncate text-sm text-muted">{e.short_desc}</span>}
+                      {e.requires && <span className="block font-mono text-[0.75rem] text-muted">{t("Only while")}: {e.requires}</span>}
+                    </span>
+                    <span className="shrink-0 text-xl text-accent" aria-hidden>＋</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {(own.length > 0 || texts.length > 0) && (
+        <section className="space-y-3 border border-border bg-panel p-3" data-testid="own-values">
+          <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Own values")}</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {own.map(({ f }) => (
+              <div key={f.id}>
+                <label className="label" htmlFor={`${uid}-${f.id}`}>{f.label}</label>
+                <input
+                  id={`${uid}-${f.id}`}
+                  className="input py-1.5"
+                  inputMode={f.type === "number" ? "decimal" : undefined}
+                  value={String(sheetData[f.id] ?? "")}
+                  onChange={(e) => { setSheetData((d) => ({ ...d, [f.id]: e.target.value })); touch(); }}
+                />
+              </div>
+            ))}
+          </div>
+          {texts.map((b) => (
+            <div key={b.id}>
+              <label className="label" htmlFor={`${uid}-${b.id}`}>{t(b.title)}</label>
+              <textarea id={`${uid}-${b.id}`} className="input min-h-24" value={String(sheetData[b.id] ?? "")} maxLength={5000} onChange={(e) => { setSheetData((d) => ({ ...d, [b.id]: e.target.value })); touch(); }} />
+            </div>
+          ))}
+        </section>
+      )}
+
+      {result.problems.length > 0 && (
+        <p className="text-sm text-bad">{t("Problems in the rules")}: {result.problems.slice(0, 3).join(" · ")}</p>
+      )}
+
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-panel-2/95 p-3 backdrop-blur">
+        <div className="mx-auto flex max-w-2xl items-center gap-3">
+          <button type="button" className="btn" onClick={save} disabled={saving}>{saving ? t("Saving…") : t("Save")}</button>
+          {msg?.ok && <span className="text-sm text-good">{t("Saved.")}</span>}
+          {msg?.error && <span className="text-sm text-bad">{msg.error}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}

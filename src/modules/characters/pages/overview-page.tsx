@@ -24,6 +24,7 @@ async function Overview({ params }: PageProps<"/campaigns/[id]/characters/[chara
           {t("played by")} {ownerName}
         </p>
         <Link href={`${base}/sheet`} className="btn">{t("Full sheet")}</Link>
+        {canEdit && <Link href={`${base}/rules`} className="btn-ghost">{t("Skills & items")}</Link>}
         <div className="grid grid-cols-2 gap-2">
           <Link href={`${base}/play`} className="btn-ghost">{t("Play sheet")}</Link>
           {canEdit && <Link href={`${base}/edit`} className="btn-ghost">{t("Edit sheet")}</Link>}
