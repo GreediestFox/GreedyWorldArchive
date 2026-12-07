@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Crest } from "@/components/icons";
+import { PasswordInput } from "@/components/password-input";
 import { useT } from "@/i18n/client";
 import { logIn, signUp, type AuthState } from "./actions";
 
@@ -9,7 +10,17 @@ import { logIn, signUp, type AuthState } from "./actions";
  * The welcome screen: the crest and a "Get started" button on a phone, which
  * opens the log in / sign up form. Wide screens show both side by side.
  */
-export function LoginForm({ next, initialMode, startOpen }: { next: string; initialMode: "login" | "signup"; startOpen: boolean }) {
+export function LoginForm({
+  next,
+  initialMode,
+  startOpen,
+  remember,
+}: {
+  next: string;
+  initialMode: "login" | "signup";
+  startOpen: boolean;
+  remember: boolean;
+}) {
   const t = useT();
   const [mode, setMode] = useState(initialMode);
   const [started, setStarted] = useState(startOpen);
@@ -47,16 +58,20 @@ export function LoginForm({ next, initialMode, startOpen }: { next: string; init
         </div>
         <div>
           <label className="label" htmlFor="password">{t("Password")}</label>
-          <input
+          <PasswordInput
             className="input"
             id="password"
             name="password"
-            type="password"
             required
             minLength={6}
             autoComplete={isSignup ? "new-password" : "current-password"}
           />
         </div>
+        <label className="flex cursor-pointer flex-wrap items-center gap-x-2.5 gap-y-0.5 py-1 text-[0.95rem]">
+          <input type="checkbox" name="remember" defaultChecked={remember} className="h-4 w-4 cursor-pointer accent-crimson" />
+          <span>{t("Remember me")}</span>
+          <span className="text-sm italic text-muted">{t("(stay logged in on this device)")}</span>
+        </label>
         {state.error && <p className="text-sm text-bad">{state.error}</p>}
         {state.message && <p className="text-sm text-good">{state.message}</p>}
         <button className="btn w-full" disabled={pending}>

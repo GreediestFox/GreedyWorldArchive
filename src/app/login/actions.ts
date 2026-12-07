@@ -1,8 +1,9 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
+import { REMEMBER_COOKIE, rememberCookieOptions } from "@/lib/supabase/remember";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthState = { error?: string; message?: string };
@@ -13,8 +14,16 @@ function safeNext(next: FormDataEntryValue | null): string {
   return value.startsWith("/") && !value.startsWith("//") ? value : "/campaigns";
 }
 
+/** Saves the Remember me tick, which decides how long the login cookie lives. */
+async function saveRemember(formData: FormData): Promise<boolean> {
+  const remember = formData.get("remember") === "on";
+  (await cookies()).set(REMEMBER_COOKIE, remember ? "1" : "0", rememberCookieOptions(remember));
+  return remember;
+}
+
 export async function logIn(_prev: AuthState, formData: FormData): Promise<AuthState> {
-  const supabase = await createClient();
+  const remember = await saveRemember(formData);
+  const supabase = await createClient({ remember });
   const { error } = await supabase.auth.signInWithPassword({
     email: String(formData.get("email") ?? ""),
     password: String(formData.get("password") ?? ""),
@@ -24,7 +33,9 @@ export async function logIn(_prev: AuthState, formData: FormData): Promise<AuthS
 }
 
 export async function signUp(_prev: AuthState, formData: FormData): Promise<AuthState> {
-  const supabase = await createClient();
+  // Also kept for the confirmation link, which logs in on this device.
+  const remember = await saveRemember(formData);
+  const supabase = await createClient({ remember });
   const origin = (await headers()).get("origin") ?? "";
   const next = safeNext(formData.get("next"));
 

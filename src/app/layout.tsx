@@ -3,6 +3,7 @@ import { Almendra, Grenze_Gotisch, IM_Fell_English, IM_Fell_English_SC } from "n
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { CampaignNav } from "@/components/campaign-nav";
+import { CookieBanner } from "@/components/cookie-banner";
 import { HeaderMenu } from "@/components/header-menu";
 import { LangSwitch } from "@/components/lang-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </Header>
             <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-5 sm:py-10">{children}</main>
             <Footer />
+            <CookieBanner />
           </LangRoot>
         </Suspense>
       </body>

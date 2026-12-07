@@ -52,6 +52,23 @@ export const site: Dictionary = {
   "Display name": "Anzeigename",
   Email: "E-Mail",
   Password: "Passwort",
+  "Show password": "Passwort anzeigen",
+  "Hide password": "Passwort verbergen",
+  "Remember me": "Angemeldet bleiben",
+  "(stay logged in on this device)": "(auf diesem Gerät)",
+
+  // Cookie notice
+  Cookies: "Cookies",
+  "We only use essential cookies: one keeps you logged in, the others remember your Remember me choice and your language. No tracking, no ads, and your password is never stored.":
+    "Wir verwenden nur notwendige Cookies: eines hält dich angemeldet, die anderen merken sich deine Wahl bei „Angemeldet bleiben“ und deine Sprache. Kein Tracking, keine Werbung, und dein Passwort wird nie gespeichert.",
+  "Which cookies?": "Welche Cookies?",
+  "Login (sb-…-auth-token): keeps you logged in. Without Remember me it is deleted when you close the browser, with it it stays on this device until you log out.":
+    "Anmeldung (sb-…-auth-token): hält dich angemeldet. Ohne „Angemeldet bleiben“ wird es beim Schließen des Browsers gelöscht, mit bleibt es auf diesem Gerät, bis du dich abmeldest.",
+  "gwa-remember: whether you ticked Remember me.": "gwa-remember: ob du „Angemeldet bleiben“ angehakt hast.",
+  "lang: English or German, if you picked one.": "lang: Englisch oder Deutsch, falls du eine Sprache gewählt hast.",
+  "Your theme and this notice are saved in the browser's local storage, not in a cookie.":
+    "Dein Design und dieser Hinweis werden im lokalen Speicher des Browsers gespeichert, nicht in einem Cookie.",
+  "Got it": "Verstanden",
   "Please wait…": "Bitte warten …",
   "Sign up": "Registrieren",
   "Already have an account? Log in": "Schon ein Konto? Anmelden",
