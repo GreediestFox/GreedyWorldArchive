@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { getGmLock } from "@/lib/gm-lock";
 import type { Campaign, Role } from "@/lib/types";
 
 export type Member = { user_id: string; role: Role; profiles: { display_name: string } | null };
@@ -18,12 +19,16 @@ export async function loadCampaign(campaignId: string, next: string) {
   const campaign = campaignRes.data;
   if (!campaign) notFound();
   const members = membersRes.data ?? [];
-  const role: Role | null = members.find((m) => m.user_id === userId)?.role ?? null;
+  const memberRole: Role | null = members.find((m) => m.user_id === userId)?.role ?? null;
+  // A GM whose GM side is locked on this login acts as a player everywhere;
+  // the database enforces the same (is_campaign_gm() is false while locked).
+  const gmLocked = memberRole === "gm" && !(await getGmLock(supabase)).unlocked;
+  const role: Role | null = gmLocked ? "player" : memberRole;
   const isGm = role === "gm";
   // The GM's tablet: reads everything the GM reads, changes nothing.
   const isObserver = role === "observer";
   // GMs and observers see hidden things, so they get the "GM only" badges.
   const seesAll = isGm || isObserver;
   const nameOf = (uid: string) => members.find((m) => m.user_id === uid)?.profiles?.display_name || "Unknown";
-  return { supabase, userId, campaign, role, isGm, isObserver, seesAll, nameOf, members };
+  return { supabase, userId, campaign, role, gmLocked, isGm, isObserver, seesAll, nameOf, members };
 }

@@ -5,6 +5,7 @@ import { CreateCampaignForm } from "@/app/campaigns/campaign-forms";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import type { Role } from "@/lib/types";
+import { GmGate } from "./gm-gate";
 
 export const metadata: Metadata = { title: "GM side · Greedy World Archive" };
 
@@ -76,11 +77,15 @@ export default async function GmHome() {
         <p className="text-muted">{t("The campaigns you run: invite codes, members, observers and session notes.")}</p>
       </div>
       <Suspense fallback={<p className="text-muted">{t("Loading campaigns…")}</p>}>
-        <GmCampaigns />
+        <GmGate next="/gm">
+          <div className="space-y-8">
+            <GmCampaigns />
+            <div className="max-w-xl">
+              <CreateCampaignForm />
+            </div>
+          </div>
+        </GmGate>
       </Suspense>
-      <div className="max-w-xl">
-        <CreateCampaignForm />
-      </div>
     </div>
   );
 }
