@@ -39,13 +39,15 @@ export async function saveCharacterRules(
     owned.push(Number.isFinite(p) && p !== 0 ? { entryId: id, points: Math.max(-999, Math.min(999, p)) } : { entryId: id });
   }
 
-  // Only the sheet's own fields (not worked out by a formula) and text boxes.
+  // Only the sheet's own fields (not worked out by a formula), the bonus picked per row, and text boxes.
   const layout = layoutOf(tplRes.data ? { layout: tplRes.data.layout } : null);
   const sheetData: Record<string, string | number> = {};
   const raw = input.sheetData ?? {};
   for (const b of layout.blocks) {
     if (b.kind === "text" && raw[b.id] !== undefined) sheetData[b.id] = String(raw[b.id]).slice(0, 5000);
     for (const f of b.fields ?? []) {
+      const pick = raw[`${f.id}.bonus`];
+      if (pick && b.bonuses?.some((x) => x.id === pick)) sheetData[`${f.id}.bonus`] = String(pick);
       if (f.formula || raw[f.id] === undefined || raw[f.id] === "") continue;
       if (f.type === "number") {
         const n = Number(String(raw[f.id]).replace(",", "."));

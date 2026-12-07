@@ -364,4 +364,59 @@ export const characters: Dictionary = {
   "Unlocked by progress": "Durch Fortschritt freigeschaltet",
   "Remove {name}": "{name} entfernen",
   "The database update 0013 has not been run yet.": "Das Datenbank-Update 0013 wurde noch nicht ausgeführt.",
+
+  // Own attributes, own skills, default values and saved formulas (CSO-style builder)
+  "Own attributes": "Eigene Attribute",
+  "Your own base values (e.g. Agility, Strength) with a start value, each with a modifier if you like.":
+    "Deine eigenen Grundwerte (z. B. Agilität, Körperkraft) mit Startwert, auf Wunsch jeweils mit Modifikator.",
+  "Own skills": "Eigene Fertigkeiten",
+  "A list of your own skills, each worked out by a formula, with a bonus/malus list (e.g. Trained +4).":
+    "Eine Liste deiner eigenen Fertigkeiten, jede per Formel berechnet, mit Bonus/Malus-Liste (z. B. Trainiert +4).",
+  Attributes: "Attribute",
+  "Bonus for {name}": "Bonus für {name}",
+  "No bonus": "Kein Bonus",
+  "Formula missing": "Formel fehlt",
+  "Start value": "Startwert",
+  "Skills and how they are worked out": "Fertigkeiten und ihre Berechnung",
+  "e.g. Agility": "z. B. Agilität",
+  "e.g. Acrobatics": "z. B. Akrobatik",
+  "Set the default value": "Standardwert festlegen",
+  "Default value of {name}": "Standardwert von {name}",
+  "Each value has a modifier": "Jeder Wert hat einen Modifikator",
+  "rounddown(([Value] - 10) / 2)": "abrunden(([Wert] - 10) / 2)",
+  "[Value] stands for the value itself. Formulas then use e.g. [Agility Mod].":
+    "[Wert] steht für den Wert selbst. Formeln nutzen dann z. B. [Agilität Mod].",
+  "Bonus/malus list": "Bonus/Malus-Liste",
+  "Players pick one per row on their sheet, e.g. Trained +4 or Expert +6.":
+    "Spieler wählen auf ihrem Bogen einen pro Zeile, z. B. Trainiert +4 oder Experte +6.",
+  "Bonus name": "Name des Bonus",
+  "e.g. Trained": "z. B. Trainiert",
+  Operator: "Operator",
+  "Bonus value": "Wert des Bonus",
+  "Remove bonus": "Bonus entfernen",
+  "+ Bonus": "+ Bonus",
+  "Default value": "Standardwert",
+  "(no name yet)": "(noch ohne Namen)",
+  "A number the player fills in; new characters start with it.": "Eine Zahl, die der Spieler einträgt; neue Charaktere starten damit.",
+  "Worked out from other values; the player can't change it.": "Aus anderen Werten berechnet; der Spieler kann ihn nicht ändern.",
+  "A word or two, no number.": "Ein, zwei Wörter, keine Zahl.",
+  "Type the formula below. Press # to pick a value by name.": "Gib die Formel unten ein. Mit # wählst du einen Wert nach Namen.",
+  "ROUNDDOWN(([Agility] + [Strength Mod] - 10) / 2)": "ABRUNDEN(([Agilität] + [Körperkraft Mod] - 10) / 2)",
+  "Operators: + − * / ^ and ( ). Conditions in If: = != < > <= >=, also and / or.":
+    "Operatoren: + − * / ^ und ( ). Bedingungen in Wenn: = != < > <= >=, dazu und / oder.",
+  "Round (2 = two decimals), Round up, Round down, If(condition, then, else), Switch(value, case, result, …, else), Max, Min.":
+    "Runden (2 = zwei Nachkommastellen), Aufrunden, Abrunden, Wenn(Bedingung, dann, sonst), Switch(Wert, Fall, Ergebnis, …, sonst), Max, Min.",
+  "Saved formulas": "Gespeicherte Formeln",
+  "New formula": "Neue Formel",
+  "Name, e.g. Half the sum": "Name, z. B. Halbe Summe",
+  "Formula name": "Name der Formel",
+  "Update formula": "Formel ändern",
+  "Save formula": "Formel speichern",
+  "Pick a saved formula to use it here. Saved formulas belong to this sheet and are kept when you save the sheet.":
+    "Wähle eine gespeicherte Formel, um sie hier zu nutzen. Gespeicherte Formeln gehören zu diesem Bogen und bleiben beim Speichern des Bogens erhalten.",
+  "Careful: if you rename or remove a value that a formula picks with #, that formula stops working.":
+    "Achtung: Wenn du einen Wert umbenennst oder entfernst, den eine Formel mit # nutzt, funktioniert diese Formel nicht mehr.",
+  Apply: "Übernehmen",
+  "This name is used twice on this sheet (maybe in the rules database). Formulas can't tell them apart.":
+    "Dieser Name kommt auf dem Bogen doppelt vor (vielleicht in der Regeldatenbank). Formeln können sie nicht unterscheiden.",
 };

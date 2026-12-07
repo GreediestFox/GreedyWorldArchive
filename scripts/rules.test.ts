@@ -40,3 +40,20 @@ r = computeSheet({ "Dexterity Mod": 3, Armor: 12 }, entries as any, [{ entryId: 
 eq(r.get("Revolver")!.value, 15, "points");
 eq(r.get("Armor")!.value, 13, "m2 effect");
 eq(JSON.stringify(computeSheet({ "Dexterity Mod": 1 }, entries as any, []).problems), JSON.stringify([`"Loop" depends on itself`]), "loop reported");
+
+// The GM's own attributes and skills (CSO-style): start values, modifiers, bonuses.
+import { characterBase } from "@/modules/rules/base-values";
+import { cleanLayout } from "@/modules/characters/templates";
+const L = cleanLayout({ blocks: [
+  { id: "st", kind: "stats", title: "Attribute", mod: "rounddown(([Wert] - 10) / 2)", fields: [{ id: "agi", label: "Agilität", type: "number", base: 10 }, { id: "kk", label: "Körperkraft", type: "number", base: 10 }] },
+  { id: "sk", kind: "skilllist", title: "Fertigkeiten", bonuses: [{ id: "tr", name: "Trainiert", op: "+", value: 4 }, { id: "ex", name: "Experte", op: "+", value: 6 }],
+    fields: [{ id: "akro", label: "Akrobatik", type: "number", formula: "ROUNDDOWN(([Agilität] + [Körperkraft Mod] - 10) / 2)" }, { id: "hand", label: "Handwerk", type: "number", base: 2 }] },
+], formulas: [{ name: "Halbe Summe", formula: "rounddown(([Agilität] + [Körperkraft]) / 2)" }, { name: "", formula: "x" }] });
+eq(L.formulas?.length, 1, "saved formulas cleaned");
+const hero = (sd: any) => computeSheet(characterBase({ abilities: {}, level: 1, sheet_data: sd } as any, L), [], []);
+eq(hero({}).get("Agilität")!.value, 10, "start value");
+eq(hero({ agi: 16 }).get("Agilität Mod")!.value, 3, "typed value + mod");
+eq(hero({ agi: 16, kk: 14 }).get("Akrobatik")!.value, 4, "skill formula with mod");
+eq(hero({ agi: 16, kk: 14, "akro.bonus": "tr" }).get("Akrobatik")!.value, 8, "bonus on formula");
+eq(hero({ "hand.bonus": "ex" }).get("Handwerk")!.value, 8, "bonus on number");
+eq(hero({ "hand.bonus": "nope" }).get("Handwerk")!.value, 2, "unknown bonus ignored");

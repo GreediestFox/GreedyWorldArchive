@@ -73,7 +73,11 @@ export function CharacterRulesEditor({
     });
   }
 
-  const own = layout.blocks.flatMap((b) => (b.fields ?? []).filter((f) => !f.formula && f.label).map((f) => ({ f, block: b })));
+  // Blocks of own values that need the player: a number or text to type in, or a bonus to pick.
+  const ownBlocks = layout.blocks
+    .map((b) => ({ b, rows: (b.fields ?? []).filter((f) => f.label && (!f.formula || (b.bonuses?.length ?? 0) > 0)) }))
+    .filter((x) => x.rows.length > 0);
+  const own = ownBlocks.flatMap((x) => x.rows);
   const texts = layout.blocks.filter((b) => b.kind === "text");
   const needle = query.trim().toLocaleLowerCase("de");
   const offer = entries.filter(
@@ -196,20 +200,55 @@ export function CharacterRulesEditor({
       {(own.length > 0 || texts.length > 0) && (
         <section className="space-y-3 border border-border bg-panel p-3" data-testid="own-values">
           <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Own values")}</h2>
-          <div className="grid grid-cols-2 gap-2">
-            {own.map(({ f }) => (
-              <div key={f.id}>
-                <label className="label" htmlFor={`${uid}-${f.id}`}>{f.label}</label>
-                <input
-                  id={`${uid}-${f.id}`}
-                  className="input py-1.5"
-                  inputMode={f.type === "number" ? "decimal" : undefined}
-                  value={String(sheetData[f.id] ?? "")}
-                  onChange={(e) => { setSheetData((d) => ({ ...d, [f.id]: e.target.value })); touch(); }}
-                />
+          {ownBlocks.map(({ b, rows }) => (
+            <div key={b.id} className="space-y-1.5" data-testid="own-block">
+              {ownBlocks.length > 1 && <p className="label">{t(b.title)}</p>}
+              <div className={b.bonuses?.length ? "space-y-1.5" : "grid grid-cols-2 gap-2"}>
+                {rows.map((f) => {
+                  const v = f.type === "number" ? result.get(f.label) : undefined;
+                  const mod = b.mod ? result.get(`${f.label} Mod`) : undefined;
+                  const input = !f.formula && (
+                    <input
+                      id={`${uid}-${f.id}`}
+                      className="input py-1.5"
+                      inputMode={f.type === "number" ? "decimal" : undefined}
+                      placeholder={f.base !== undefined ? String(f.base) : undefined}
+                      value={String(sheetData[f.id] ?? "")}
+                      onChange={(e) => { setSheetData((d) => ({ ...d, [f.id]: e.target.value })); touch(); }}
+                    />
+                  );
+                  if (!b.bonuses?.length) {
+                    return (
+                      <div key={f.id}>
+                        <label className="label" htmlFor={`${uid}-${f.id}`}>
+                          {f.label}
+                          {mod && <span className="ml-1 normal-case text-accent">({mod.value >= 0 ? "+" : ""}{fmt(mod.value)})</span>}
+                        </label>
+                        {input}
+                      </div>
+                    );
+                  }
+                  return (
+                    <div key={f.id} className="flex flex-wrap items-center gap-2 border-b border-line/10 pb-1.5">
+                      <label className="min-w-0 flex-1 font-head" htmlFor={f.formula ? `${uid}-${f.id}-b` : `${uid}-${f.id}`}>{f.label}</label>
+                      {input && <span className="w-20">{input}</span>}
+                      <select
+                        id={`${uid}-${f.id}-b`}
+                        className="input w-auto py-1"
+                        aria-label={t("Bonus for {name}", { name: f.label })}
+                        value={String(sheetData[`${f.id}.bonus`] ?? "")}
+                        onChange={(e) => { setSheetData((d) => ({ ...d, [`${f.id}.bonus`]: e.target.value })); touch(); }}
+                      >
+                        <option value="">{t("No bonus")}</option>
+                        {b.bonuses.map((x) => <option key={x.id} value={x.id}>{x.name} {x.op === "*" ? "×" : x.op}{fmt(x.value)}</option>)}
+                      </select>
+                      {v && <b className="w-10 text-right font-head text-lg" data-testid="own-value">{fmt(v.value)}</b>}
+                    </div>
+                  );
+                })}
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
           {texts.map((b) => (
             <div key={b.id}>
               <label className="label" htmlFor={`${uid}-${b.id}`}>{t(b.title)}</label>

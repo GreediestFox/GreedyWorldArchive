@@ -163,7 +163,7 @@ export function FormulaInput({
               <p className="font-sc text-[0.75rem] uppercase tracking-widest text-accent">{t(GROUP_TITLES[g] ?? g)}</p>
               <div className="flex flex-wrap gap-1">
                 {shown.filter((n) => n.group === g).map((n) => (
-                  <button key={n.name} type="button" className="chip cursor-pointer text-[0.85rem] hover:border-crimson hover:bg-crimson hover:text-on-accent" onClick={() => insert(`[${n.name}]`)}>
+                  <button key={`${n.group}:${n.name}`} type="button" className="chip cursor-pointer text-[0.85rem] hover:border-crimson hover:bg-crimson hover:text-on-accent" onClick={() => insert(`[${n.name}]`)}>
                     {n.name}
                   </button>
                 ))}

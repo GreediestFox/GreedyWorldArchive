@@ -49,6 +49,14 @@ export function ComputedValue({ label }: { label: string }) {
   return <>{v ? fmt(v.value) : "—"}</>;
 }
 
+/** A modifier, signed (+2 / −1); nothing when the name isn't known. */
+export function ComputedMod({ label }: { label: string }) {
+  const { result } = useRules();
+  const v = result.get(label);
+  if (!v) return null;
+  return <>{v.value >= 0 ? "+" : "−"}{fmt(Math.abs(v.value))}</>;
+}
+
 export function BarBlock({ block }: { block: SheetBlock }) {
   const t = useT();
   const { result } = useRules();
@@ -83,7 +91,7 @@ export function SkillBarsBlock({ block, mode }: { block: SheetBlock; mode: "over
             )}
             {v && v.parts.length > 0 && mode === "full" && (
               <p className="mt-0.5 text-[0.8rem] text-muted">
-                {fmt(v.base)} {v.parts.map((p) => `${p.op} ${fmt(p.amount)} ${p.label}`).join(" ")}
+                {fmt(v.base)} {v.parts.map((p) => `${p.op} ${fmt(p.amount)} ${p.label === "Points" ? t("Points") : p.label}`).join(" ")}
               </p>
             )}
             {isOpen && (
