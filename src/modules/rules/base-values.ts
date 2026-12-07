@@ -46,8 +46,8 @@ export function sheetValueAliases(layout?: SheetLayout | null): string[] {
 }
 
 /** A character's own values by every name, for computeSheet(). */
-export function characterBase(c: Character, layout?: SheetLayout | null): Record<string, number> {
-  const out: Record<string, number> = {};
+export function characterBase(c: Character, layout?: SheetLayout | null): Record<string, number | string> {
+  const out: Record<string, number | string> = {};
   for (const [names, get] of SHEET_VALUES) {
     const v = get(c);
     for (const n of names) out[n] = Number.isFinite(v) ? v : 0;
@@ -55,6 +55,10 @@ export function characterBase(c: Character, layout?: SheetLayout | null): Record
   for (const b of layout?.blocks ?? [])
     for (const f of b.fields ?? []) {
       if (f.type !== "number" || !f.label) continue;
+      if (f.formula) {
+        out[f.label] = f.formula;
+        continue;
+      }
       const v = Number(c.sheet_data?.[f.id] ?? 0);
       out[f.label] = Number.isFinite(v) ? v : 0;
     }

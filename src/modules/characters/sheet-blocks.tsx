@@ -12,7 +12,8 @@ import {
   ABILITY_NAMES, SKILLS, SPELL_LEVELS, carriedWeight, initials, initiative,
   passivePerception, proficiencyBonus, saveBonus, skillBonus, spellAttack, spellSaveDc,
 } from "./dnd";
-import type { BlockKind, SheetBlock, SheetLayout } from "./templates";
+import { BarBlock, ComputedValue, EntriesBlock, SheetRulesProvider, SkillBarsBlock, type SheetRulesData } from "./rule-blocks";
+import { zoneOf, type SheetBlock, type SheetLayout } from "./templates";
 
 const SHORT: Record<Ability, string> = { str: "STR", dex: "DEX", con: "CON", int: "INT", wis: "WIS", cha: "CHA" };
 
@@ -84,9 +85,9 @@ function Prose({ text }: { text: string }) {
 /** One small stat: big value, small-caps label under it. */
 function Stat({ label, value, boxed }: { label: string; value: ReactNode; boxed?: boolean }) {
   return (
-    <div className="flex flex-col items-center text-center">
+    <div className="flex min-w-0 flex-col items-center text-center">
       <span className={`font-head text-2xl font-bold leading-tight ${boxed ? "border border-border px-2" : ""}`}>{value}</span>
-      <span className="font-sc text-[0.7rem] uppercase leading-tight tracking-[0.1em] text-muted">{label}</span>
+      <span className="max-w-full font-sc text-[0.7rem] uppercase leading-tight tracking-[0.1em] text-muted [overflow-wrap:anywhere]">{label}</span>
     </div>
   );
 }
@@ -304,7 +305,9 @@ function Fields({ c, block }: { c: Character; block: SheetBlock }) {
         const v = c.sheet_data?.[f.id];
         return (
           <li key={f.id} className="flex flex-col items-center border border-border bg-shade/30 px-2 py-1 text-center">
-            <span className={`font-head font-bold ${f.type === "number" ? "text-2xl" : "text-base"}`}>{v === undefined || v === "" ? "—" : String(v)}</span>
+            <span className={`font-head font-bold ${f.type === "number" ? "text-2xl" : "text-base"}`}>
+              {f.formula ? <ComputedValue label={f.label} /> : v === undefined || v === "" ? "—" : String(v)}
+            </span>
             <span className="max-w-full break-words font-sc text-[0.7rem] uppercase tracking-[0.08em] text-muted">{f.label}</span>
           </li>
         );
@@ -328,11 +331,24 @@ function BlockBody({ c, block, mode }: { c: Character; block: SheetBlock; mode: 
     case "notes": return <Prose text={c.notes ?? ""} />;
     case "fields": return <Fields c={c} block={block} />;
     case "text": return <Prose text={String(c.sheet_data?.[block.id] ?? "")} />;
+    case "bar": return <BarBlock block={block} />;
+    case "skillbars": return <SkillBarsBlock block={block} mode={mode} />;
+    case "entries": return <EntriesBlock block={block} />;
+    case "separator": return null;
   }
 }
 
 function Block({ c, block, mode, bare }: { c: Character; block: SheetBlock; mode: Mode; bare?: boolean }) {
   const t = useT();
+  if (block.kind === "separator") {
+    return (
+      <div className="flex items-center gap-3 pt-2" data-block="separator">
+        <span className="h-px flex-1 bg-crimson/50" />
+        <span className="font-head text-xl font-bold">{t(block.title)}</span>
+        <span className="h-px flex-1 bg-crimson/50" />
+      </div>
+    );
+  }
   return (
     <section className={bare ? "" : "border border-border bg-panel p-3"} data-block={block.kind}>
       {!(mode === "overview" && block.kind === "vitals") && <BlockTitle>{t(block.title)}</BlockTitle>}
@@ -345,7 +361,15 @@ function Block({ c, block, mode, bare }: { c: Character; block: SheetBlock; mode
  * The small overview: portrait, name, HP, then the blocks the GM marked for
  * the overview (by default the vitals, abilities and saving throws).
  */
-export function CharacterOverview({ c, layout, url }: { c: Character; layout: SheetLayout; url: string | null }) {
+export function CharacterOverview({ c, layout, url, rules }: { c: Character; layout: SheetLayout; url: string | null; rules?: SheetRulesData }) {
+  return (
+    <SheetRulesProvider c={c} layout={layout} data={rules}>
+      <OverviewInner c={c} layout={layout} url={url} />
+    </SheetRulesProvider>
+  );
+}
+
+function OverviewInner({ c, layout, url }: { c: Character; layout: SheetLayout; url: string | null }) {
   const t = useT();
   const blocks = layout.blocks.filter((b) => b.overview);
   const hasVitals = layout.blocks.some((b) => b.kind === "vitals");
@@ -371,29 +395,27 @@ export function CharacterOverview({ c, layout, url }: { c: Character; layout: Sh
   );
 }
 
-/** Where a block goes on the full sheet. */
-const ZONE: Record<BlockKind, "top" | "left" | "middle" | "right"> = {
-  vitals: "top",
-  abilities: "top",
-  saves: "left",
-  senses: "left",
-  proficiencies: "left",
-  fields: "left",
-  skills: "middle",
-  attacks: "right",
-  features: "right",
-  inventory: "right",
-  spells: "right",
-  notes: "right",
-  text: "right",
-};
-
 /**
  * The full sheet, laid out like a paper sheet on a desk: a top strip with
  * the abilities and vitals, then saves / skills / the rest in tabs. When
  * printed (the PDF), every tab is shown one after the other.
  */
-export function FullSheet({ c, layout, url, templateName, ownerName }: {
+export function FullSheet(props: {
+  c: Character;
+  layout: SheetLayout;
+  url: string | null;
+  templateName: string;
+  ownerName: string;
+  rules?: SheetRulesData;
+}) {
+  return (
+    <SheetRulesProvider c={props.c} layout={props.layout} data={props.rules}>
+      <FullInner {...props} />
+    </SheetRulesProvider>
+  );
+}
+
+function FullInner({ c, layout, url, templateName, ownerName }: {
   c: Character;
   layout: SheetLayout;
   url: string | null;
@@ -401,7 +423,7 @@ export function FullSheet({ c, layout, url, templateName, ownerName }: {
   ownerName: string;
 }) {
   const t = useT();
-  const zone = (z: string) => layout.blocks.filter((b) => ZONE[b.kind] === z);
+  const zone = (z: string) => layout.blocks.filter((b) => zoneOf(b) === z);
   const top = zone("top");
   const left = zone("left");
   const middle = zone("middle");

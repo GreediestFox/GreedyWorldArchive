@@ -12,12 +12,12 @@ async function Overview({ params }: PageProps<"/campaigns/[id]/characters/[chara
   const t = await getT();
   const { id, characterId } = await params;
   const base = `/campaigns/${id}/characters/${characterId}`;
-  const { character, canEdit, ownerName, tokenUrl, layout, templateName } = await loadCharacter(id, characterId, base);
+  const { character, canEdit, ownerName, tokenUrl, layout, templateName, rules } = await loadCharacter(id, characterId, base);
 
   return (
     <div className="space-y-4">
       <Link href={`/campaigns/${id}/characters`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {t("Characters")}</Link>
-      <CharacterOverview c={character} layout={layout} url={tokenUrl} />
+      <CharacterOverview c={character} layout={layout} rules={rules} url={tokenUrl} />
       <div className="mx-auto flex max-w-md flex-col gap-2">
         <p className="text-center text-sm text-muted">
           <span className="chip mr-2 text-accent">{templateName}</span>

@@ -3,6 +3,8 @@ import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import type { Character } from "@/lib/types";
+import { entriesForLayout, iconLinks, loadEntries } from "@/modules/rules/data";
+import type { SheetRulesData } from "./rule-blocks";
 import { layoutOf, type SheetTemplate } from "./templates";
 
 /** Everything a character page needs: the character, its sheet template, picture and rights. */
@@ -25,6 +27,11 @@ export async function loadCharacter(campaignId: string, characterId: string, nex
   ]);
 
   const template = templateRes.data;
+  const layout = layoutOf(template);
+  // The rules database (migration 0012); empty when it isn't there.
+  const { entries: all } = await loadEntries(supabase, campaignId);
+  const entries = entriesForLayout(all, layout);
+  const rules: SheetRulesData = { entries, icons: await iconLinks(supabase, entries) };
   return {
     supabase,
     userId,
@@ -34,6 +41,7 @@ export async function loadCharacter(campaignId: string, characterId: string, nex
     tokenUrl: signed.data?.signedUrl ?? null,
     template,
     templateName: template?.name ?? t("Classic sheet"),
-    layout: layoutOf(template),
+    layout,
+    rules,
   };
 }
