@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseKey, supabaseUrl } from "./env";
+import { authCookieOptions, REMEMBER_COOKIE, remembers } from "./remember";
 
 const PROTECTED_PREFIXES = ["/campaigns", "/gm"];
 
@@ -11,6 +12,7 @@ const PROTECTED_PREFIXES = ["/campaigns", "/gm"];
  */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+  const remember = remembers(request.cookies.get(REMEMBER_COOKIE)?.value);
 
   const supabase = createServerClient(supabaseUrl(), supabaseKey(), {
     cookies: {
@@ -21,7 +23,7 @@ export async function updateSession(request: NextRequest) {
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
         response = NextResponse.next({ request });
         for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, options);
+          response.cookies.set(name, value, authCookieOptions(options, remember));
         }
         for (const [key, value] of Object.entries(headers ?? {})) {
           response.headers.set(key, value);

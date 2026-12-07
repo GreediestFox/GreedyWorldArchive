@@ -23,7 +23,9 @@ export type IconName =
   | "eraser"
   | "undo"
   | "trash"
-  | "palette";
+  | "palette"
+  | "eye"
+  | "eyeOff";
 
 const PATHS: Record<IconName, ReactNode> = {
   search: (
@@ -115,6 +117,19 @@ const PATHS: Record<IconName, ReactNode> = {
       <circle cx="7.5" cy="11" r="1.1" />
       <circle cx="10" cy="7" r="1.1" />
       <circle cx="14.5" cy="7" r="1.1" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  eyeOff: (
+    <>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+      <path d="M4 20 20 4" />
     </>
   ),
 };
