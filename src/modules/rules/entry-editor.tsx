@@ -38,7 +38,7 @@ export function EntryEditor({
   /** The sheet's own values (HP, Strength, own fields…). */
   sheetNames: string[];
   /** The sample hero's values, to show what formulas work out to. */
-  sampleBase: Record<string, number>;
+  sampleBase: Record<string, number | string>;
 }) {
   const t = useT();
   const uid = useId();

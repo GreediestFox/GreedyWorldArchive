@@ -13,7 +13,7 @@ async function Sheet({ params }: PageProps<"/campaigns/[id]/characters/[characte
   const t = await getT();
   const { id, characterId } = await params;
   const base = `/campaigns/${id}/characters/${characterId}`;
-  const { character, canEdit, ownerName, tokenUrl, layout, templateName } = await loadCharacter(id, characterId, `${base}/sheet`);
+  const { character, canEdit, ownerName, tokenUrl, layout, templateName, rules } = await loadCharacter(id, characterId, `${base}/sheet`);
 
   return (
     <div className="space-y-4">
@@ -25,7 +25,7 @@ async function Sheet({ params }: PageProps<"/campaigns/[id]/characters/[characte
           <PrintButton label={t("Download PDF")} />
         </div>
       </div>
-      <FullSheet c={character} layout={layout} url={tokenUrl} templateName={templateName} ownerName={ownerName} />
+      <FullSheet c={character} layout={layout} rules={rules} url={tokenUrl} templateName={templateName} ownerName={ownerName} />
     </div>
   );
 }
