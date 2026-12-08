@@ -23,6 +23,10 @@ export function normalize(e: RuleEntry): RuleEntry {
     milestones: Array.isArray(e.milestones) ? e.milestones : [],
     tags: e.tags ?? [],
     data: e.data ?? {},
+    // Missing before migration 0014.
+    reqs: Array.isArray(e.reqs) ? e.reqs : [],
+    unlocks: Array.isArray(e.unlocks) ? e.unlocks : [],
+    modifier: e.modifier ?? "",
   };
 }
 

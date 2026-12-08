@@ -5,7 +5,13 @@ import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import type { FormState } from "@/lib/form-state";
-import { cleanEntryInput, KIND_SET, type RuleKind } from "./types";
+import { refKey } from "@/lib/formula";
+import { PLACEHOLDERS_5E } from "./placeholders";
+import { cleanEntryInput, KIND_SET, newId, type RuleKind } from "./types";
+
+/** Columns from migration 0014 missing, or its new kinds refused. */
+const needs0014 = (e: { code?: string; message?: string }) =>
+  e.code === "PGRST204" || e.code === "42703" || (e.code === "23514" && /kind/.test(e.message ?? ""));
 
 // The rules database is the GM's: Row Level Security (is_campaign_gm, so a
 // locked GM side can't write either) decides; these shape input and report.
@@ -25,10 +31,17 @@ export async function createEntry(campaignId: string, _prev: FormState, formData
   if (!KIND_SET.has(kind)) return { error: t("Pick a kind.") };
   const { data, error } = await supabase
     .from("rule_entries")
-    .insert({ campaign_id: campaignId, kind, name, ref: name, max_value: kind === "skill" ? 20 : null })
+    .insert({
+      campaign_id: campaignId, kind, name, ref: name,
+      max_value: kind === "skill" ? 20 : kind === "attribute" ? 30 : null,
+      ...(kind === "attribute" ? { formula: "10", modifier: "rounddown(([Value] - 10) / 2)" } : {}),
+    })
     .select("id")
     .single();
-  if (error) return { error: error.code === "23505" ? t("That reference name is already taken.") : error.message };
+  if (error) {
+    if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
+    return { error: error.code === "23505" ? t("That reference name is already taken.") : error.message };
+  }
   paths(campaignId);
   redirect(`/gm/${campaignId}/rules/${data.id}`);
 }
@@ -50,7 +63,10 @@ export async function saveEntry(
     .eq("id", entryId)
     .eq("campaign_id", campaignId)
     .select("id");
-  if (error) return { error: error.code === "23505" ? t("That reference name is already taken.") : error.message };
+  if (error) {
+    if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
+    return { error: error.code === "23505" ? t("That reference name is already taken.") : error.message };
+  }
   if (!data?.length) return { error: t("Only the GM can change the rules.") };
   const { error: e2 } = await supabase
     .from("rule_entry_details")
@@ -65,4 +81,50 @@ export async function deleteEntry(campaignId: string, entryId: string) {
   await supabase.from("rule_entries").delete().eq("id", entryId).eq("campaign_id", campaignId);
   paths(campaignId);
   redirect(`/campaigns/${campaignId}/rules`);
+}
+
+/**
+ * GM: add the D&D 5e placeholders (attributes, skills, perks, abilities).
+ * Entries whose reference name the campaign already has are left alone.
+ */
+export async function addPlaceholders(campaignId: string, _prev: FormState): Promise<FormState & { added?: number }> {
+  const t = await getT();
+  const { supabase } = await requireUser();
+  const { data: have, error: e1 } = await supabase
+    .from("rule_entries").select("id, ref, name").eq("campaign_id", campaignId).returns<{ id: string; ref: string; name: string }[]>();
+  if (e1) return { error: e1.message };
+  const idOf = new Map<string, string>();
+  for (const e of have ?? []) { idOf.set(refKey(e.ref), e.id); idOf.set(refKey(e.name), e.id); }
+  const fresh = PLACEHOLDERS_5E.filter((p) => !idOf.has(refKey(p.name)));
+  if (!fresh.length) return { ok: true, added: 0 };
+  for (const p of fresh) idOf.set(refKey(p.name), crypto.randomUUID());
+  const idFor = (name?: string) => (name ? idOf.get(refKey(name)) ?? null : null);
+
+  const rows = fresh.map((p, i) => ({
+    id: idFor(p.name)!,
+    campaign_id: campaignId,
+    sort: i,
+    ...cleanEntryInput({
+      kind: p.kind,
+      name: p.name,
+      ref: p.name,
+      short_desc: p.short_desc,
+      formula: p.formula ?? "",
+      modifier: p.modifier ?? "",
+      max_value: p.max_value ?? null,
+      data: p.data ?? {},
+      tags: ["5e"],
+      reqs: (p.reqs ?? []).map(([ref, min]) => ({ id: newId(), ref, min })),
+      effects: (p.effects ?? []).map(([target, op, formula]) => ({ id: newId(), target, op, formula })),
+      unlocks: (p.unlocks ?? []).map(idFor).filter(Boolean),
+      milestones: (p.milestones ?? []).map((m) => ({ id: newId(), at: m.at, title: m.title, text: m.text, unlock: idFor(m.unlock) })),
+    }),
+  }));
+  const { error } = await supabase.from("rule_entries").insert(rows);
+  if (error) {
+    if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
+    return { error: error.code === "42501" ? t("Only the GM can change the rules.") : error.message };
+  }
+  paths(campaignId);
+  return { ok: true, added: rows.length };
 }

@@ -13,14 +13,14 @@ async function Rules({ params }: PageProps<"/campaigns/[id]/characters/[characte
   const t = await getT();
   const { id, characterId } = await params;
   const base = `/campaigns/${id}/characters/${characterId}`;
-  const { character, canEdit, layout, rules } = await loadCharacter(id, characterId, `${base}/rules`);
+  const { character, canEdit, isGm, layout, rules } = await loadCharacter(id, characterId, `${base}/rules`);
   if (!canEdit) redirect(base);
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 pb-24">
       <Link href={base} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {character.name}</Link>
       <h1 className="text-[clamp(2rem,6vw,3rem)] font-bold leading-none">{t("Skills & items")}</h1>
-      <CharacterRulesEditor c={character} layout={layout} entries={rules.entries} icons={rules.icons ?? {}} />
+      <CharacterRulesEditor c={character} layout={layout} entries={rules.entries} icons={rules.icons ?? {}} isGm={isGm} />
     </div>
   );
 }

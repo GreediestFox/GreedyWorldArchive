@@ -20,6 +20,7 @@ export type BlockKind =
   | "text"
   | "bar"
   | "skillbars"
+  | "ruleattrs"
   | "entries"
   | "separator";
 
@@ -47,8 +48,8 @@ export const FIELD_KINDS = new Set<BlockKind>(["fields", "stats", "skilllist"]);
 export type SavedFormula = { id: string; name: string; formula: string };
 
 /** Kinds of rules entries a list block can show. Matches RuleKind (rules module). */
-export type EntryKind = "skill" | "ability" | "weapon" | "damage" | "armor" | "item";
-const ENTRY_KINDS = new Set<EntryKind>(["skill", "ability", "weapon", "damage", "armor", "item"]);
+export type EntryKind = "skill" | "perk" | "ability" | "weapon" | "damage" | "armor" | "item";
+const ENTRY_KINDS = new Set<EntryKind>(["skill", "perk", "ability", "weapon", "damage", "armor", "item"]);
 
 export type SheetBlock = {
   id: string;
@@ -67,7 +68,7 @@ export type SheetBlock = {
   /** kind "bar": the value and the maximum, by reference name (e.g. HP, Max HP). */
   value?: string;
   max?: string;
-  /** kind "skillbars": only skills with this tag (empty = all the sheet uses). */
+  /** kinds "skillbars", "ruleattrs": only entries with this tag (empty = all the sheet uses). */
   tag?: string;
   /** kind "entries": which kind of rules entry it lists. */
   entryKind?: EntryKind;
@@ -87,6 +88,7 @@ export const ZONE_OF: Record<BlockKind, Zone> = {
   separator: "left",
   skills: "middle",
   skillbars: "middle",
+  ruleattrs: "top",
   attacks: "right",
   features: "right",
   inventory: "right",
@@ -139,6 +141,7 @@ export const BLOCK_KINDS: { kind: BlockKind; title: string; hint: string; group:
   { kind: "skilllist", title: "Own skills", hint: "A list of your own skills, each worked out by a formula, with a bonus/malus list (e.g. Trained +4).", group: "own", icon: "≡" },
   { kind: "separator", title: "Separator", hint: "A heading line that splits a column into parts.", group: "own", icon: "—" },
   { kind: "bar", title: "Bar", hint: "A bar that drains, like hit points: a value and its maximum, by name.", group: "rules", icon: "▭" },
+  { kind: "ruleattrs", title: "Attributes (rules)", hint: "The attributes from the rules database as boxes with their modifier.", group: "rules", icon: "◈" },
   { kind: "skillbars", title: "Skill bars", hint: "The skills from the rules database as bars that fill up, with their progression.", group: "rules", icon: "▤" },
   { kind: "entries", title: "Rules list", hint: "Abilities, items, weapons… the character has, from the rules database.", group: "rules", icon: "❖" },
   { kind: "text", title: "Text box", hint: "A free text box with your own title.", group: "own", icon: "¶" },
@@ -195,7 +198,7 @@ export function cleanLayout(v: unknown): SheetLayout {
       block.value = str(b.value, 80).trim() || "HP";
       block.max = str(b.max, 80).trim() || "Max HP";
     }
-    if (b.kind === "skillbars") {
+    if (b.kind === "skillbars" || b.kind === "ruleattrs") {
       const tag = str(b.tag, 40).trim();
       if (tag) block.tag = tag;
     }

@@ -3,6 +3,9 @@
 import type { Ability, Character } from "@/lib/types";
 import type { SheetLayout } from "@/modules/characters/templates";
 import { proficiencyBonus } from "@/modules/characters/dnd";
+import { modFormula } from "./types";
+
+export { modFormula };
 
 const ABILITIES: { key: Ability; en: string; de: string }[] = [
   { key: "str", en: "Strength", de: "Stärke" },
@@ -31,13 +34,6 @@ const SHEET_VALUES: [string[], Getter][] = [
   ]),
 ];
 
-/** "[Value]" / "#Wert" in a modifier formula stand for the value itself. */
-const VALUE_REF = /\[\s*(?:value|wert)\s*\]|#(?:value|wert)\b/giu;
-
-/** The modifier formula of one value, e.g. rounddown(([Agilität] - 10) / 2). */
-export function modFormula(mod: string, label: string): string {
-  return mod.replace(VALUE_REF, `[${label}]`);
-}
 
 /** The GM's own number values of a layout, with their modifier names. */
 function ownNames(layout?: SheetLayout | null): string[] {

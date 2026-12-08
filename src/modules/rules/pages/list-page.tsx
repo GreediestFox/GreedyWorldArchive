@@ -5,6 +5,7 @@ import { getT } from "@/i18n/server";
 import { loadCampaign } from "@/lib/campaign";
 import { iconLinks, loadEntries } from "../data";
 import { NewEntryForm } from "../new-entry-form";
+import { PlaceholdersForm } from "../placeholders-form";
 import { RuleCard } from "../rule-card";
 import { KIND_SET, RULE_KINDS, type RuleKind } from "../types";
 
@@ -161,6 +162,7 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
             <div className="border border-line/10 bg-panel-2 p-4">
               <h2 className="mb-2 font-sc text-lg tracking-wider text-muted">{t("New entry")}</h2>
               <NewEntryForm campaignId={id} kind={kind ?? "skill"} />
+              <div className="mt-4"><PlaceholdersForm campaignId={id} /></div>
             </div>
           )}
           <div className="max-h-[calc(100vh-8rem)] overflow-auto border border-line/10 bg-panel-2 p-4">
@@ -172,6 +174,7 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
           <div className="border border-line/10 bg-panel-2 p-4 lg:hidden">
             <h2 className="mb-2 font-sc text-lg tracking-wider text-muted">{t("New entry")}</h2>
             <NewEntryForm campaignId={id} kind={kind ?? "skill"} />
+            <div className="mt-4"><PlaceholdersForm campaignId={id} /></div>
           </div>
         )}
       </div>

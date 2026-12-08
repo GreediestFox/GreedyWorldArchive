@@ -419,4 +419,17 @@ export const characters: Dictionary = {
   Apply: "Übernehmen",
   "This name is used twice on this sheet (maybe in the rules database). Formulas can't tell them apart.":
     "Dieser Name kommt auf dem Bogen doppelt vor (vielleicht in der Regeldatenbank). Formeln können sie nicht unterscheiden.",
+
+  // Attributes and perks on the character (migration 0014)
+  "Raise your attributes with points; your skills grow with them.": "Steigere deine Attribute mit Punkten; deine Fertigkeiten wachsen mit.",
+  "Skills grow with your attributes and the perks you pick.": "Fertigkeiten wachsen mit deinen Attributen und den Perks, die du wählst.",
+  Needs: "Braucht",
+  "Still needs": "Braucht noch",
+  "you can give it anyway as GM": "als Spielleitung kannst du ihn trotzdem vergeben",
+  "No attributes in the rules database for this sheet yet.": "Noch keine Attribute in der Regeldatenbank für diesen Bogen.",
+  "{name} needs more first: {list}": "{name} braucht zuerst mehr: {list}",
+  "Which attributes": "Welche Attribute",
+  "All attributes this sheet uses": "Alle Attribute, die dieser Bogen nutzt",
+  "Attributes (rules)": "Attribute (Regeln)",
+  "The attributes from the rules database as boxes with their modifier.": "Die Attribute aus der Regeldatenbank als Kästchen mit Modifikator.",
 };

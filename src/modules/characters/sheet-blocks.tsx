@@ -12,7 +12,7 @@ import {
   ABILITY_NAMES, SKILLS, SPELL_LEVELS, carriedWeight, initials, initiative,
   passivePerception, proficiencyBonus, saveBonus, skillBonus, spellAttack, spellSaveDc,
 } from "./dnd";
-import { BarBlock, ComputedMod, ComputedValue, EntriesBlock, SheetRulesProvider, SkillBarsBlock, type SheetRulesData } from "./rule-blocks";
+import { BarBlock, ComputedMod, RuleAttrsBlock, ComputedValue, EntriesBlock, SheetRulesProvider, SkillBarsBlock, type SheetRulesData } from "./rule-blocks";
 import { zoneOf, type SheetBlock, type SheetField, type SheetLayout } from "./templates";
 
 const SHORT: Record<Ability, string> = { str: "STR", dex: "DEX", con: "CON", int: "INT", wis: "WIS", cha: "CHA" };
@@ -364,6 +364,7 @@ function BlockBody({ c, block, mode }: { c: Character; block: SheetBlock; mode: 
     case "text": return <Prose text={String(c.sheet_data?.[block.id] ?? "")} />;
     case "bar": return <BarBlock block={block} />;
     case "skillbars": return <SkillBarsBlock block={block} mode={mode} />;
+    case "ruleattrs": return <RuleAttrsBlock block={block} />;
     case "entries": return <EntriesBlock block={block} />;
     case "separator": return null;
   }

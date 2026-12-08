@@ -3,6 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
+import type { Character } from "@/lib/types";
+import { characterBase } from "@/modules/rules/base-values";
+import { entriesForLayout, loadEntries } from "@/modules/rules/data";
+import { computeSheet, type Owned } from "@/modules/rules/engine";
+import { PLAYER_PICKS, PLAYER_POINTS } from "@/modules/rules/types";
 import { layoutOf, type SheetTemplate } from "./templates";
 
 // What a character has from the rules database, plus the values of the
@@ -17,17 +22,20 @@ export async function saveCharacterRules(
   const t = await getT();
   const { supabase } = await requireUser();
   const { data: c } = await supabase
-    .from("characters").select("template_id").eq("id", characterId).eq("campaign_id", campaignId)
-    .maybeSingle<{ template_id: string | null }>();
+    .from("characters").select("*").eq("id", characterId).eq("campaign_id", campaignId)
+    .maybeSingle<Character>();
   if (!c) return { error: t("You can only edit your own characters.") };
 
-  const [{ data: entries }, tplRes] = await Promise.all([
-    supabase.from("rule_entries").select("id").eq("campaign_id", campaignId).returns<{ id: string }[]>(),
+  const [{ entries: all }, tplRes, { data: gmNow }] = await Promise.all([
+    loadEntries(supabase, campaignId),
     c.template_id
       ? supabase.from("sheet_templates").select("layout").eq("id", c.template_id).maybeSingle<Pick<SheetTemplate, "layout">>()
       : Promise.resolve({ data: null }),
+    supabase.rpc("is_campaign_gm", { cid: campaignId }),
   ]);
-  const known = new Set((entries ?? []).map((e) => e.id));
+  const isGm = gmNow === true;
+  const byId = new Map(all.map((e) => [e.id, e]));
+  const known = new Set(byId.keys());
 
   const seen = new Set<string>();
   const owned: { entryId: string; points?: number }[] = [];
@@ -56,9 +64,39 @@ export async function saveCharacterRules(
     }
   }
 
+  // Players: points only into attributes, only perks and gear added by hand, and a
+  // perk only once its requirements are met. The GM may change anything.
+  let finalOwned: Owned[] = owned;
+  if (!isGm) {
+    const before = new Map((Array.isArray(c.rule_owned) ? c.rule_owned : []).map((o) => [o.entryId, o]));
+    const fresh = new Set<string>();
+    finalOwned = owned
+      .map((o): Owned | null => {
+        const e = byId.get(o.entryId)!;
+        const old = before.get(o.entryId);
+        if (!old && !PLAYER_PICKS.has(e.kind) && !PLAYER_POINTS.has(e.kind)) return null;
+        if (!old && PLAYER_PICKS.has(e.kind)) fresh.add(e.id);
+        const points = PLAYER_POINTS.has(e.kind) ? o.points : old?.points;
+        return points ? { entryId: o.entryId, points } : { entryId: o.entryId };
+      })
+      .filter((o): o is Owned => !!o);
+    // Entries a player had before and isn't allowed to remove (attributes / skills with GM points) stay.
+    for (const [id, o] of before) if (!finalOwned.some((x) => x.entryId === id) && byId.has(id) && !PLAYER_PICKS.has(byId.get(id)!.kind) && !PLAYER_POINTS.has(byId.get(id)!.kind)) finalOwned.push(o);
+    if (fresh.size) {
+      const layoutNow = layoutOf(tplRes.data ? { layout: tplRes.data.layout } : null);
+      const result = computeSheet(
+        characterBase({ ...c, sheet_data: sheetData }, layoutNow),
+        entriesForLayout(all, layoutNow),
+        finalOwned.filter((o) => !fresh.has(o.entryId)),
+      );
+      const blocked = [...fresh].map((id) => byId.get(id)!).filter((e) => !result.meets(e).ok);
+      if (blocked.length) return { error: t("{name} needs more first: {list}", { name: blocked[0]!.name, list: result.meets(blocked[0]!).missing.map((m) => `${m.ref} ${m.min}`).join(", ") }) };
+    }
+  }
+
   const { data, error } = await supabase
     .from("characters")
-    .update({ rule_owned: owned, sheet_data: sheetData, updated_at: new Date().toISOString() })
+    .update({ rule_owned: finalOwned, sheet_data: sheetData, updated_at: new Date().toISOString() })
     .eq("id", characterId)
     .eq("campaign_id", campaignId)
     .select("id");

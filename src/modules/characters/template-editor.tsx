@@ -95,6 +95,7 @@ export function TemplateEditor({
       return v === undefined || !Number.isFinite(v) ? null : v;
     };
   }, [layout, sheetEntries, preview]);
+  const attrTags = useMemo(() => [...new Set(entries.filter((e) => e.kind === "attribute").flatMap((e) => e.tags))].sort(), [entries]);
   const skillTags = useMemo(() => [...new Set(entries.filter((e) => e.kind === "skill").flatMap((e) => e.tags))].sort(), [entries]);
 
   const dirty = () => setMsg(null);
@@ -122,6 +123,7 @@ export function TemplateEditor({
     }
     if (kind === "bar") { block.value = "HP"; block.max = "Max HP"; block.title = "Hit points"; block.overview = true; }
     if (kind === "entries") { block.entryKind = "ability"; block.title = "Special abilities"; }
+    if (kind === "ruleattrs") { block.title = "Attributes"; block.overview = true; }
     if (kind === "separator") block.title = "Section";
     return block;
   }
@@ -282,11 +284,20 @@ export function TemplateEditor({
                 </select>
               </div>
             )}
+            {b.kind === "ruleattrs" && (
+              <div>
+                <label className="label" htmlFor={`${uid}-${b.id}-atag`}>{t("Which attributes")}</label>
+                <select id={`${uid}-${b.id}-atag`} className="input py-1" value={b.tag ?? ""} onChange={(e) => update(b.id, { tag: e.target.value || undefined })}>
+                  <option value="">{t("All attributes this sheet uses")}</option>
+                  {attrTags.map((tg) => <option key={tg} value={tg}>{t("Only tag {tag}", { tag: tg })}</option>)}
+                </select>
+              </div>
+            )}
             {b.kind === "entries" && (
               <div>
                 <label className="label" htmlFor={`${uid}-${b.id}-k`}>{t("Lists")}</label>
                 <select id={`${uid}-${b.id}-k`} className="input py-1" value={b.entryKind ?? "ability"} onChange={(e) => update(b.id, { entryKind: e.target.value as EntryKind })}>
-                  {RULE_KINDS.map((k) => <option key={k.kind} value={k.kind}>{t(k.plural)}</option>)}
+                  {RULE_KINDS.filter((k) => k.kind !== "attribute").map((k) => <option key={k.kind} value={k.kind}>{t(k.plural)}</option>)}
                 </select>
               </div>
             )}
