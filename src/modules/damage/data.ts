@@ -6,7 +6,7 @@ import { computeSheet } from "@/modules/rules/engine";
 import type { RuleEntry } from "@/modules/rules/types";
 import { cleanLayout, type SheetTemplate } from "@/modules/characters/templates";
 import {
-  catalog, cleanSettings, cleanState, EMPTY_STATE, MOD_NAMES, modBaseNames, readMods,
+  catalog, cleanSettings, cleanState, EMPTY_STATE, HP_MAX_NAMES, MIND_MAX_NAMES, MOD_NAMES, modBaseNames, readMods,
   type CharacterDcs, type DcsCatalog, type DcsMods, type DcsSettings,
 } from "./dcs";
 
@@ -19,6 +19,11 @@ export type DcsCharacter = {
   tracked: boolean;
   hpMax: number;
   hp: number;
+  /** Max HP from a sheet value such as "Lebenspunkte max", if there is one. */
+  hpFormula: number | null;
+  /** Mind (Verstand): only when the sheet has "Verstand max". */
+  mindMax: number | null;
+  mind: number | null;
   /** Armour entries the character has (from "Skills & items"). */
   armor: RuleEntry[];
   weapons: RuleEntry[];
@@ -76,7 +81,11 @@ export async function loadDcs(supabase: SupabaseClient, campaignId: string, opts
       for (const n of names) { const v = get(n); if (v !== undefined) return v; }
       return null;
     };
-    const hpMax = state.hp_max ?? settings.hp;
+    const whole = (v: number | null) => (v === null || !Number.isFinite(v) ? null : Math.max(1, Math.round(v)));
+    const hpFormula = whole(firstOf(HP_MAX_NAMES));
+    const hpMax = state.hp_max ?? hpFormula ?? settings.hp;
+    const mindMax = whole(firstOf(MIND_MAX_NAMES));
+    const mind = mindMax === null ? null : Math.min(mindMax, state.tracks.mind ?? mindMax);
     const mine = [...result.owned].map((id) => byId.get(id)).filter((e): e is RuleEntry => !!e);
     return {
       id: c.id,
@@ -85,7 +94,10 @@ export async function loadDcs(supabase: SupabaseClient, campaignId: string, opts
       state,
       tracked: states.has(c.id),
       hpMax,
-      hp: state.hp ?? hpMax,
+      hp: Math.min(hpMax, state.hp ?? hpMax),
+      hpFormula,
+      mindMax,
+      mind,
       armor: mine.filter((e) => e.kind === "armor"),
       weapons: mine.filter((e) => e.kind === "weapon"),
       mods: readMods(get, typeNames),

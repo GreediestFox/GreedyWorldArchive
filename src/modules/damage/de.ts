@@ -301,6 +301,11 @@ export const damage: Dictionary = {
   // body editor
   "Hit points": "Trefferpunkte",
   "Full HP": "Volle HP",
+  "Mind": "Verstand",
+  "Mind now": "Verstand jetzt",
+  "Full mind": "Voller Verstand",
+  "Max mind comes from [Verstand max] on the sheet.": "Der maximale Verstand kommt aus [Verstand max] auf dem Bogen.",
+  "Max HP comes from [Lebenspunkte max] on the sheet ({n}). A number typed here wins.": "Die maximalen HP kommen aus [Lebenspunkte max] auf dem Bogen ({n}). Eine hier eingetragene Zahl hat Vorrang.",
   "Average human 50, trained 50–55, elite 55–65, heavily augmented 65–80. Healing HP doesn't remove injuries.":
     "Durchschnittsmensch 50, trainiert 50–55, Elite 55–65, stark augmentiert 65–80. Geheilte HP entfernen keine Verletzungen.",
   "Tracks": "Leisten",

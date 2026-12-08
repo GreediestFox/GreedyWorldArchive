@@ -1,6 +1,6 @@
 // Checks the EP01 DCS calculation against the documents' worked examples: npm run test:dcs
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { conditionFactor, DEFAULT_SETTINGS, NO_MODS, parseDice, diceStats, resolveHit, zoneForRoll, type HitIn, type ItemIn } from "@/modules/damage/dcs";
+import { cleanState, conditionFactor, DEFAULT_SETTINGS, NO_MODS, parseDice, diceStats, resolveHit, zoneForRoll, type HitIn, type ItemIn } from "@/modules/damage/dcs";
 const eq = (a: any, b: any, m: string) => { if (a !== b) { console.log("FAIL", m, a, b); process.exitCode = 1; } else console.log("ok  ", m); };
 const vest = (con: number, covered = true): ItemIn => ({ id: "v", name: "Vest", coverage: 90, covered, layers: [{ id: "main", name: "", material: "", ar: { "*": 8 }, res: { ballistic: 0.2 }, durability: 100, con }] });
 const hit = (o: Partial<HitIn>): HitIn => ({ settings: DEFAULT_SETTINGS, zone: "chest", raw: 18, parts: [{ type: "ballistic", name: "Ballistic", share: 1, impact: 0.8 }], pen: 0.25, penFlat: 1, items: [vest(100)], mods: NO_MODS, hpBefore: 50, hpMax: 50, ...o });
@@ -79,3 +79,10 @@ eq(gearWeight(gear, [{ entryId: "vest", where: "pack" as const }]).pack, 4, "arm
 const rs = computeSheet({}, gear, own);
 eq(rs.get("Gewicht")?.value, 9.5, "[Gewicht] in formulas"); eq(rs.get("Weight in backpack")?.value, 2, "English alias");
 eq(rs.get("Last")?.value, 0.475, "formula using [Gewicht]");
+
+// Mind (Verstand) is kept in tracks and survives cleaning.
+{
+  const s = cleanState({ tracks: { mind: 7.4 } });
+  eq(s.tracks.mind, 7, "mind kept in tracks");
+  eq(cleanState({}).tracks.mind, null, "mind missing = full (null)");
+}

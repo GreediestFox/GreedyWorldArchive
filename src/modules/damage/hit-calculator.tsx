@@ -194,6 +194,7 @@ export function HitCalculator({
         characterId: ch?.id ?? null,
         targetName: who,
         damage: result.final,
+        hpMax,
         zone,
         wear: result.wear.map((w) => ({ itemId: w.itemId, layerId: w.layerId, loss: w.loss })),
         injury: ch && addInjury ? { zone, type: injType, severity: injSev, bleed: injBleed, effect: injEffect, status: "active", note: `${result.final} ${t("damage")}, ${weapon?.name ?? ""}`.trim() } : null,

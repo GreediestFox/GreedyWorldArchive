@@ -36,6 +36,15 @@ export async function BodySummary({ c, compact = false }: { c: DcsCharacter; com
         <span className="chip">{t(band.state)}</span>
       </div>
       <div className="h-2 border border-line/20 bg-panel-2"><div className="h-full bg-crimson" style={{ width: `${Math.min(100, (c.hp / c.hpMax) * 100)}%` }} /></div>
+      {c.mindMax !== null && c.mind !== null && (
+        <>
+          <div className="flex items-baseline gap-3" data-testid="mind-summary">
+            <span className="font-head text-2xl font-bold">{c.mind}</span>
+            <span className="text-muted">/ {c.mindMax} {t("Mind")}</span>
+          </div>
+          <div className="h-2 border border-line/20 bg-panel-2"><div className="h-full bg-accent" style={{ width: `${Math.min(100, (c.mind / Math.max(1, c.mindMax)) * 100)}%` }} /></div>
+        </>
+      )}
       {tracks.length > 0 && <p>{tracks.join(" · ")}</p>}
       {c.armor.length > 0 && (
         <p className="text-muted">
