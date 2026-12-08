@@ -1,0 +1,468 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useId, useMemo, useState, useTransition } from "react";
+import { useT } from "@/i18n/client";
+import { refKey } from "@/lib/formula";
+import type { RuleEntry } from "@/modules/rules/types";
+import { applyHit } from "./actions";
+import type { DcsCharacter } from "./data";
+import {
+  armorLayers, BLEEDING, catalog, COVER, coverageOf, critEffect, diceStats, fmt, hpBand, NO_MODS, parseDice, resolveHit,
+  rollDice, rollDie, SEVERITIES, weaponProfile, ZONE_INFO, ZONES, zoneForRoll,
+  type ArmorDcs, type DcsSettings, type ItemIn, type Zone,
+} from "./dcs";
+
+const MANUAL = "__manual";
+
+/** Injury name suggested by damage type (English and German type names). */
+const INJURY_BY_TYPE: Record<string, string> = {
+  slashing: "Cut", schnitt: "Cut", hieb: "Cut",
+  piercing: "Stab wound", stich: "Stab wound",
+  bludgeoning: "Blunt trauma", wucht: "Blunt trauma",
+  ballistic: "Gunshot wound", ballistisch: "Gunshot wound",
+  explosive: "Blast injury", explosiv: "Blast injury",
+  thermal: "Burn", thermisch: "Burn",
+  energy: "Energy burn", energie: "Energy burn",
+  chemical: "Chemical burn", chemisch: "Chemical burn",
+};
+
+function RollInput({ id, label, value, onChange, onRoll, sides, testId }: {
+  id: string; label: string; value: string; onChange: (v: string) => void; onRoll: () => void; sides: string; testId?: string;
+}) {
+  return (
+    <div>
+      <label className="label" htmlFor={id}>{label}</label>
+      <div className="flex gap-1">
+        <input id={id} type="number" className="input min-w-0" value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} />
+        <button type="button" className="btn-ghost shrink-0 px-3" onClick={onRoll} title={sides}>🎲 {sides}</button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * GM side: register one hit and work it out step by step, as the formula
+ * sheet does it by hand: attack against Evade, hit zone, coverage, armour
+ * condition, penetration, absorption, resistance, final damage, HP, armour
+ * wear and injury checks. Nothing changes until the GM presses Apply.
+ */
+export function HitCalculator({
+  campaignId,
+  settings,
+  entries,
+  characters,
+  initialTarget,
+}: {
+  campaignId: string;
+  settings: DcsSettings;
+  entries: RuleEntry[];
+  characters: DcsCharacter[];
+  initialTarget: string | null;
+}) {
+  const t = useT();
+  const uid = useId();
+  const router = useRouter();
+  const cat = useMemo(() => catalog(entries), [entries]);
+
+  const [target, setTarget] = useState<string>(initialTarget && characters.some((c) => c.id === initialTarget) ? initialTarget : characters[0]?.id ?? MANUAL);
+  const ch = characters.find((c) => c.id === target) ?? null;
+
+  // Someone without a sheet (an NPC, a creature): HP and armour typed in.
+  const [manualName, setManualName] = useState("");
+  const [manualHp, setManualHp] = useState(String(settings.hp));
+  const [manualMax, setManualMax] = useState(String(settings.hp));
+  const [manualArmor, setManualArmor] = useState<Record<string, number>>({});
+
+  // Attack
+  const [useAttack, setUseAttack] = useState(true);
+  const [d20, setD20] = useState("");
+  const [accuracy, setAccuracy] = useState("0");
+  const [agility, setAgility] = useState<string>(ch?.agility != null ? String(ch.agility) : "0");
+  const [evadeExtra, setEvadeExtra] = useState("0");
+  const [cover, setCover] = useState("none");
+
+  // Zone
+  const [d100, setD100] = useState("");
+  const [zonePick, setZonePick] = useState<Zone | "">("");
+  const zone: Zone | null = zonePick || (d100 ? zoneForRoll(Number(d100)) : null);
+
+  // Weapon
+  const [weaponId, setWeaponId] = useState<string>(cat.weapons[0]?.id ?? MANUAL);
+  const weapon = cat.weapons.find((w) => w.id === weaponId) ?? null;
+  const prof = weapon ? weaponProfile(weapon, cat) : null;
+  const [mDice, setMDice] = useState("3d8");
+  const [mType, setMType] = useState(cat.types[0]?.name ?? "");
+  const [mPen, setMPen] = useState("0");
+  const [mFlat, setMFlat] = useState("0");
+  const [raw, setRaw] = useState("");
+  const [rolls, setRolls] = useState<number[]>([]);
+  const [useCrit, setUseCrit] = useState(false);
+
+  const [covRolls, setCovRolls] = useState<Record<string, string>>({});
+  const [critRoll, setCritRoll] = useState("");
+
+  // Injury to record
+  const [addInjury, setAddInjury] = useState(false);
+  const [injType, setInjType] = useState("");
+  const [injSev, setInjSev] = useState("");
+  const [injBleed, setInjBleed] = useState(0);
+  const [injEffect, setInjEffect] = useState("");
+
+  const [msg, setMsg] = useState<{ ok?: boolean; error?: string } | null>(null);
+  const [saving, startSaving] = useTransition();
+
+  const dice = parseDice(weapon ? prof!.dice : mDice);
+  const parts = weapon
+    ? prof!.parts
+    : [{ type: refKey(mType) || "*", name: mType || "—", share: 1, impact: cat.types.find((x) => x.key === refKey(mType))?.impact ?? 1 }];
+  const pen = weapon ? prof!.pen : (Number(mPen) || 0) / 100;
+  const penFlat = weapon ? prof!.penFlat : Number(mFlat) || 0;
+  const critMult = weapon ? prof!.crit : 1;
+
+  // The armour that counts: the character's equipped armour, or what was typed in.
+  const worn = (() => {
+    if (ch) return ch.armor.filter((a) => ch.state.armor[a.id]?.equipped !== false).map((a) => ({ entry: a, conOf: (z: Zone, lid: string) => ch.state.armor[a.id]?.con[z]?.[lid] ?? 100 }));
+    return cat.armor.filter((a) => manualArmor[a.id] !== undefined).map((a) => ({ entry: a, conOf: () => manualArmor[a.id] ?? 100 }));
+  })();
+  const mods = ch?.mods ?? NO_MODS;
+  const hpMax = ch ? ch.hpMax : Number(manualMax) || settings.hp;
+  const hpBefore = ch ? ch.hp : Math.min(hpMax, Number(manualHp) || 0);
+
+  const armorEvade = worn.reduce((a, w) => a + (Number((w.entry.dcs as ArmorDcs)?.evade) || 0), 0);
+  const coverEvade = COVER.find((c) => c.key === cover)?.evade ?? 0;
+  const baseEvade = ch?.evade != null ? ch.evade : 10 + (Number(agility) || 0) + armorEvade;
+  const effEvade = baseEvade + coverEvade + (Number(evadeExtra) || 0);
+  const attackTotal = (Number(d20) || 0) + (Number(accuracy) || 0);
+  const nat20 = Number(d20) === 20;
+  const nat1 = Number(d20) === 1;
+  const blocked = cover === "full";
+  const hits = !useAttack || (!!d20 && !blocked && attackTotal >= effEvade);
+
+  const items: ItemIn[] = (() => {
+    if (!zone) return [];
+    return worn
+      .map((w) => {
+        const pct = coverageOf(w.entry, zone, mods);
+        const roll = covRolls[w.entry.id];
+        const covered = pct >= 100 ? true : pct <= 0 ? false : roll ? Number(roll) <= pct : false;
+        return { id: w.entry.id, name: w.entry.name, coverage: pct, covered, layers: armorLayers(w.entry, cat, (lid) => w.conOf(zone, lid)) };
+      })
+      .filter((i) => i.coverage > 0);
+  })();
+  const needCovRoll = items.filter((i) => i.coverage < 100 && !covRolls[i.id]);
+
+  const result = (() => {
+    if (!zone || raw === "" || !hits) return null;
+    return resolveHit({
+      settings, zone, raw: Number(raw) || 0, parts, pen, penFlat, critMult: useCrit ? critMult : 1,
+      items, mods, hpBefore, hpMax,
+    });
+  })();
+
+  const band = result ? hpBand(result.hpAfter, hpMax) : hpBand(hpBefore, hpMax);
+  const crit = critRoll ? critEffect(Number(critRoll)) : null;
+
+  function rollAll() {
+    setMsg(null);
+    if (useAttack) setD20(String(rollDie(20)));
+    if (!zonePick) setD100(String(rollDie(100)));
+    if (dice) { const r = rollDice(dice); setRaw(String(r.total)); setRolls(r.rolls); }
+    const z = zonePick || zoneForRoll(rollDie(100));
+    const cr: Record<string, string> = {};
+    for (const w of worn) if (coverageOf(w.entry, z, mods) > 0) cr[w.entry.id] = String(rollDie(100));
+    setCovRolls(cr);
+    setCritRoll("");
+  }
+
+  function prefillInjury() {
+    if (!result || !zone) return;
+    setAddInjury(true);
+    setInjType(t(INJURY_BY_TYPE[parts[0]?.type ?? ""] ?? "Injury"));
+    const byGrade: Record<string, string> = { I: "Minor", II: "Moderate", III: "Severe", IV: "Critical", V: "Critical" };
+    setInjSev(result.ipSeverity ?? byGrade[result.grade?.grade.split(" ")[0] ?? "I"] ?? "Minor");
+    setInjEffect(t(ZONE_INFO[zone].hint));
+  }
+
+  function apply() {
+    if (!result || !zone) return;
+    const who = ch?.name ?? (manualName.trim() || t("Someone else"));
+    const summary = `${who}: ${t(ZONE_INFO[zone].label)}, ${weapon?.name ?? (mDice + " " + mType)} · ${result.raw} → ${result.final} ${t("damage")} · HP ${hpBefore} → ${result.hpAfter}`;
+    startSaving(async () => {
+      const res = await applyHit(campaignId, {
+        characterId: ch?.id ?? null,
+        targetName: who,
+        damage: result.final,
+        zone,
+        wear: result.wear.map((w) => ({ itemId: w.itemId, layerId: w.layerId, loss: w.loss })),
+        injury: ch && addInjury ? { zone, type: injType, severity: injSev, bleed: injBleed, effect: injEffect, status: "active", note: `${result.final} ${t("damage")}, ${weapon?.name ?? ""}`.trim() } : null,
+        summary,
+        detail: {
+          zone, raw: result.raw, final: result.final, hpBefore, hpAfter: result.hpAfter, weapon: weapon?.name ?? null,
+          d20: useAttack ? Number(d20) || null : null, d100: Number(d100) || null, critical: nat20,
+          steps: result.steps,
+        },
+      });
+      if (res.error) return setMsg({ error: res.error });
+      setMsg({ ok: true });
+      setD20(""); setD100(""); setZonePick(""); setRaw(""); setRolls([]); setCovRolls({}); setCritRoll(""); setAddInjury(false); setUseCrit(false);
+      router.refresh();
+    });
+  }
+
+  const stepNo = (() => { let n = 0; return () => ++n; })();
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]" data-testid="hit-calculator">
+      <div className="min-w-0 space-y-4">
+        {/* target */}
+        <section className="card space-y-3">
+          <h2 className="text-xl font-bold"><span className="num mr-2 inline">{stepNo()}</span>{t("Target")}</h2>
+          <select aria-label={t("Target")} className="input" value={target} onChange={(e) => { setTarget(e.target.value); setCovRolls({}); const c = characters.find((x) => x.id === e.target.value); setAgility(c?.agility != null ? String(c.agility) : "0"); }} data-testid="hit-target">
+            {characters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <option value={MANUAL}>{t("Someone else (type in HP and armour)")}</option>
+          </select>
+          {ch ? (
+            <div className="space-y-1 text-sm">
+              <p data-no-i18n><span className="font-head text-2xl font-bold text-accent">{ch.hp}</span> / {ch.hpMax} HP · <span className="text-muted">{t(hpBand(ch.hp, ch.hpMax).state)}</span></p>
+              <p className="text-muted">
+                {ch.armor.length ? t("Armour: {list}", { list: ch.armor.map((a) => a.name + (ch.state.armor[a.id]?.equipped === false ? ` (${t("not worn")})` : "")).join(", ") }) : t("No armour on the sheet.")}
+              </p>
+              <Link className="text-accent hover:underline" href={`/campaigns/${campaignId}/damage/${ch.id}`}>{t("Body & armour of {name} →", { name: ch.name })}</Link>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <input aria-label={t("Name")} className="input" placeholder={t("Name (for the log)")} value={manualName} onChange={(e) => setManualName(e.target.value)} />
+              <div className="grid grid-cols-2 gap-2">
+                <div><label className="label" htmlFor={`${uid}-mhp`}>{t("HP now")}</label><input id={`${uid}-mhp`} type="number" className="input" value={manualHp} onChange={(e) => setManualHp(e.target.value)} /></div>
+                <div><label className="label" htmlFor={`${uid}-mmax`}>{t("Max HP")}</label><input id={`${uid}-mmax`} type="number" className="input" value={manualMax} onChange={(e) => setManualMax(e.target.value)} /></div>
+              </div>
+              <p className="label">{t("Armour worn (condition 0–100)")}</p>
+              <ul className="max-h-56 space-y-1 overflow-auto text-sm">
+                {cat.armor.map((a) => (
+                  <li key={a.id} className="flex items-center gap-2">
+                    <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={manualArmor[a.id] !== undefined} onChange={(e) => setManualArmor((m) => { const x = { ...m }; if (e.target.checked) x[a.id] = 100; else delete x[a.id]; return x; })} aria-label={a.name} />
+                    <span className="flex-1">{a.name}</span>
+                    {manualArmor[a.id] !== undefined && <input aria-label={t("Condition")} type="number" className="input w-20 py-1" value={manualArmor[a.id]} onChange={(e) => setManualArmor((m) => ({ ...m, [a.id]: Number(e.target.value) || 0 }))} />}
+                  </li>
+                ))}
+                {!cat.armor.length && <li className="text-muted">{t("No armour types in the rules yet.")}</li>}
+              </ul>
+            </div>
+          )}
+        </section>
+
+        {/* weapon & damage */}
+        <section className="card space-y-3">
+          <h2 className="text-xl font-bold"><span className="num mr-2 inline">{stepNo()}</span>{t("Weapon and damage")}</h2>
+          <select aria-label={t("Weapon")} className="input" value={weaponId} onChange={(e) => { setWeaponId(e.target.value); setRaw(""); setRolls([]); }} data-testid="hit-weapon">
+            {cat.weapons.map((w) => <option key={w.id} value={w.id}>{w.name} ({String(w.data?.damage ?? "?")})</option>)}
+            <option value={MANUAL}>{t("Type in a weapon")}</option>
+          </select>
+          {weapon ? (
+            <p className="text-sm text-muted" data-no-i18n>
+              {String(weapon.data?.damage ?? "")} · {parts.map((p) => `${p.name}${parts.length > 1 ? ` ${fmt(p.share * 100)}%` : ""}`).join(" + ")} · P {fmt(pen * 100)}% · P_flat {fmt(penFlat)}
+              {critMult !== 1 && <> · {t("critical")} ×{fmt(critMult)}</>}
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <div><label className="label" htmlFor={`${uid}-dice`}>{t("Damage dice")}</label><input id={`${uid}-dice`} className="input" value={mDice} onChange={(e) => setMDice(e.target.value)} /></div>
+              <div>
+                <label className="label" htmlFor={`${uid}-type`}>{t("Damage type")}</label>
+                <select id={`${uid}-type`} className="input" value={mType} onChange={(e) => setMType(e.target.value)}>
+                  <option value="">—</option>
+                  {cat.types.map((ty) => <option key={ty.key} value={ty.name}>{ty.name}</option>)}
+                </select>
+              </div>
+              <div><label className="label" htmlFor={`${uid}-pen`}>{t("Penetration %")}</label><input id={`${uid}-pen`} type="number" className="input" value={mPen} onChange={(e) => setMPen(e.target.value)} /></div>
+              <div><label className="label" htmlFor={`${uid}-pf`}>{t("Flat penetration")}</label><input id={`${uid}-pf`} type="number" className="input" value={mFlat} onChange={(e) => setMFlat(e.target.value)} /></div>
+            </div>
+          )}
+          {dice && dice.n > 0 && <p className="text-[0.85rem] text-muted">{t("Minimum {min}, average {avg}, maximum {max}.", diceStats(dice))}</p>}
+          <button type="button" className="btn w-full" onClick={rollAll} data-testid="roll-all">🎲 {t("Roll everything")}</button>
+        </section>
+
+        {/* attack */}
+        <section className="card space-y-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-xl font-bold"><span className="num mr-2 inline">{stepNo()}</span>{t("Attack")}</h2>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={!useAttack} onChange={(e) => setUseAttack(!e.target.checked)} />
+              {t("It hit, skip")}
+            </label>
+          </div>
+          {useAttack && (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                <RollInput id={`${uid}-d20`} label={t("Attack roll d20")} value={d20} onChange={setD20} onRoll={() => setD20(String(rollDie(20)))} sides="d20" testId="hit-d20" />
+                <div><label className="label" htmlFor={`${uid}-acc`}>{t("Accuracy")}</label><input id={`${uid}-acc`} type="number" className="input" value={accuracy} onChange={(e) => setAccuracy(e.target.value)} /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {ch?.evade == null && <div><label className="label" htmlFor={`${uid}-agi`}>{t("Agility of the target")}</label><input id={`${uid}-agi`} type="number" className="input" value={agility} onChange={(e) => setAgility(e.target.value)} /></div>}
+                <div><label className="label" htmlFor={`${uid}-evx`}>{t("Other Evade modifiers")}</label><input id={`${uid}-evx`} type="number" className="input" value={evadeExtra} onChange={(e) => setEvadeExtra(e.target.value)} /></div>
+                <div className="col-span-2">
+                  <label className="label" htmlFor={`${uid}-cov`}>{t("Cover")}</label>
+                  <select id={`${uid}-cov`} className="input" value={cover} onChange={(e) => setCover(e.target.value)}>
+                    {COVER.map((c) => <option key={c.key} value={c.key}>{t(c.label)}{c.evade ? ` (+${c.evade})` : ""}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="border-l-2 border-accent/60 pl-3 text-sm">
+                <p className="font-mono">{ch?.evade != null ? `Evade ${baseEvade}` : `Base Evade = 10 + ${Number(agility) || 0} + ${armorEvade} = ${baseEvade}`}</p>
+                <p className="font-mono" data-no-i18n>Effective Evade = {baseEvade} {coverEvade ? `+ ${coverEvade} ` : ""}{Number(evadeExtra) ? `${Number(evadeExtra) > 0 ? "+" : "−"} ${Math.abs(Number(evadeExtra))} ` : ""}= {effEvade}</p>
+                {d20 && <p className="font-mono" data-no-i18n>Attack Total = {d20} + {Number(accuracy) || 0} = {attackTotal} {attackTotal >= effEvade ? "≥" : "<"} {effEvade}</p>}
+                {blocked && <p className="text-bad">{t("Full hard cover: a direct attack can't hit. The attacker has to move, break the cover or attack indirectly.")}</p>}
+                {d20 && !blocked && <p className={hits ? "font-bold text-good" : "font-bold text-bad"} data-testid="hit-verdict">{hits ? t("Hit") : t("Miss")}{nat20 && ` · ${t("natural 20: critical candidate")}`}{nat1 && ` · ${t("natural 1: critical failure candidate")}`}</p>}
+              </div>
+            </>
+          )}
+        </section>
+
+        {/* zone */}
+        <section className="card space-y-3">
+          <h2 className="text-xl font-bold"><span className="num mr-2 inline">{stepNo()}</span>{t("Hit zone")}</h2>
+          <div className="grid grid-cols-2 gap-2">
+            <RollInput id={`${uid}-d100`} label={t("Hit location d100")} value={d100} onChange={(v) => { setD100(v); setZonePick(""); setCovRolls({}); }} onRoll={() => { setD100(String(rollDie(100))); setZonePick(""); setCovRolls({}); }} sides="d100" testId="hit-d100" />
+            <div>
+              <label className="label" htmlFor={`${uid}-zone`}>{t("…or aimed at")}</label>
+              <select id={`${uid}-zone`} className="input" value={zonePick} onChange={(e) => { setZonePick(e.target.value as Zone | ""); setCovRolls({}); }}>
+                <option value="">—</option>
+                {ZONES.map((z) => <option key={z} value={z}>{t(ZONE_INFO[z].label)}</option>)}
+              </select>
+            </div>
+          </div>
+          {zone && <p className="font-head text-2xl font-bold text-accent" data-testid="hit-zone">{t(ZONE_INFO[zone].label)}</p>}
+          {zone && items.length > 0 && (
+            <ul className="space-y-2">
+              {items.map((i) => (
+                <li key={i.id} className="grid grid-cols-[minmax(0,1fr)_8rem] items-end gap-2">
+                  <div className="text-sm">
+                    <p className="font-bold">{i.name}</p>
+                    <p className="text-muted">{t("Coverage")} {fmt(i.coverage, 1)}%{i.coverage >= 100 ? ` · ${t("always covered")}` : ""}</p>
+                  </div>
+                  {i.coverage < 100 ? (
+                    <div className="flex gap-1">
+                      <input aria-label={t("Coverage roll d100 for {name}", { name: i.name })} type="number" className="input min-w-0 py-1" value={covRolls[i.id] ?? ""} onChange={(e) => setCovRolls((m) => ({ ...m, [i.id]: e.target.value }))} />
+                      <button type="button" className="btn-ghost px-2" onClick={() => setCovRolls((m) => ({ ...m, [i.id]: String(rollDie(100)) }))}>🎲</button>
+                    </div>
+                  ) : <span />}
+                </li>
+              ))}
+            </ul>
+          )}
+          {zone && !items.length && <p className="text-sm text-muted">{t("No armour covers this zone.")}</p>}
+          {needCovRoll.length > 0 && <p className="text-sm text-bad">{t("Roll coverage for: {list}", { list: needCovRoll.map((i) => i.name).join(", ") })}</p>}
+        </section>
+
+        {/* raw damage */}
+        <section className="card space-y-3">
+          <h2 className="text-xl font-bold"><span className="num mr-2 inline">{stepNo()}</span>{t("Raw damage")}</h2>
+          <RollInput id={`${uid}-raw`} label={t("Damage roll D_raw")} value={raw} onChange={(v) => { setRaw(v); setRolls([]); }} onRoll={() => { if (dice) { const r = rollDice(dice); setRaw(String(r.total)); setRolls(r.rolls); } }} sides={dice && dice.n ? `${dice.n}d${dice.s}` : "—"} testId="hit-raw" />
+          {rolls.length > 0 && <p className="font-mono text-sm text-muted">{rolls.join(" + ")}{dice?.plus ? ` ${dice.plus > 0 ? "+" : "−"} ${Math.abs(dice.plus)}` : ""} = {raw}</p>}
+          {critMult !== 1 && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={useCrit} onChange={(e) => setUseCrit(e.target.checked)} />
+              {t("Apply the critical multiplier (×{n})", { n: fmt(critMult) })}
+            </label>
+          )}
+        </section>
+      </div>
+
+      {/* --- the calculation --------------------------------------------- */}
+      <div className="min-w-0 space-y-4">
+        <section className="card space-y-3" data-testid="hit-steps">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-2xl font-bold">{t("Calculation")}</h2>
+            <Link href={`/campaigns/${campaignId}/damage/formulas`} className="text-sm text-accent hover:underline" target="_blank">{t("Formula sheet ↗")}</Link>
+          </div>
+          {!result && (
+            <p className="text-muted">
+              {useAttack && d20 && !hits ? t("The attack missed: no damage.") : t("Fill in the hit zone and the raw damage (or press Roll everything) to see the steps.")}
+            </p>
+          )}
+          {result && (
+            <ol className="space-y-1.5">
+              {result.steps.map((s, i) => (
+                <li key={i} className={`grid gap-x-3 border-b border-line/10 pb-1.5 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] ${s.sub ? "sm:pl-4" : ""}`}>
+                  <span className="font-sc tracking-wide">{t(s.title)}</span>
+                  <span className="min-w-0 font-mono text-[0.85rem]">
+                    {s.formula && <span className="block text-muted">{s.formula}</span>}
+                    {s.calc && <span className="block">{s.calc}</span>}
+                    {s.note && <span className="block text-muted">{t(s.note)}</span>}
+                  </span>
+                  {s.result !== undefined && <span className="font-head text-lg font-bold text-accent sm:text-right">{t(s.result)}</span>}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+
+        {result && zone && (
+          <section className="card space-y-4" data-testid="hit-result">
+            <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
+              <div><p className="label">{t("Final damage")}</p><p className="font-head text-5xl font-bold text-accent" data-testid="hit-final">{result.final}</p></div>
+              <div><p className="label" data-no-i18n>HP</p><p className="font-head text-3xl font-bold">{hpBefore} → {result.hpAfter}</p><p className="text-sm text-muted">{t(band.state)}: {t(band.effect)}</p></div>
+              <div><p className="label">{t("Armour")}</p>
+                {result.wear.filter((w) => w.loss > 0).length
+                  ? result.wear.filter((w) => w.loss > 0).map((w) => <p key={w.itemId + w.layerId} className="text-sm" data-no-i18n>{w.itemName}{w.layerName ? ` · ${w.layerName}` : ""}: CON {w.before} → {w.after}</p>)
+                  : <p className="text-sm text-muted">{result.covered ? t("No condition loss.") : t("Not covered.")}</p>}
+              </div>
+            </div>
+            <div className="space-y-1 text-sm">
+              <p><b>{t("Injury grade")}:</b> {result.grade ? `${result.grade.grade} · ${t(result.grade.text)}` : "—"}</p>
+              <p><b>{t("Local injury check")}:</b> {result.thresholdHit ? t("Yes: {hint}", { hint: t(ZONE_INFO[zone].hint) }) : t("No (under {n})", { n: ZONE_INFO[zone].threshold })}</p>
+              <p><b>{t("Injury points")}:</b> {fmt(result.ip, 2)} {result.ipSeverity ? `· ${t(result.ipSeverity)}` : `· ${t("no automatic injury")}`}</p>
+              {(nat20 || result.critCandidate) && (
+                <div className="mt-2 border border-crimson/60 p-3">
+                  <p className="font-bold text-bad">{nat20 ? t("Natural 20: critical-hit candidate.") : t("20 or more final damage: critical-injury check.")}</p>
+                  <div className="mt-2 grid max-w-xs grid-cols-[minmax(0,1fr)_auto] gap-1">
+                    <input aria-label={t("Critical effect d100")} type="number" className="input py-1" placeholder="d100" value={critRoll} onChange={(e) => setCritRoll(e.target.value)} />
+                    <button type="button" className="btn-ghost px-3" onClick={() => setCritRoll(String(rollDie(100)))}>🎲 d100</button>
+                  </div>
+                  {crit && <p className="mt-1">{critRoll}: {t(crit.text)}</p>}
+                </div>
+              )}
+              <p className="text-[0.85rem] text-muted">{t("These are prompts for the GM, not a diagnosis: the GM decides the actual injury.")}</p>
+            </div>
+
+            {ch && (
+              <div className="space-y-2 border-t border-line/10 pt-3">
+                {!addInjury ? (
+                  <button type="button" className="btn-ghost" onClick={prefillInjury} data-testid="add-injury">{t("+ Record an injury")}</button>
+                ) : (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <div><label className="label" htmlFor={`${uid}-it`}>{t("Injury")}</label><input id={`${uid}-it`} className="input" value={injType} onChange={(e) => setInjType(e.target.value)} /></div>
+                    <div>
+                      <label className="label" htmlFor={`${uid}-is`}>{t("Severity")}</label>
+                      <select id={`${uid}-is`} className="input" value={injSev} onChange={(e) => setInjSev(e.target.value)}>
+                        {SEVERITIES.map((s) => <option key={s} value={s}>{t(s)}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="label" htmlFor={`${uid}-ib`}>{t("Bleeding")}</label>
+                      <select id={`${uid}-ib`} className="input" value={injBleed} onChange={(e) => setInjBleed(Number(e.target.value))}>
+                        {BLEEDING.map((b) => <option key={b.key} value={b.rate}>{t(b.label)}{b.rate ? ` (${b.rate} BP / ${t("round")})` : ""}</option>)}
+                      </select>
+                    </div>
+                    <div><label className="label" htmlFor={`${uid}-ie`}>{t("Functional effect")}</label><input id={`${uid}-ie`} className="input" value={injEffect} onChange={(e) => setInjEffect(e.target.value)} /></div>
+                    <button type="button" className="btn-ghost sm:col-span-2" onClick={() => setAddInjury(false)}>{t("No injury")}</button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3 border-t border-line/10 pt-3">
+              <button type="button" className="btn" onClick={apply} disabled={saving || needCovRoll.length > 0} data-testid="apply-hit">
+                {saving ? t("Saving…") : ch ? t("Apply to {name}", { name: ch.name }) : t("Write it in the hit log")}
+              </button>
+              {ch && <p className="text-sm text-muted">{t("Lowers HP and armour condition, adds the injury and logs every step.")}</p>}
+            </div>
+          </section>
+        )}
+        {msg?.error && <p className="text-sm text-bad">{msg.error}</p>}
+        {msg?.ok && <p className="text-sm text-good" data-testid="hit-saved">{t("Saved. The next hit starts from the new values.")}</p>}
+      </div>
+    </div>
+  );
+}

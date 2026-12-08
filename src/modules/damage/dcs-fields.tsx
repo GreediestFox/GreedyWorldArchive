@@ -1,0 +1,265 @@
+"use client";
+
+import { useId } from "react";
+import { useT } from "@/i18n/client";
+import { refKey } from "@/lib/formula";
+import type { RuleEntry, RuleKind } from "@/modules/rules/types";
+import {
+  DEFAULT_IMPACT, diceStats, parseDice, ZONE_INFO, ZONES,
+  type ArmorDcs, type ArmorLayer, type DamageDcs, type MaterialDcs, type WeaponDcs, type Zone,
+} from "./dcs";
+
+const newId = () => Math.random().toString(36).slice(2, 10);
+const numOr = (v: string) => (v === "" ? undefined : Number(v.replace(",", ".")));
+
+/** Coverage presets from the DCS spec 3.2, by zone group. */
+const COVERAGE_PRESETS: { label: string; zones: Zone[]; pct: number }[] = [
+  { label: "Full helmet", zones: ["head"], pct: 100 },
+  { label: "Partial helmet", zones: ["head"], pct: 80 },
+  { label: "Full chest plate", zones: ["chest", "abdomen"], pct: 90 },
+  { label: "Arm guards", zones: ["left_arm", "right_arm"], pct: 70 },
+];
+
+/**
+ * GM side, in the rules entry editor: the EP01 DCS values of a damage type,
+ * material, armour type or weapon type (rule_entries.dcs).
+ */
+export function DcsFields({
+  kind,
+  name,
+  value,
+  data,
+  others,
+  onChange,
+}: {
+  kind: RuleKind;
+  name: string;
+  value: Record<string, unknown>;
+  data: Record<string, string | number>;
+  others: RuleEntry[];
+  onChange: (v: Record<string, unknown>) => void;
+}) {
+  const t = useT();
+  const uid = useId();
+  const types = others.filter((o) => o.kind === "damage");
+  const materials = others.filter((o) => o.kind === "material");
+  const noTypes = types.length === 0 && (
+    <p className="text-sm text-muted">{t("Add damage types first (or the EP01 defaults on the Damage & armor page): resistances are set per damage type.")}</p>
+  );
+
+  if (kind === "damage") {
+    const d = value as DamageDcs;
+    return (
+      <section className="card space-y-3" data-testid="dcs-fields">
+        <h2 className="text-2xl font-bold">{t("Damage calculation (EP01)")}</h2>
+        <div className="max-w-xs">
+          <label className="label" htmlFor={`${uid}-imp`}>{t("Impact factor I")}</label>
+          <input id={`${uid}-imp`} type="number" step="0.1" className="input" value={d.impact ?? ""} placeholder={String(DEFAULT_IMPACT[refKey(name)] ?? 1)}
+            onChange={(e) => onChange({ ...d, impact: numOr(e.target.value) })} />
+          <p className="mt-1 text-[0.85rem] text-muted">{t("How much armour wear this type causes (only used with durability wear). Slashing 0.5, Piercing 0.7, Bludgeoning 1.2, Ballistic 0.8, Explosive 1.5, Thermal 0.6, Energy 0.8, Chemical 0.5.")}</p>
+        </div>
+      </section>
+    );
+  }
+
+  if (kind === "material") {
+    const d = value as MaterialDcs;
+    const res = d.res ?? {};
+    return (
+      <section className="card space-y-3" data-testid="dcs-fields">
+        <h2 className="text-2xl font-bold">{t("Damage calculation (EP01)")}</h2>
+        <div className="max-w-xs">
+          <label className="label" htmlFor={`${uid}-dur`}>{t("Durability DUR")}</label>
+          <input id={`${uid}-dur`} type="number" className="input" value={d.durability ?? ""} placeholder="100" onChange={(e) => onChange({ ...d, durability: numOr(e.target.value) })} />
+          <p className="mt-1 text-[0.85rem] text-muted">{t("Fabric 40, Leather 60, Chainmail 80, Ceramic 100, Steel 120, Composite 140, High-performance alloy 180.")}</p>
+        </div>
+        <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Resistance per damage type (%)")}</h3>
+        {noTypes}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {types.map((ty) => {
+            const k = ty.ref || ty.name;
+            return (
+              <div key={ty.id}>
+                <label className="label" htmlFor={`${uid}-r-${ty.id}`}>{ty.name}</label>
+                <input id={`${uid}-r-${ty.id}`} type="number" className="input" value={res[k] ?? ""} placeholder="0"
+                  onChange={(e) => onChange({ ...d, res: { ...res, [k]: numOr(e.target.value) as number } })} />
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-[0.85rem] text-muted">{t("Positive values resist, negative values make it worse. Recommended limits +80% and −50%.")}</p>
+      </section>
+    );
+  }
+
+  if (kind === "armor") {
+    const d = value as ArmorDcs;
+    const layers = d.layers ?? [];
+    const cov = d.coverage ?? {};
+    const setLayer = (i: number, patch: Partial<ArmorLayer>) => onChange({ ...d, layers: layers.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
+    const plain = Number(data.armor) || 0;
+    return (
+      <section className="card space-y-4" data-testid="dcs-fields">
+        <h2 className="text-2xl font-bold">{t("Damage calculation (EP01)")}</h2>
+
+        <div className="space-y-2">
+          <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Layers")}</h3>
+          <p className="text-[0.85rem] text-muted">
+            {t("Every layer has its own material, armour rating (AR) and condition. The AR of the layers is added; their resistance is averaged, weighted by AR.")}
+            {!layers.length && plain > 0 && <> {t("Without layers the armor value ({n}) counts as one layer without a material.", { n: plain })}</>}
+          </p>
+          {layers.map((l, i) => (
+            <details key={l.id} className="border border-line/15 p-3" open={i === layers.length - 1 && !l.material} data-testid="dcs-layer">
+              <summary className="flex cursor-pointer flex-wrap items-center gap-2">
+                <span className="font-head text-lg font-bold">{l.name || t("Layer {n}", { n: i + 1 })}</span>
+                <span className="chip">{l.material || "—"}</span>
+                <span className="chip text-accent" data-no-i18n>AR {l.ar}</span>
+              </summary>
+              <div className="mt-3 grid gap-3 sm:grid-cols-4">
+                <div className="sm:col-span-2">
+                  <label className="label" htmlFor={`${uid}-ln-${l.id}`}>{t("Name")}</label>
+                  <input id={`${uid}-ln-${l.id}`} className="input" value={l.name} maxLength={80} placeholder={t("e.g. Outer layer")} onChange={(e) => setLayer(i, { name: e.target.value })} />
+                </div>
+                <div>
+                  <label className="label" htmlFor={`${uid}-lm-${l.id}`}>{t("Material")}</label>
+                  <select id={`${uid}-lm-${l.id}`} className="input" value={l.material} onChange={(e) => setLayer(i, { material: e.target.value })}>
+                    <option value="">—</option>
+                    {materials.map((m) => <option key={m.id} value={m.ref || m.name}>{m.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="label" htmlFor={`${uid}-la-${l.id}`}>{t("Base AR")}</label>
+                  <input id={`${uid}-la-${l.id}`} type="number" className="input" value={l.ar} onChange={(e) => setLayer(i, { ar: Number(e.target.value) || 0 })} />
+                </div>
+                <div>
+                  <label className="label" htmlFor={`${uid}-ld-${l.id}`}>{t("Durability")}</label>
+                  <input id={`${uid}-ld-${l.id}`} type="number" className="input" value={l.durability ?? ""} placeholder={t("material")} onChange={(e) => setLayer(i, { durability: numOr(e.target.value) })} />
+                </div>
+              </div>
+              {types.length > 0 && (
+                <div className="mt-3 space-y-1">
+                  <p className="text-[0.85rem] text-muted">{t("Optional, per damage type: a different AR, or a resistance (%) instead of the material's.")}</p>
+                  <div className="grid gap-x-3 gap-y-1 text-sm sm:grid-cols-2">
+                    {types.map((ty) => {
+                      const k = ty.ref || ty.name;
+                      return (
+                        <div key={ty.id} className="grid grid-cols-[minmax(0,1fr)_5rem_5rem] items-center gap-2">
+                          <span className="truncate">{ty.name}</span>
+                          <input aria-label={`${ty.name} AR`} type="number" className="input py-1" placeholder={`AR ${l.ar}`} value={l.arBy?.[k] ?? ""}
+                            onChange={(e) => setLayer(i, { arBy: { ...l.arBy, [k]: numOr(e.target.value) as number } })} />
+                          <input aria-label={`${ty.name} RES %`} type="number" className="input py-1" placeholder={"RES %"} value={l.resBy?.[k] ?? ""}
+                            onChange={(e) => setLayer(i, { resBy: { ...l.resBy, [k]: numOr(e.target.value) as number } })} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              <div className="mt-3 flex gap-2">
+                <button type="button" className="btn-ghost px-3 py-1 text-sm" disabled={i === 0} onClick={() => { const x = [...layers]; [x[i - 1], x[i]] = [x[i]!, x[i - 1]!]; onChange({ ...d, layers: x }); }}>↑ {t("Outer")}</button>
+                <button type="button" className="btn-ghost btn-danger px-3 py-1 text-sm" onClick={() => onChange({ ...d, layers: layers.filter((_, j) => j !== i) })}>{t("Remove layer")}</button>
+              </div>
+            </details>
+          ))}
+          <button type="button" className="btn-ghost" data-testid="dcs-add-layer"
+            onClick={() => onChange({ ...d, layers: [...layers, { id: newId(), name: "", material: "", ar: layers.length ? 0 : plain }] })}>
+            {t("+ Layer")}
+          </button>
+        </div>
+
+        <div className="space-y-2">
+          <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Coverage per hit zone (%)")}</h3>
+          <p className="text-[0.85rem] text-muted">{t("How much of each zone the armour protects. On a hit the GM rolls d100: at or under the coverage the armour counts, above it the hit finds a gap.")}</p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {ZONES.map((z) => (
+              <div key={z}>
+                <label className="label" htmlFor={`${uid}-c-${z}`}>{t(ZONE_INFO[z].label)}</label>
+                <input id={`${uid}-c-${z}`} type="number" min={0} max={100} className="input" value={cov[z] ?? ""} placeholder="0"
+                  onChange={(e) => onChange({ ...d, coverage: { ...cov, [z]: numOr(e.target.value) } })} />
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {COVERAGE_PRESETS.map((p) => (
+              <button key={p.label} type="button" className="chip hover:border-accent" onClick={() => onChange({ ...d, coverage: { ...cov, ...Object.fromEntries(p.zones.map((z) => [z, p.pct])) } })}>
+                {t(p.label)} {p.pct}%
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className="label" htmlFor={`${uid}-ev`}>{t("Evade modifier")}</label>
+            <input id={`${uid}-ev`} type="number" className="input" value={d.evade ?? ""} placeholder="0" onChange={(e) => onChange({ ...d, evade: numOr(e.target.value) })} />
+          </div>
+          <div>
+            <label className="label" htmlFor={`${uid}-rad`}>{t("Radiation protection %")}</label>
+            <input id={`${uid}-rad`} type="number" className="input" value={d.rad ?? ""} placeholder="0" onChange={(e) => onChange({ ...d, rad: numOr(e.target.value) })} />
+          </div>
+          <div>
+            <label className="label" htmlFor={`${uid}-chem`}>{t("Chemical protection %")}</label>
+            <input id={`${uid}-chem`} type="number" className="input" value={d.chem ?? ""} placeholder="0" onChange={(e) => onChange({ ...d, chem: numOr(e.target.value) })} />
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (kind === "weapon") {
+    const d = value as WeaponDcs;
+    const parts = d.parts ?? [];
+    const dice = parseDice(String(data.damage ?? ""));
+    const st = dice ? diceStats(dice) : null;
+    return (
+      <section className="card space-y-4" data-testid="dcs-fields">
+        <h2 className="text-2xl font-bold">{t("Damage calculation (EP01)")}</h2>
+        {st && (
+          <p className="text-sm text-muted">
+            {t("Damage {dice}: minimum {min}, average {avg}, maximum {max}.", { dice: String(data.damage), min: st.min, avg: st.avg, max: st.max })}
+          </p>
+        )}
+        <div className="grid gap-3 sm:grid-cols-5">
+          <div>
+            <label className="label" htmlFor={`${uid}-p`}>{t("Penetration %")}</label>
+            <input id={`${uid}-p`} type="number" min={0} max={100} className="input" value={d.pen ?? ""} placeholder="0" onChange={(e) => onChange({ ...d, pen: numOr(e.target.value) })} />
+          </div>
+          <div>
+            <label className="label" htmlFor={`${uid}-pf`}>{t("Flat penetration")}</label>
+            <input id={`${uid}-pf`} type="number" className="input" value={d.penFlat ?? ""} placeholder="0" onChange={(e) => onChange({ ...d, penFlat: numOr(e.target.value) })} />
+          </div>
+          <div>
+            <label className="label" htmlFor={`${uid}-acc`}>{t("Accuracy")}</label>
+            <input id={`${uid}-acc`} type="number" className="input" value={d.accuracy ?? ""} placeholder="0" onChange={(e) => onChange({ ...d, accuracy: numOr(e.target.value) })} />
+          </div>
+          <div>
+            <label className="label" htmlFor={`${uid}-cr`}>{t("Critical multiplier")}</label>
+            <input id={`${uid}-cr`} type="number" step="0.1" className="input" value={d.crit ?? ""} placeholder="1" onChange={(e) => onChange({ ...d, crit: numOr(e.target.value) })} />
+          </div>
+          <div>
+            <label className="label" htmlFor={`${uid}-im`}>{t("Impact factor")}</label>
+            <input id={`${uid}-im`} type="number" step="0.1" className="input" value={d.impact ?? ""} placeholder={t("damage type")} onChange={(e) => onChange({ ...d, impact: numOr(e.target.value) })} />
+          </div>
+        </div>
+        <div className="space-y-2">
+          <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Mixed damage (optional)")}</h3>
+          <p className="text-[0.85rem] text-muted">{t("A grenade can be 60% explosive and 40% ballistic. Each part is worked out against its own resistance; flat penetration is split by share. Leave empty to use the weapon's one damage type.")}</p>
+          {noTypes}
+          {parts.map((p, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              <select aria-label={t("Damage type")} className="input w-48" value={p.type} onChange={(e) => onChange({ ...d, parts: parts.map((x, j) => (j === i ? { ...x, type: e.target.value } : x)) })}>
+                <option value="">—</option>
+                {types.map((ty) => <option key={ty.id} value={ty.ref || ty.name}>{ty.name}</option>)}
+              </select>
+              <input aria-label={t("Share %")} type="number" className="input w-24" value={p.share} onChange={(e) => onChange({ ...d, parts: parts.map((x, j) => (j === i ? { ...x, share: Number(e.target.value) || 0 } : x)) })} />
+              <span className="text-muted">%</span>
+              <button type="button" className="btn-ghost btn-danger px-3 py-1 text-sm" onClick={() => onChange({ ...d, parts: parts.filter((_, j) => j !== i) })}>{t("Remove")}</button>
+            </div>
+          ))}
+          <button type="button" className="btn-ghost" onClick={() => onChange({ ...d, parts: [...parts, { type: "", share: parts.length ? 0 : 100 }] })}>{t("+ Damage part")}</button>
+        </div>
+      </section>
+    );
+  }
+  return null;
+}

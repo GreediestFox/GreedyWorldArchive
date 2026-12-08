@@ -3,6 +3,7 @@ import { site } from "./de/site";
 import { archive } from "../modules/archive/de";
 import { bestiary } from "../modules/bestiary/de";
 import { characters } from "../modules/characters/de";
+import { damage } from "../modules/damage/de";
 import { library } from "../modules/library/de";
 import { lore } from "../modules/lore/de";
 import { maps } from "../modules/maps/de";
@@ -31,4 +32,5 @@ export const de: Dictionary = {
   ...maps,
   ...search,
   ...rules,
+  ...damage,
 };

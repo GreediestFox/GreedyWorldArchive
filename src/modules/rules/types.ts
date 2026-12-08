@@ -1,3 +1,4 @@
+import { cleanDcs } from "@/modules/damage/dcs";
 // The GM's rules database ("Rules"): attributes, skills, perks, abilities,
 // weapon types, damage types, armor types, items… kept in
 // public.rule_entries (migrations 0012, 0014). Every entry has a reference
@@ -8,7 +9,7 @@
 // requirements (attribute and skill levels) are met; abilities are unlocked
 // by perks or by steps on a skill's progression.
 
-export type RuleKind = "attribute" | "skill" | "perk" | "ability" | "weapon" | "damage" | "armor" | "item";
+export type RuleKind = "attribute" | "skill" | "perk" | "ability" | "weapon" | "damage" | "armor" | "item" | "material";
 
 export const RULE_KINDS: { kind: RuleKind; title: string; plural: string; hint: string }[] = [
   { kind: "attribute", title: "Attribute", plural: "Attributes", hint: "A base value every character has (e.g. Strength). Players raise it with points; skills use it in their formulas." },
@@ -17,7 +18,8 @@ export const RULE_KINDS: { kind: RuleKind; title: string; plural: string; hint: 
   { kind: "ability", title: "Ability", plural: "Special abilities", hint: "Unlocked by a perk or a step on a skill's progression; its bonuses change other values." },
   { kind: "weapon", title: "Weapon type", plural: "Weapon types", hint: "Damage, damage type and which skill it uses." },
   { kind: "damage", title: "Damage type", plural: "Damage types", hint: "Fire, cut, blunt… for weapons and resistances." },
-  { kind: "armor", title: "Armor type", plural: "Armor types", hint: "Armor value and what it costs to wear." },
+  { kind: "armor", title: "Armor type", plural: "Armor types", hint: "Layers of materials with their armour rating, coverage per hit zone and what it costs to wear." },
+  { kind: "material", title: "Material", plural: "Materials", hint: "What armour layers are made of: resistance per damage type and durability (EP01 DCS)." },
   { kind: "item", title: "Item", plural: "Items", hint: "Things characters can carry; can give bonuses while held." },
 ];
 
@@ -75,6 +77,8 @@ export type RuleEntry = {
   unlocks: string[];
   /** Attributes: the modifier, "<ref> Mod"; [Value] stands for the attribute (migration 0014). */
   modifier: string;
+  /** EP01 DCS values: armour layers and coverage, weapon penetration, material resistances (migration 0015). */
+  dcs: Record<string, unknown>;
   tags: string[];
   icon_path: string | null;
   /** Players can read the full description too. */
@@ -108,12 +112,16 @@ export const KIND_FIELDS: Record<RuleKind, { key: string; label: string; type: "
     { key: "penalty", label: "Penalty", type: "text" },
     { key: "weight", label: "Weight", type: "number" },
   ],
+  material: [],
   item: [
     { key: "weight", label: "Weight", type: "number" },
     { key: "price", label: "Price", type: "text" },
     { key: "rarity", label: "Rarity", type: "text" },
   ],
 };
+
+/** Kinds with EP01 DCS values (rule_entries.dcs). */
+export const DCS_KINDS = new Set<RuleKind>(["damage", "material", "armor", "weapon"]);
 
 export function newId(): string {
   return Math.random().toString(36).slice(2, 10);
@@ -184,6 +192,7 @@ export function cleanEntryInput(v: Record<string, unknown>) {
     .filter((r) => r.ref);
   const unlocks = [...new Set((Array.isArray(v.unlocks) ? v.unlocks : []).map((x) => str(x, 40)).filter((x) => /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 30);
   return {
+    ...(DCS_KINDS.has(kind) && v.dcs !== undefined ? { dcs: cleanDcs(kind, v.dcs) } : {}),
     kind,
     name,
     reqs,

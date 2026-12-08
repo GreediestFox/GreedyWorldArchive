@@ -1,6 +1,7 @@
 import { archive } from "./archive/module";
 import { bestiary } from "./bestiary/module";
 import { characters } from "./characters/module";
+import { damage } from "./damage/module";
 import { library } from "./library/module";
 import { lore } from "./lore/module";
 import { maps } from "./maps/module";
@@ -22,6 +23,7 @@ import type { CampaignModule } from "./types";
 export const MODULES: CampaignModule[] = [
   characters,
   rules,
+  damage,
   maps,
   quests,
   archive,

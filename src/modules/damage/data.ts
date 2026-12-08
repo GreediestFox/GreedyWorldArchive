@@ -1,0 +1,97 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Character } from "@/lib/types";
+import { characterBase } from "@/modules/rules/base-values";
+import { entriesForLayout, loadEntries } from "@/modules/rules/data";
+import { computeSheet } from "@/modules/rules/engine";
+import type { RuleEntry } from "@/modules/rules/types";
+import { cleanLayout, type SheetTemplate } from "@/modules/characters/templates";
+import {
+  catalog, cleanSettings, cleanState, EMPTY_STATE, MOD_NAMES, modBaseNames, readMods,
+  type CharacterDcs, type DcsCatalog, type DcsMods, type DcsSettings,
+} from "./dcs";
+
+export type DcsCharacter = {
+  id: string;
+  name: string;
+  owner_id: string;
+  state: CharacterDcs;
+  /** The GM has a record for this character (character_dcs row). */
+  tracked: boolean;
+  hpMax: number;
+  hp: number;
+  /** Armour entries the character has (from "Skills & items"). */
+  armor: RuleEntry[];
+  weapons: RuleEntry[];
+  mods: DcsMods;
+  /** Suggested Evade parts from the sheet, when it has them. */
+  agility: number | null;
+  evade: number | null;
+  accuracy: number | null;
+};
+
+export type DcsHit = { id: string; character_id: string | null; target_name: string; summary: string; detail: Record<string, unknown>; created_at: string };
+
+/**
+ * Everything the DCS pages need: settings, the rules catalog, and every
+ * character with its HP, tracks, armour and perk modifiers worked out.
+ * `missing` is true while migration 0015 has not been run.
+ */
+export async function loadDcs(supabase: SupabaseClient, campaignId: string, opts: { characterId?: string; hits?: number } = {}) {
+  let chars = supabase.from("characters").select("*").eq("campaign_id", campaignId).order("name");
+  if (opts.characterId) chars = chars.eq("id", opts.characterId);
+  const [{ entries }, settingsRes, statesRes, charsRes, tplRes, hitsRes] = await Promise.all([
+    loadEntries(supabase, campaignId),
+    supabase.from("dcs_settings").select("settings").eq("campaign_id", campaignId).maybeSingle<{ settings: unknown }>(),
+    supabase.from("character_dcs").select("*").eq("campaign_id", campaignId),
+    chars.returns<Character[]>(),
+    supabase.from("sheet_templates").select("id, layout").eq("campaign_id", campaignId).returns<Pick<SheetTemplate, "id" | "layout">[]>(),
+    opts.hits
+      ? (opts.characterId
+        ? supabase.from("dcs_hits").select("*").eq("campaign_id", campaignId).eq("character_id", opts.characterId)
+        : supabase.from("dcs_hits").select("*").eq("campaign_id", campaignId)
+      ).order("created_at", { ascending: false }).limit(opts.hits).returns<DcsHit[]>()
+      : Promise.resolve({ data: [] as DcsHit[], error: null }),
+  ]);
+  const missing = !!settingsRes.error || !!statesRes.error;
+  const settings: DcsSettings = cleanSettings(settingsRes.data?.settings);
+  const cat: DcsCatalog = catalog(entries);
+  const typeNames = cat.types.map((t) => t.name);
+  const layouts = new Map((tplRes.data ?? []).map((x) => [x.id, cleanLayout(x.layout)]));
+  const states = new Map((statesRes.data ?? []).map((r: Record<string, unknown>) => [String(r.character_id), cleanState(r)]));
+  const byId = new Map(entries.map((e) => [e.id, e]));
+
+  const characters: DcsCharacter[] = (charsRes.data ?? []).map((c) => {
+    const state = states.get(c.id) ?? EMPTY_STATE;
+    const layout = c.template_id ? layouts.get(c.template_id) ?? null : null;
+    const owned = Array.isArray(c.rule_owned) ? c.rule_owned : [];
+    const base = characterBase(c, layout);
+    for (const n of modBaseNames(typeNames)) if (!(n in base)) base[n] = 0;
+    const result = computeSheet(base, entriesForLayout(entries, layout), owned);
+    const get = (n: string) => result.get(n)?.value;
+    const firstOf = (names: readonly string[]) => {
+      for (const n of names) { const v = get(n); if (v !== undefined) return v; }
+      return null;
+    };
+    const hpMax = state.hp_max ?? settings.hp;
+    const mine = [...result.owned].map((id) => byId.get(id)).filter((e): e is RuleEntry => !!e);
+    return {
+      id: c.id,
+      name: c.name,
+      owner_id: c.owner_id,
+      state,
+      tracked: states.has(c.id),
+      hpMax,
+      hp: state.hp ?? hpMax,
+      armor: mine.filter((e) => e.kind === "armor"),
+      weapons: mine.filter((e) => e.kind === "weapon"),
+      mods: readMods(get, typeNames),
+      agility: firstOf(MOD_NAMES.agility),
+      evade: layout ? firstOf(MOD_NAMES.evade) : null,
+      accuracy: firstOf(MOD_NAMES.accuracy),
+    };
+  });
+
+  /** The GM saved DCS settings: the campaign uses the system. */
+  const configured = !!settingsRes.data;
+  return { settings, cat, entries, characters, hits: hitsRes.data ?? [], missing, configured };
+}

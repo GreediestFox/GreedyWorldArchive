@@ -1,0 +1,42 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { getT } from "@/i18n/server";
+import { loadCampaign } from "@/lib/campaign";
+import { DCS_KINDS } from "@/modules/rules/types";
+import { loadDcs } from "../data";
+import { HitCalculator } from "../hit-calculator";
+
+export const metadata: Metadata = { title: "Register a hit · Greedy World Archive" };
+
+async function Hit({ params, searchParams }: PageProps<"/campaigns/[id]/damage/hit">) {
+  const t = await getT();
+  const { id } = await params;
+  const sp = await searchParams;
+  const base = `/campaigns/${id}/damage`;
+  const { supabase, campaign, isGm } = await loadCampaign(id, `${base}/hit`);
+  if (!isGm) notFound();
+  const { characters, settings, entries, missing } = await loadDcs(supabase, id);
+  const target = typeof sp.target === "string" ? sp.target : null;
+  return (
+    <div className="space-y-6">
+      <section className="page-hero hero-bleed space-y-2 pb-4">
+        <Link href={base} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {t("Damage & armor")} · {campaign.name}</Link>
+        <p className="eyebrow">{t("GM side · EP01 Damage Calculation System")}</p>
+        <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{t("Register a hit")}</h1>
+      </section>
+      {missing && <p className="border border-crimson/60 p-3 text-bad">{t("The database update 0015 has not been run yet.")}</p>}
+      <HitCalculator campaignId={id} settings={settings} entries={entries.filter((e) => DCS_KINDS.has(e.kind))} characters={characters} initialTarget={target} />
+    </div>
+  );
+}
+
+export default async function HitPage(props: PageProps<"/campaigns/[id]/damage/hit">) {
+  const t = await getT();
+  return (
+    <Suspense fallback={<p className="text-muted">{t("Loading…")}</p>}>
+      <Hit {...props} />
+    </Suspense>
+  );
+}
