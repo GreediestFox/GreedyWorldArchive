@@ -15,9 +15,12 @@ export type BlockKind =
   | "spells"
   | "notes"
   | "fields"
+  | "stats"
+  | "skilllist"
   | "text"
   | "bar"
   | "skillbars"
+  | "ruleattrs"
   | "entries"
   | "separator";
 
@@ -31,11 +34,22 @@ export type SheetField = {
   type: "number" | "text";
   /** Worked out from other values instead of typed in (rules formula). */
   formula?: string;
+  /** Number fields the player fills in: the value a new character starts with. */
+  base?: number;
 };
 
+/** A bonus or malus the player can pick for a row (e.g. Trainiert +4). */
+export type SheetBonus = { id: string; name: string; op: "+" | "-" | "*"; value: number };
+
+/** Block kinds made of the GM's own named values (fields). */
+export const FIELD_KINDS = new Set<BlockKind>(["fields", "stats", "skilllist"]);
+
+/** A formula the GM saved under a name, to reuse in other values. */
+export type SavedFormula = { id: string; name: string; formula: string };
+
 /** Kinds of rules entries a list block can show. Matches RuleKind (rules module). */
-export type EntryKind = "skill" | "ability" | "weapon" | "damage" | "armor" | "item";
-const ENTRY_KINDS = new Set<EntryKind>(["skill", "ability", "weapon", "damage", "armor", "item"]);
+export type EntryKind = "skill" | "perk" | "ability" | "weapon" | "damage" | "armor" | "item";
+const ENTRY_KINDS = new Set<EntryKind>(["skill", "perk", "ability", "weapon", "damage", "armor", "item"]);
 
 export type SheetBlock = {
   id: string;
@@ -43,14 +57,18 @@ export type SheetBlock = {
   title: string;
   /** Also shown on the small character overview, not only the full sheet. */
   overview: boolean;
-  /** Only for kind "fields": the GM's own values (kept in characters.sheet_data). */
+  /** Kinds "fields", "stats", "skilllist": the GM's own values (kept in characters.sheet_data). */
   fields?: SheetField[];
+  /** Field kinds: a modifier worked out from each number, by "<name> Mod". [Value] stands for the number. */
+  mod?: string;
+  /** Field kinds: bonuses / maluses the player picks per row (kept as sheet_data["<field id>.bonus"]). */
+  bonuses?: SheetBonus[];
   /** Where it sits on the full sheet; default depends on the kind (ZONE_OF). */
   zone?: Zone;
   /** kind "bar": the value and the maximum, by reference name (e.g. HP, Max HP). */
   value?: string;
   max?: string;
-  /** kind "skillbars": only skills with this tag (empty = all the sheet uses). */
+  /** kinds "skillbars", "ruleattrs": only entries with this tag (empty = all the sheet uses). */
   tag?: string;
   /** kind "entries": which kind of rules entry it lists. */
   entryKind?: EntryKind;
@@ -65,9 +83,12 @@ export const ZONE_OF: Record<BlockKind, Zone> = {
   senses: "left",
   proficiencies: "left",
   fields: "left",
+  stats: "top",
+  skilllist: "middle",
   separator: "left",
   skills: "middle",
   skillbars: "middle",
+  ruleattrs: "top",
   attacks: "right",
   features: "right",
   inventory: "right",
@@ -87,7 +108,7 @@ export function zoneOf(b: Pick<SheetBlock, "kind" | "zone">): Zone {
  */
 export type SheetRules = { mode: "all" | "tags"; tags: string[] };
 
-export type SheetLayout = { blocks: SheetBlock[]; rules?: SheetRules };
+export type SheetLayout = { blocks: SheetBlock[]; rules?: SheetRules; formulas?: SavedFormula[] };
 
 export type SheetTemplate = {
   id: string;
@@ -116,8 +137,11 @@ export const BLOCK_KINDS: { kind: BlockKind; title: string; hint: string; group:
   { kind: "spells", title: "Spells", hint: "Spell slots, save DC and the spell list.", group: "classic", icon: "✺" },
   { kind: "notes", title: "Notes", hint: "The character's free notes.", group: "classic", icon: "✎" },
   { kind: "fields", title: "Own values", hint: "Your own named values (numbers or short text), for stats 5e doesn't have.", group: "own", icon: "#" },
+  { kind: "stats", title: "Own attributes", hint: "Your own base values (e.g. Agility, Strength) with a start value, each with a modifier if you like.", group: "own", icon: "◆" },
+  { kind: "skilllist", title: "Own skills", hint: "A list of your own skills, each worked out by a formula, with a bonus/malus list (e.g. Trained +4).", group: "own", icon: "≡" },
   { kind: "separator", title: "Separator", hint: "A heading line that splits a column into parts.", group: "own", icon: "—" },
   { kind: "bar", title: "Bar", hint: "A bar that drains, like hit points: a value and its maximum, by name.", group: "rules", icon: "▭" },
+  { kind: "ruleattrs", title: "Attributes (rules)", hint: "The attributes from the rules database as boxes with their modifier.", group: "rules", icon: "◈" },
   { kind: "skillbars", title: "Skill bars", hint: "The skills from the rules database as bars that fill up, with their progression.", group: "rules", icon: "▤" },
   { kind: "entries", title: "Rules list", hint: "Abilities, items, weapons… the character has, from the rules database.", group: "rules", icon: "❖" },
   { kind: "text", title: "Text box", hint: "A free text box with your own title.", group: "own", icon: "¶" },
@@ -174,24 +198,40 @@ export function cleanLayout(v: unknown): SheetLayout {
       block.value = str(b.value, 80).trim() || "HP";
       block.max = str(b.max, 80).trim() || "Max HP";
     }
-    if (b.kind === "skillbars") {
+    if (b.kind === "skillbars" || b.kind === "ruleattrs") {
       const tag = str(b.tag, 40).trim();
       if (tag) block.tag = tag;
     }
     if (b.kind === "entries") block.entryKind = ENTRY_KINDS.has(b.entryKind as EntryKind) ? (b.entryKind as EntryKind) : "ability";
-    if (b.kind === "fields") {
+    if (FIELD_KINDS.has(b.kind)) {
       const fieldIds = new Set<string>();
-      block.fields = (Array.isArray(b.fields) ? b.fields.slice(0, 40) : [])
+      block.fields = (Array.isArray(b.fields) ? b.fields.slice(0, 60) : [])
         .map((f) => {
           let fid = str(f?.id, 20).replace(/[^a-z0-9_-]/gi, "") || newBlockId();
           while (fieldIds.has(fid)) fid = newBlockId();
           fieldIds.add(fid);
-          const field: SheetField = { id: fid, label: str(f?.label, 60).trim(), type: f?.type === "text" ? "text" : "number" };
+          const field: SheetField = { id: fid, label: str(f?.label, 60).replace(/[[\]#]/g, "").trim(), type: f?.type === "text" ? "text" : "number" };
           const formula = field.type === "number" ? str(f?.formula, 500).trim() : "";
           if (formula) field.formula = formula;
+          const base = Number(f?.base);
+          if (field.type === "number" && !formula && f?.base !== undefined && f?.base !== null && String(f.base) !== "" && Number.isFinite(base))
+            field.base = Math.max(-99999, Math.min(99999, base));
           return field;
         })
         .filter((f) => f.label);
+      const mod = str(b.mod, 500).trim();
+      if (mod) block.mod = mod;
+      const bonusIds = new Set<string>();
+      const bonuses = (Array.isArray(b.bonuses) ? b.bonuses.slice(0, 20) : [])
+        .map((x): SheetBonus => {
+          let bid = str(x?.id, 20).replace(/[^a-z0-9_-]/gi, "") || newBlockId();
+          while (bonusIds.has(bid)) bid = newBlockId();
+          bonusIds.add(bid);
+          const v = Number(String(x?.value ?? 0).replace(",", "."));
+          return { id: bid, name: str(x?.name, 40).trim(), op: x?.op === "-" || x?.op === "*" ? x.op : "+", value: Number.isFinite(v) ? v : 0 };
+        })
+        .filter((x) => x.name);
+      if (bonuses.length) block.bonuses = bonuses;
     }
     blocks.push(block);
   }
@@ -201,6 +241,16 @@ export function cleanLayout(v: unknown): SheetLayout {
     const tags = [...new Set((Array.isArray(r.tags) ? r.tags : []).map((x) => str(x, 40).trim()).filter(Boolean))].slice(0, 40);
     out.rules = { mode: "tags", tags };
   }
+  const fIds = new Set<string>();
+  const formulas = (Array.isArray((raw as { formulas?: unknown }).formulas) ? (raw as { formulas: Partial<SavedFormula>[] }).formulas.slice(0, 60) : [])
+    .map((x): SavedFormula => {
+      let fid = str(x?.id, 20).replace(/[^a-z0-9_-]/gi, "") || newBlockId();
+      while (fIds.has(fid)) fid = newBlockId();
+      fIds.add(fid);
+      return { id: fid, name: str(x?.name, 60).trim(), formula: str(x?.formula, 500).trim() };
+    })
+    .filter((x) => x.name && x.formula);
+  if (formulas.length) out.formulas = formulas;
   return out;
 }
 

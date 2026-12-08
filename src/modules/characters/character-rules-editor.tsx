@@ -7,7 +7,7 @@ import type { Character } from "@/lib/types";
 import { SkillBar } from "@/modules/rules/bars";
 import { characterBase } from "@/modules/rules/base-values";
 import { computeSheet, type Owned } from "@/modules/rules/engine";
-import { RULE_KINDS, type RuleEntry, type RuleKind } from "@/modules/rules/types";
+import { ALWAYS_PRESENT, PLAYER_PICKS, PLAYER_POINTS, RULE_KINDS, type RuleEntry, type RuleKind } from "@/modules/rules/types";
 import { saveCharacterRules } from "./rules-actions";
 import type { SheetLayout } from "./templates";
 
@@ -23,18 +23,21 @@ export function CharacterRulesEditor({
   layout,
   entries,
   icons,
+  isGm = false,
 }: {
   c: Character;
   layout: SheetLayout;
   entries: RuleEntry[];
   icons: Record<string, string>;
+  /** The GM may put points into skills and give anything, requirements or not. */
+  isGm?: boolean;
 }) {
   const t = useT();
   const uid = useId();
   const router = useRouter();
   const [owned, setOwned] = useState<Owned[]>(c.rule_owned ?? []);
   const [sheetData, setSheetData] = useState<Record<string, string | number>>(c.sheet_data ?? {});
-  const [addKind, setAddKind] = useState<RuleKind>("ability");
+  const [addKind, setAddKind] = useState<RuleKind>("perk");
   const [query, setQuery] = useState("");
   const [msg, setMsg] = useState<{ ok?: boolean; error?: string } | null>(null);
   const [saving, startSaving] = useTransition();
@@ -45,7 +48,11 @@ export function CharacterRulesEditor({
   const mine = new Set(owned.map((o) => o.entryId));
   const unlocked = [...result.owned].filter((id) => !mine.has(id));
   const skills = entries.filter((e) => e.kind === "skill");
-  const kinds = RULE_KINDS.filter((k) => k.kind !== "skill" && entries.some((e) => e.kind === k.kind));
+  const attributes = entries.filter((e) => e.kind === "attribute");
+  // Players add perks and gear; abilities come from perks and skills. The GM may add anything.
+  const kinds = RULE_KINDS.filter((k) => !ALWAYS_PRESENT.has(k.kind) && (isGm || PLAYER_PICKS.has(k.kind)) && entries.some((e) => e.kind === k.kind));
+  const addKindShown = kinds.some((k) => k.kind === addKind) ? addKind : kinds[0]?.kind;
+  const reqText = (m: { ref: string; min: number; have: number }) => `${m.ref} ${fmt(m.min)} (${fmt(m.have)})`;
 
   const touch = () => setMsg(null);
   const pointsOf = (id: string) => owned.find((o) => o.entryId === id)?.points ?? 0;
@@ -73,11 +80,15 @@ export function CharacterRulesEditor({
     });
   }
 
-  const own = layout.blocks.flatMap((b) => (b.fields ?? []).filter((f) => !f.formula && f.label).map((f) => ({ f, block: b })));
+  // Blocks of own values that need the player: a number or text to type in, or a bonus to pick.
+  const ownBlocks = layout.blocks
+    .map((b) => ({ b, rows: (b.fields ?? []).filter((f) => f.label && (!f.formula || (b.bonuses?.length ?? 0) > 0)) }))
+    .filter((x) => x.rows.length > 0);
+  const own = ownBlocks.flatMap((x) => x.rows);
   const texts = layout.blocks.filter((b) => b.kind === "text");
   const needle = query.trim().toLocaleLowerCase("de");
   const offer = entries.filter(
-    (e) => e.kind === addKind && !mine.has(e.id) && !result.owned.has(e.id) && !e.hidden &&
+    (e) => e.kind === addKindShown && !mine.has(e.id) && !result.owned.has(e.id) && !e.hidden &&
       (!needle || [e.name, e.short_desc, ...e.tags].join(" ").toLocaleLowerCase("de").includes(needle)),
   );
   const Icon = ({ e, size = "size-10" }: { e: RuleEntry; size?: string }) => (
@@ -92,15 +103,51 @@ export function CharacterRulesEditor({
   );
   const bonusText = (e: RuleEntry) => e.effects.map((x) => `${x.op}${x.formula} ${x.target}`).join(", ");
 
+  const pointButtons = (e: RuleEntry, p: number) => (
+    <div className="flex shrink-0 items-center">
+      <button type="button" className="btn-ghost size-9 p-0 text-lg" onClick={() => setPoints(e.id, p - 1)} aria-label={t("One point less for {name}", { name: e.name })}>−</button>
+      <span className="w-9 text-center font-head text-lg" aria-label={t("Points")}>{p}</span>
+      <button type="button" className="btn-ghost size-9 p-0 text-lg" onClick={() => setPoints(e.id, p + 1)} aria-label={t("One point more for {name}", { name: e.name })}>+</button>
+    </div>
+  );
+
   if (!entries.length && !own.length && !texts.length) {
     return <p className="text-muted">{t("This sheet has no rules entries or own values yet. The GM sets them up on the GM side.")}</p>;
   }
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 pb-24">
+      {attributes.length > 0 && (
+        <section className="space-y-2 border border-border bg-panel p-3" data-testid="attribute-points">
+          <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Attributes")}</h2>
+          <p className="text-[0.8rem] text-muted">{t("Raise your attributes with points; your skills grow with them.")}</p>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {attributes.map((e) => {
+              const v = result.get(e.ref || e.name);
+              const mod = e.modifier ? result.get(`${e.ref || e.name} Mod`) : undefined;
+              const p = pointsOf(e.id);
+              return (
+                <li key={e.id} className="flex items-center gap-2 border border-line/10 bg-shade/20 p-2" data-testid="attribute-row">
+                  <span className="min-w-0 flex-1">
+                    <b className="font-head">{e.name}</b>
+                    <span className="block text-[0.8rem] text-muted">
+                      {fmt(v?.value ?? 0)}
+                      {mod && <span className="ml-1 text-accent">({mod.value >= 0 ? "+" : "−"}{fmt(Math.abs(mod.value))})</span>}
+                      {p !== 0 && <span className="ml-1">· {t("Points")} {p > 0 ? "+" : ""}{p}</span>}
+                    </span>
+                  </span>
+                  {pointButtons(e, p)}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       {skills.length > 0 && (
         <section className="space-y-3 border border-border bg-panel p-3" data-testid="skill-points">
           <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Skills")}</h2>
+          {!isGm && <p className="text-[0.8rem] text-muted">{t("Skills grow with your attributes and the perks you pick.")}</p>}
           {skills.map((e) => {
             const v = result.get(e.ref || e.name);
             const max = e.max_value ?? 20;
@@ -113,11 +160,7 @@ export function CharacterRulesEditor({
                   <div className="min-w-0 flex-1">
                     <SkillBar label={e.name} value={v?.value ?? 0} base={(v?.base ?? 0) - p} max={max} milestones={e.milestones} />
                   </div>
-                  <div className="flex shrink-0 items-center">
-                    <button type="button" className="btn-ghost size-9 p-0 text-lg" onClick={() => setPoints(e.id, p - 1)} aria-label={t("One point less for {name}", { name: e.name })}>−</button>
-                    <span className="w-9 text-center font-head text-lg" aria-label={t("Points")}>{p}</span>
-                    <button type="button" className="btn-ghost size-9 p-0 text-lg" onClick={() => setPoints(e.id, p + 1)} aria-label={t("One point more for {name}", { name: e.name })}>+</button>
-                  </div>
+                  {(isGm || PLAYER_POINTS.has(e.kind)) && pointButtons(e, p)}
                 </div>
                 <p className="flex flex-wrap gap-x-3 text-[0.8rem] text-muted">
                   {v && v.parts.length > 0 && <span>{fmt(v.base - p)} {v.parts.map((x) => `${x.op} ${fmt(x.amount)} ${x.label === "Points" ? t("Points") : x.label}`).join(" ")}</span>}
@@ -133,13 +176,13 @@ export function CharacterRulesEditor({
       {kinds.length > 0 && (
         <section className="space-y-3 border border-border bg-panel p-3" data-testid="owned-entries">
           <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Has")}</h2>
-          {owned.filter((o) => byId.get(o.entryId)?.kind !== "skill").length + unlocked.length === 0 && (
+          {owned.filter((o) => !ALWAYS_PRESENT.has(byId.get(o.entryId)?.kind ?? "skill")).length + unlocked.filter((id) => !ALWAYS_PRESENT.has(byId.get(id)?.kind ?? "skill")).length === 0 && (
             <p className="text-sm italic text-muted">{t("Nothing yet. Add something below.")}</p>
           )}
           <ul className="space-y-2">
             {[...owned.map((o) => o.entryId), ...unlocked]
               .map((id) => byId.get(id))
-              .filter((e): e is RuleEntry => !!e && e.kind !== "skill")
+              .filter((e): e is RuleEntry => !!e && !ALWAYS_PRESENT.has(e.kind))
               .map((e) => {
                 const fromStep = !mine.has(e.id);
                 const off = result.blocked.has(e.id);
@@ -166,7 +209,7 @@ export function CharacterRulesEditor({
             <p className="label">{t("Add")}</p>
             <div className="flex flex-wrap gap-1">
               {kinds.map((k) => (
-                <button key={k.kind} type="button" onClick={() => setAddKind(k.kind)} className={`chip cursor-pointer font-sc ${addKind === k.kind ? "border-crimson bg-crimson text-on-accent" : "hover:border-crimson"}`}>
+                <button key={k.kind} type="button" onClick={() => setAddKind(k.kind)} className={`chip cursor-pointer font-sc ${addKindShown === k.kind ? "border-crimson bg-crimson text-on-accent" : "hover:border-crimson"}`}>
                   {t(k.plural)}
                 </button>
               ))}
@@ -175,19 +218,36 @@ export function CharacterRulesEditor({
             <input id={`${uid}-q`} className="input py-1.5" placeholder={t("Search")} value={query} onChange={(e) => setQuery(e.target.value)} />
             <ul className="max-h-80 space-y-1 overflow-auto">
               {offer.length === 0 && <li className="text-sm text-muted">{t("Nothing matches.")}</li>}
-              {offer.map((e) => (
-                <li key={e.id}>
-                  <button type="button" onClick={() => add(e.id)} className="flex w-full items-start gap-2 border border-transparent p-1.5 text-left hover:border-crimson" data-testid="offer-entry">
-                    <Icon e={e} size="size-9" />
-                    <span className="min-w-0 flex-1">
-                      <b className="font-head">{e.name}</b>
-                      {e.short_desc && <span className="block truncate text-sm text-muted">{e.short_desc}</span>}
-                      {e.requires && <span className="block font-mono text-[0.75rem] text-muted">{t("Only while")}: {e.requires}</span>}
-                    </span>
-                    <span className="shrink-0 text-xl text-accent" aria-hidden>＋</span>
-                  </button>
-                </li>
-              ))}
+              {offer.map((e) => {
+                const check = result.meets(e);
+                const locked = !check.ok && !isGm;
+                return (
+                  <li key={e.id}>
+                    <button
+                      type="button"
+                      onClick={() => add(e.id)}
+                      disabled={locked}
+                      className={`flex w-full items-start gap-2 border border-transparent p-1.5 text-left ${locked ? "cursor-not-allowed opacity-60" : "hover:border-crimson"}`}
+                      data-testid="offer-entry"
+                    >
+                      <Icon e={e} size="size-9" />
+                      <span className="min-w-0 flex-1">
+                        <b className="font-head">{e.name}</b>
+                        {e.short_desc && <span className="block truncate text-sm text-muted">{e.short_desc}</span>}
+                        {e.reqs.length > 0 && (
+                          <span className={`block text-[0.8rem] ${check.ok ? "text-good" : "text-bad"}`} data-testid="offer-reqs">
+                            {check.ok
+                              ? `✓ ${t("Needs")}: ${e.reqs.map((r) => `${r.ref} ${fmt(r.min)}`).join(", ")}`
+                              : `${t("Still needs")}: ${check.missing.map(reqText).join(", ")}${isGm ? ` · ${t("you can give it anyway as GM")}` : ""}`}
+                          </span>
+                        )}
+                        {e.requires && <span className="block font-mono text-[0.75rem] text-muted">{t("Only while")}: {e.requires}</span>}
+                      </span>
+                      <span className="shrink-0 text-xl text-accent" aria-hidden>{locked ? "🔒" : "＋"}</span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </section>
@@ -196,20 +256,55 @@ export function CharacterRulesEditor({
       {(own.length > 0 || texts.length > 0) && (
         <section className="space-y-3 border border-border bg-panel p-3" data-testid="own-values">
           <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Own values")}</h2>
-          <div className="grid grid-cols-2 gap-2">
-            {own.map(({ f }) => (
-              <div key={f.id}>
-                <label className="label" htmlFor={`${uid}-${f.id}`}>{f.label}</label>
-                <input
-                  id={`${uid}-${f.id}`}
-                  className="input py-1.5"
-                  inputMode={f.type === "number" ? "decimal" : undefined}
-                  value={String(sheetData[f.id] ?? "")}
-                  onChange={(e) => { setSheetData((d) => ({ ...d, [f.id]: e.target.value })); touch(); }}
-                />
+          {ownBlocks.map(({ b, rows }) => (
+            <div key={b.id} className="space-y-1.5" data-testid="own-block">
+              {ownBlocks.length > 1 && <p className="label">{t(b.title)}</p>}
+              <div className={b.bonuses?.length ? "space-y-1.5" : "grid grid-cols-2 gap-2"}>
+                {rows.map((f) => {
+                  const v = f.type === "number" ? result.get(f.label) : undefined;
+                  const mod = b.mod ? result.get(`${f.label} Mod`) : undefined;
+                  const input = !f.formula && (
+                    <input
+                      id={`${uid}-${f.id}`}
+                      className="input py-1.5"
+                      inputMode={f.type === "number" ? "decimal" : undefined}
+                      placeholder={f.base !== undefined ? String(f.base) : undefined}
+                      value={String(sheetData[f.id] ?? "")}
+                      onChange={(e) => { setSheetData((d) => ({ ...d, [f.id]: e.target.value })); touch(); }}
+                    />
+                  );
+                  if (!b.bonuses?.length) {
+                    return (
+                      <div key={f.id}>
+                        <label className="label" htmlFor={`${uid}-${f.id}`}>
+                          {f.label}
+                          {mod && <span className="ml-1 normal-case text-accent">({mod.value >= 0 ? "+" : ""}{fmt(mod.value)})</span>}
+                        </label>
+                        {input}
+                      </div>
+                    );
+                  }
+                  return (
+                    <div key={f.id} className="flex flex-wrap items-center gap-2 border-b border-line/10 pb-1.5">
+                      <label className="min-w-0 flex-1 font-head" htmlFor={f.formula ? `${uid}-${f.id}-b` : `${uid}-${f.id}`}>{f.label}</label>
+                      {input && <span className="w-20">{input}</span>}
+                      <select
+                        id={`${uid}-${f.id}-b`}
+                        className="input w-auto py-1"
+                        aria-label={t("Bonus for {name}", { name: f.label })}
+                        value={String(sheetData[`${f.id}.bonus`] ?? "")}
+                        onChange={(e) => { setSheetData((d) => ({ ...d, [`${f.id}.bonus`]: e.target.value })); touch(); }}
+                      >
+                        <option value="">{t("No bonus")}</option>
+                        {b.bonuses.map((x) => <option key={x.id} value={x.id}>{x.name} {x.op === "*" ? "×" : x.op}{fmt(x.value)}</option>)}
+                      </select>
+                      {v && <b className="w-10 text-right font-head text-lg" data-testid="own-value">{fmt(v.value)}</b>}
+                    </div>
+                  );
+                })}
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
           {texts.map((b) => (
             <div key={b.id}>
               <label className="label" htmlFor={`${uid}-${b.id}`}>{t(b.title)}</label>

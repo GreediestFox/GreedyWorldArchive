@@ -12,8 +12,8 @@ import {
   ABILITY_NAMES, SKILLS, SPELL_LEVELS, carriedWeight, initials, initiative,
   passivePerception, proficiencyBonus, saveBonus, skillBonus, spellAttack, spellSaveDc,
 } from "./dnd";
-import { BarBlock, ComputedValue, EntriesBlock, SheetRulesProvider, SkillBarsBlock, type SheetRulesData } from "./rule-blocks";
-import { zoneOf, type SheetBlock, type SheetLayout } from "./templates";
+import { BarBlock, ComputedMod, RuleAttrsBlock, ComputedValue, EntriesBlock, SheetRulesProvider, SkillBarsBlock, type SheetRulesData } from "./rule-blocks";
+import { zoneOf, type SheetBlock, type SheetField, type SheetLayout } from "./templates";
 
 const SHORT: Record<Ability, string> = { str: "STR", dex: "DEX", con: "CON", int: "INT", wis: "WIS", cha: "CHA" };
 
@@ -299,16 +299,44 @@ function Fields({ c, block }: { c: Character; block: SheetBlock }) {
   const t = useT();
   const fields = block.fields ?? [];
   if (!fields.length) return <p className="text-sm italic text-muted">{t("No values set up yet.")}</p>;
+  const shown = (f: SheetField) => {
+    if (f.type === "number") return <ComputedValue label={f.label} />;
+    const v = c.sheet_data?.[f.id];
+    return v === undefined || v === "" ? "—" : String(v);
+  };
+  const bonusOf = (f: SheetField) => {
+    const pick = c.sheet_data?.[`${f.id}.bonus`];
+    return pick ? block.bonuses?.find((x) => x.id === pick) : undefined;
+  };
+
+  if (block.kind === "skilllist") {
+    return (
+      <ul className="divide-y divide-line/10" data-testid="own-skill-list">
+        {fields.map((f) => {
+          const bonus = bonusOf(f);
+          return (
+            <li key={f.id} className="flex items-baseline gap-2 py-1">
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{f.label}</span>
+              {bonus && <span className="chip text-[0.75rem] text-accent">{bonus.name}</span>}
+              <b className="w-10 text-right font-head text-lg">{shown(f)}</b>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
   return (
-    <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+    <ul className={`grid gap-1.5 ${block.kind === "stats" ? "grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))]" : "grid-cols-2 sm:grid-cols-3"}`}>
       {fields.map((f) => {
-        const v = c.sheet_data?.[f.id];
+        const bonus = bonusOf(f);
         return (
-          <li key={f.id} className="flex flex-col items-center border border-border bg-shade/30 px-2 py-1 text-center">
-            <span className={`font-head font-bold ${f.type === "number" ? "text-2xl" : "text-base"}`}>
-              {f.formula ? <ComputedValue label={f.label} /> : v === undefined || v === "" ? "—" : String(v)}
-            </span>
-            <span className="max-w-full break-words font-sc text-[0.7rem] uppercase tracking-[0.08em] text-muted">{f.label}</span>
+          <li key={f.id} className="flex min-w-0 flex-col items-center border border-border bg-shade/30 px-2 py-1 text-center">
+            <span className="max-w-full hyphens-auto break-words font-sc text-[0.7rem] uppercase tracking-[0.04em] text-muted">{f.label}</span>
+            <span className={`font-head font-bold ${f.type === "number" ? "text-2xl" : "text-base"}`}>{shown(f)}</span>
+            {block.mod && f.type === "number" && (
+              <span className="border border-line/20 px-2 text-sm text-accent"><ComputedMod label={`${f.label} Mod`} /></span>
+            )}
+            {bonus && <span className="text-[0.7rem] text-accent">{bonus.name}</span>}
           </li>
         );
       })}
@@ -329,10 +357,14 @@ function BlockBody({ c, block, mode }: { c: Character; block: SheetBlock; mode: 
     case "inventory": return <Inventory c={c} />;
     case "spells": return <Spells c={c} />;
     case "notes": return <Prose text={c.notes ?? ""} />;
-    case "fields": return <Fields c={c} block={block} />;
+    case "fields":
+    case "stats":
+    case "skilllist":
+      return <Fields c={c} block={block} />;
     case "text": return <Prose text={String(c.sheet_data?.[block.id] ?? "")} />;
     case "bar": return <BarBlock block={block} />;
     case "skillbars": return <SkillBarsBlock block={block} mode={mode} />;
+    case "ruleattrs": return <RuleAttrsBlock block={block} />;
     case "entries": return <EntriesBlock block={block} />;
     case "separator": return null;
   }

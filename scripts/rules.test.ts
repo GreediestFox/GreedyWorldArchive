@@ -40,3 +40,43 @@ r = computeSheet({ "Dexterity Mod": 3, Armor: 12 }, entries as any, [{ entryId: 
 eq(r.get("Revolver")!.value, 15, "points");
 eq(r.get("Armor")!.value, 13, "m2 effect");
 eq(JSON.stringify(computeSheet({ "Dexterity Mod": 1 }, entries as any, []).problems), JSON.stringify([`"Loop" depends on itself`]), "loop reported");
+
+// The GM's own attributes and skills (CSO-style): start values, modifiers, bonuses.
+import { characterBase } from "@/modules/rules/base-values";
+import { cleanLayout } from "@/modules/characters/templates";
+const L = cleanLayout({ blocks: [
+  { id: "st", kind: "stats", title: "Attribute", mod: "rounddown(([Wert] - 10) / 2)", fields: [{ id: "agi", label: "Agilität", type: "number", base: 10 }, { id: "kk", label: "Körperkraft", type: "number", base: 10 }] },
+  { id: "sk", kind: "skilllist", title: "Fertigkeiten", bonuses: [{ id: "tr", name: "Trainiert", op: "+", value: 4 }, { id: "ex", name: "Experte", op: "+", value: 6 }],
+    fields: [{ id: "akro", label: "Akrobatik", type: "number", formula: "ROUNDDOWN(([Agilität] + [Körperkraft Mod] - 10) / 2)" }, { id: "hand", label: "Handwerk", type: "number", base: 2 }] },
+], formulas: [{ name: "Halbe Summe", formula: "rounddown(([Agilität] + [Körperkraft]) / 2)" }, { name: "", formula: "x" }] });
+eq(L.formulas?.length, 1, "saved formulas cleaned");
+const hero = (sd: any) => computeSheet(characterBase({ abilities: {}, level: 1, sheet_data: sd } as any, L), [], []);
+eq(hero({}).get("Agilität")!.value, 10, "start value");
+eq(hero({ agi: 16 }).get("Agilität Mod")!.value, 3, "typed value + mod");
+eq(hero({ agi: 16, kk: 14 }).get("Akrobatik")!.value, 4, "skill formula with mod");
+eq(hero({ agi: 16, kk: 14, "akro.bonus": "tr" }).get("Akrobatik")!.value, 8, "bonus on formula");
+eq(hero({ "hand.bonus": "ex" }).get("Handwerk")!.value, 8, "bonus on number");
+eq(hero({ "hand.bonus": "nope" }).get("Handwerk")!.value, 2, "unknown bonus ignored");
+
+// Four groups: attributes → skills, perks with requirements, abilities unlocked by perks.
+const G = [
+  E({ id: "str", kind: "attribute", name: "Stärke", formula: "10", modifier: "rounddown(([Wert] - 10) / 2)" }),
+  E({ id: "ath", name: "Athletik", formula: "[Stärke Mod]" }),
+  E({ id: "p1", kind: "perk", name: "Athlet", reqs: [{ id: "r", ref: "Stärke", min: 13 }, { id: "r2", ref: "Athletik", min: 1 }], effects: [{ id: "x", target: "Athletik", op: "+", formula: "2" }], unlocks: ["ab"] }),
+  E({ id: "ab", kind: "ability", name: "Kraftakt" }),
+  E({ id: "p2", kind: "perk", name: "Nur stark", requires: "[Stärke] >= 20", unlocks: ["ab2"] }),
+  E({ id: "ab2", kind: "ability", name: "Nie" }),
+];
+let g = computeSheet({ "Stärke": 8, "Stärke Mod": -1 }, G as any, []);
+eq(g.get("Stärke")!.value, 10, "attribute replaces the 5e column");
+eq(g.get("Stärke Mod")!.value, 0, "attribute modifier replaces the 5e mod");
+eq(g.meets(G[2] as any).ok, false, "perk needs Stärke 13");
+eq(g.meets(G[2] as any).missing.map((m: any) => m.ref).join(","), "Stärke,Athletik", "both requirements missing");
+g = computeSheet({}, G as any, [{ entryId: "str", points: 4 }]);
+eq(g.get("Stärke")!.value, 14, "attribute points");
+eq(g.get("Athletik")!.value, 2, "attribute raises skill");
+eq(g.meets(G[2] as any).ok, true, "perk can be picked");
+g = computeSheet({}, G as any, [{ entryId: "str", points: 4 }, { entryId: "p1" }, { entryId: "p2" }]);
+eq(g.get("Athletik")!.value, 4, "perk raises skill");
+eq(g.owned.has("ab"), true, "perk unlocks ability");
+eq(g.owned.has("ab2"), false, "blocked perk unlocks nothing");

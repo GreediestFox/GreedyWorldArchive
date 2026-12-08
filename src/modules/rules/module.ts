@@ -8,5 +8,5 @@ export const rules: CampaignModule = {
   path: "rules",
   tile: { icon: "rules" },
   Panel: RulesPanel,
-  migrations: ["0012_rules_database.sql"],
+  migrations: ["0012_rules_database.sql", "0014_rules_groups.sql"],
 };

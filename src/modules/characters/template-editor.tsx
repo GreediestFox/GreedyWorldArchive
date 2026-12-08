@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState, useTransition, type DragEvent } from "react";
 import { useT } from "@/i18n/client";
-import { sheetValueNames } from "@/modules/rules/base-values";
+import { characterBase, sheetValueNames } from "@/modules/rules/base-values";
+import { computeSheet } from "@/modules/rules/engine";
 import { entriesForLayout } from "@/modules/rules/data";
 import { FormulaInput, type NameOption } from "@/modules/rules/formula-input";
 import { RULE_KINDS, type RuleEntry } from "@/modules/rules/types";
@@ -11,9 +12,10 @@ import { SAMPLE_CHARACTER } from "./sample-character";
 import { CharacterOverview, FullSheet } from "./sheet-blocks";
 import { deleteTemplate, saveTemplate } from "./template-actions";
 import {
-  BLOCK_KINDS, ZONES, ZONE_OF, newBlockId, zoneOf,
-  type BlockKind, type EntryKind, type PaletteGroup, type SheetBlock, type SheetRules, type SheetTemplate, type Zone,
+  BLOCK_KINDS, FIELD_KINDS, ZONES, ZONE_OF, newBlockId, zoneOf,
+  type BlockKind, type EntryKind, type PaletteGroup, type SavedFormula, type SheetBlock, type SheetField, type SheetRules, type SheetTemplate, type Zone,
 } from "./templates";
+import { FormulaChips, ValueDialog } from "./value-dialog";
 
 type Drag = { type: "new"; kind: BlockKind } | { type: "move"; id: string };
 type Target = { zone: Zone; index: number };
@@ -61,6 +63,8 @@ export function TemplateEditor({
   const [published, setPublished] = useState(template.published);
   const [blocks, setBlocks] = useState<SheetBlock[]>(template.layout.blocks);
   const [rules, setRules] = useState<SheetRules>(template.layout.rules ?? { mode: "all", tags: [] });
+  const [formulas, setFormulas] = useState<SavedFormula[]>(template.layout.formulas ?? []);
+  const [valueOf, setValueOf] = useState<{ blockId: string; fieldId: string } | null>(null);
   const [view, setView] = useState<"build" | "overview" | "full">("build");
   const [openId, setOpenId] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -70,7 +74,7 @@ export function TemplateEditor({
   const [saving, startSaving] = useTransition();
   const kindDef = (k: BlockKind) => BLOCK_KINDS.find((b) => b.kind === k)!;
 
-  const layout = useMemo(() => ({ blocks, rules }), [blocks, rules]);
+  const layout = useMemo(() => ({ blocks, rules, formulas }), [blocks, rules, formulas]);
   const sheetEntries = useMemo(() => entriesForLayout(entries, layout), [entries, layout]);
   const preview = useMemo(
     () => ({ entries: sheetEntries, icons, owned: sheetEntries.filter((e) => e.kind !== "skill").map((e) => ({ entryId: e.id })) }),
@@ -81,6 +85,17 @@ export function TemplateEditor({
     for (const e of sheetEntries) out.push({ name: e.ref || e.name, group: e.kind });
     return out;
   }, [layout, sheetEntries]);
+  /** What a formula works out to for the sample hero. */
+  const sample = useMemo(() => {
+    const base = characterBase(SAMPLE_CHARACTER, layout);
+    return (formula: string) => {
+      const key = "__preview__";
+      const r = computeSheet({ ...base, [key]: formula }, sheetEntries, preview.owned);
+      const v = r.get(key)?.value;
+      return v === undefined || !Number.isFinite(v) ? null : v;
+    };
+  }, [layout, sheetEntries, preview]);
+  const attrTags = useMemo(() => [...new Set(entries.filter((e) => e.kind === "attribute").flatMap((e) => e.tags))].sort(), [entries]);
   const skillTags = useMemo(() => [...new Set(entries.filter((e) => e.kind === "skill").flatMap((e) => e.tags))].sort(), [entries]);
 
   const dirty = () => setMsg(null);
@@ -95,8 +110,20 @@ export function TemplateEditor({
   function makeBlock(kind: BlockKind): SheetBlock {
     const block: SheetBlock = { id: newBlockId(), kind, title: kindDef(kind).title, overview: false };
     if (kind === "fields") block.fields = [{ id: newBlockId(), label: "", type: "number" }];
+    if (kind === "stats") {
+      block.title = "Attributes";
+      block.overview = true;
+      block.mod = "rounddown(([Value] - 10) / 2)";
+      block.fields = [{ id: newBlockId(), label: "", type: "number", base: 10 }];
+    }
+    if (kind === "skilllist") {
+      block.title = "Skills";
+      block.fields = [{ id: newBlockId(), label: "", type: "number", formula: "" }];
+      block.bonuses = [];
+    }
     if (kind === "bar") { block.value = "HP"; block.max = "Max HP"; block.title = "Hit points"; block.overview = true; }
     if (kind === "entries") { block.entryKind = "ability"; block.title = "Special abilities"; }
+    if (kind === "ruleattrs") { block.title = "Attributes"; block.overview = true; }
     if (kind === "separator") block.title = "Section";
     return block;
   }
@@ -170,11 +197,12 @@ export function TemplateEditor({
 
   function save() {
     startSaving(async () => {
-      const res = await saveTemplate(campaignId, template.id, { name, description, published, layout: { blocks, rules } });
+      const res = await saveTemplate(campaignId, template.id, { name, description, published, layout: { blocks, rules, formulas } });
       if (res.error) return setMsg({ error: res.error });
       if (res.layout) {
         setBlocks(res.layout.blocks);
         setRules(res.layout.rules ?? { mode: "all", tags: [] });
+        setFormulas(res.layout.formulas ?? []);
       }
       setMsg({ ok: true });
       router.refresh();
@@ -256,61 +284,136 @@ export function TemplateEditor({
                 </select>
               </div>
             )}
+            {b.kind === "ruleattrs" && (
+              <div>
+                <label className="label" htmlFor={`${uid}-${b.id}-atag`}>{t("Which attributes")}</label>
+                <select id={`${uid}-${b.id}-atag`} className="input py-1" value={b.tag ?? ""} onChange={(e) => update(b.id, { tag: e.target.value || undefined })}>
+                  <option value="">{t("All attributes this sheet uses")}</option>
+                  {attrTags.map((tg) => <option key={tg} value={tg}>{t("Only tag {tag}", { tag: tg })}</option>)}
+                </select>
+              </div>
+            )}
             {b.kind === "entries" && (
               <div>
                 <label className="label" htmlFor={`${uid}-${b.id}-k`}>{t("Lists")}</label>
                 <select id={`${uid}-${b.id}-k`} className="input py-1" value={b.entryKind ?? "ability"} onChange={(e) => update(b.id, { entryKind: e.target.value as EntryKind })}>
-                  {RULE_KINDS.map((k) => <option key={k.kind} value={k.kind}>{t(k.plural)}</option>)}
+                  {RULE_KINDS.filter((k) => k.kind !== "attribute").map((k) => <option key={k.kind} value={k.kind}>{t(k.plural)}</option>)}
                 </select>
               </div>
             )}
-            {b.kind === "fields" && (
-              <div className="space-y-2">
-                {(b.fields ?? []).map((f, k) => (
-                  <div key={f.id} className="space-y-1 border border-line/10 bg-shade/20 p-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        className="input min-w-32 flex-1 py-1"
-                        aria-label={t("Value name")}
-                        placeholder={t("e.g. Willpower")}
-                        value={f.label}
-                        maxLength={60}
-                        onChange={(e) => update(b.id, { fields: b.fields!.map((x, n) => (n === k ? { ...x, label: e.target.value } : x)) })}
-                      />
-                      <select
-                        className="input w-auto py-1"
-                        aria-label={t("Kind of value")}
-                        value={f.type === "text" ? "text" : f.formula !== undefined ? "formula" : "number"}
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          update(b.id, { fields: b.fields!.map((x, n) => (n === k ? { ...x, type: v === "text" ? "text" : "number", formula: v === "formula" ? x.formula ?? "" : undefined } : x)) });
-                        }}
-                      >
-                        <option value="number">{t("Number")}</option>
-                        <option value="formula">{t("Formula")}</option>
-                        <option value="text">{t("Short text")}</option>
-                      </select>
-                      <button type="button" className="btn-ghost btn-danger px-2 py-0.5" onClick={() => update(b.id, { fields: b.fields!.filter((_, n) => n !== k) })} aria-label={t("Remove value")}>×</button>
-                    </div>
-                    {f.formula !== undefined && f.type === "number" && (
-                      <FormulaInput
-                        value={f.formula}
-                        onChange={(v) => update(b.id, { fields: b.fields!.map((x, n) => (n === k ? { ...x, formula: v } : x)) })}
-                        names={names}
-                        placeholder={"[Strength Mod] + [Level]"}
-                        compact
-                      />
-                    )}
-                  </div>
-                ))}
-                <button type="button" className="btn-ghost px-3 py-0.5" onClick={() => update(b.id, { fields: [...(b.fields ?? []), { id: newBlockId(), label: "", type: "number" }] })}>
-                  {t("+ Value")}
-                </button>
-              </div>
-            )}
+            {FIELD_KINDS.has(b.kind) && fieldSettings(b)}
           </div>
         )}
       </li>
+    );
+  }
+
+  // --- own values: rows with their default value, modifier, bonus list ----
+  function setField(b: SheetBlock, k: number, patch: Partial<SheetField>) {
+    update(b.id, { fields: b.fields!.map((x, n) => (n === k ? { ...x, ...patch } : x)) });
+  }
+  function valueSummary(f: SheetField) {
+    if (f.type === "text") return <span className="text-muted">{t("Short text")}</span>;
+    if (f.formula !== undefined) return f.formula.trim() ? <FormulaChips formula={f.formula} className="line-clamp-2" /> : <span className="text-bad">{t("Formula missing")}</span>;
+    return <span>{t("Start value")}: <b className="font-head">{f.base ?? 0}</b></span>;
+  }
+  /** How often each name is used on this sheet (5e values, own values, rules entries). */
+  const nameCount = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const n of names) m.set(n.name.toLowerCase(), (m.get(n.name.toLowerCase()) ?? 0) + 1);
+    return m;
+  }, [names]);
+  function fieldSettings(b: SheetBlock) {
+    const fields = b.fields ?? [];
+    const bonuses = b.bonuses ?? [];
+    return (
+      <div className="space-y-3">
+        <div className="space-y-1.5">
+          <p className="label">{b.kind === "skilllist" ? t("Skills and how they are worked out") : t("Values")}</p>
+          {fields.map((f, k) => (
+            <div key={f.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-1.5 border border-line/10 bg-shade/20 p-1.5" data-testid="field-row">
+              <input
+                className="input py-1"
+                aria-label={t("Value name")}
+                placeholder={b.kind === "stats" ? t("e.g. Agility") : b.kind === "skilllist" ? t("e.g. Acrobatics") : t("e.g. Willpower")}
+                value={f.label}
+                maxLength={60}
+                onChange={(e) => setField(b, k, { label: e.target.value.replace(/[[\]#]/g, "") })}
+              />
+              <button
+                type="button"
+                className="order-3 col-span-2 min-h-9 border border-border bg-panel px-2 py-1 text-left text-sm hover:border-crimson"
+                onClick={() => setValueOf({ blockId: b.id, fieldId: f.id })}
+                title={t("Set the default value")}
+                aria-label={t("Default value of {name}", { name: f.label || "…" })}
+                data-testid="field-value"
+              >
+                {valueSummary(f)}
+              </button>
+              {f.type === "number" && f.label.trim() && (nameCount.get(f.label.trim().toLowerCase()) ?? 0) > 1 && (
+                <p className="order-4 col-span-full text-[0.8rem] text-bad">{t("This name is used twice on this sheet (maybe in the rules database). Formulas can't tell them apart.")}</p>
+              )}
+              <span className="flex gap-1">
+                <button type="button" className="btn-ghost px-1.5 py-0.5" disabled={k === 0} onClick={() => { const next = [...fields]; [next[k - 1], next[k]] = [next[k]!, next[k - 1]!]; update(b.id, { fields: next }); }} aria-label={t("Move up")}>↑</button>
+                <button type="button" className="btn-ghost btn-danger px-2 py-0.5" onClick={() => update(b.id, { fields: fields.filter((_, n) => n !== k) })} aria-label={t("Remove value")}>×</button>
+              </span>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="btn-ghost px-3 py-0.5"
+            onClick={() => update(b.id, { fields: [...fields, b.kind === "skilllist" ? { id: newBlockId(), label: "", type: "number", formula: fields.at(-1)?.formula ?? "" } : b.kind === "stats" ? { id: newBlockId(), label: "", type: "number", base: fields.at(-1)?.base ?? 10 } : { id: newBlockId(), label: "", type: "number" }] })}
+            data-testid="field-add"
+          >
+            {t("+ Value")}
+          </button>
+        </div>
+
+        {b.kind !== "skilllist" && (
+          <div className="space-y-1">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={b.mod !== undefined} onChange={(e) => update(b.id, { mod: e.target.checked ? "rounddown(([Value] - 10) / 2)" : undefined })} className="size-4 accent-[var(--crimson)]" />
+              <span>{t("Each value has a modifier")}</span>
+            </label>
+            {b.mod !== undefined && (
+              <>
+                <FormulaInput
+                  value={b.mod}
+                  onChange={(v) => update(b.id, { mod: v })}
+                  names={[{ name: "Value", group: "sheet" }, ...names]}
+                  placeholder={t("rounddown(([Value] - 10) / 2)")}
+                  compact
+                  testId="mod-formula"
+                />
+                <p className="text-[0.8rem] text-muted">{t("[Value] stands for the value itself. Formulas then use e.g. [Agility Mod].")}</p>
+              </>
+            )}
+          </div>
+        )}
+
+        <div className="space-y-1.5" data-testid="bonus-list">
+          <p className="label">{t("Bonus/malus list")}</p>
+          <p className="text-[0.8rem] text-muted">{t("Players pick one per row on their sheet, e.g. Trained +4 or Expert +6.")}</p>
+          {bonuses.map((x, k) => (
+            <div key={x.id} className="flex flex-wrap items-center gap-1.5 border border-line/10 bg-shade/20 p-1.5">
+              <input className="input min-w-28 basis-full py-1" aria-label={t("Bonus name")} placeholder={t("e.g. Trained")} value={x.name} maxLength={40}
+                onChange={(e) => update(b.id, { bonuses: bonuses.map((y, n) => (n === k ? { ...y, name: e.target.value } : y)) })} />
+              <select className="input w-auto py-1" aria-label={t("Operator")} value={x.op}
+                onChange={(e) => update(b.id, { bonuses: bonuses.map((y, n) => (n === k ? { ...y, op: e.target.value as "+" | "-" | "*" } : y)) })}>
+                <option value="+">+</option>
+                <option value="-">−</option>
+                <option value="*">×</option>
+              </select>
+              <input className="input w-20 flex-1 py-1" inputMode="decimal" aria-label={t("Bonus value")} value={String(x.value)}
+                onChange={(e) => { const v = Number(e.target.value.replace(",", ".")); update(b.id, { bonuses: bonuses.map((y, n) => (n === k ? { ...y, value: Number.isFinite(v) ? v : 0 } : y)) }); }} />
+              <button type="button" className="btn-ghost btn-danger px-2 py-0.5" onClick={() => update(b.id, { bonuses: bonuses.filter((_, n) => n !== k) })} aria-label={t("Remove bonus")}>×</button>
+            </div>
+          ))}
+          <button type="button" className="btn-ghost px-3 py-0.5" onClick={() => update(b.id, { bonuses: [...bonuses, { id: newBlockId(), name: "", op: "+", value: 0 }] })} data-testid="bonus-add">
+            {t("+ Bonus")}
+          </button>
+        </div>
+      </div>
     );
   }
 
@@ -467,8 +570,26 @@ export function TemplateEditor({
         </div>
       )}
 
+      {valueOf && (() => {
+        const b = blocks.find((x) => x.id === valueOf.blockId);
+        const k = b?.fields?.findIndex((f) => f.id === valueOf.fieldId) ?? -1;
+        if (!b || k < 0) return null;
+        const f = b.fields![k]!;
+        return (
+          <ValueDialog
+            field={f}
+            names={names.filter((n) => n.name !== f.label)}
+            formulas={formulas}
+            sample={sample}
+            onApply={(patch) => setField(b, k, patch)}
+            onFormulas={(next) => { setFormulas(next); dirty(); }}
+            onClose={() => setValueOf(null)}
+          />
+        );
+      })()}
+
       <datalist id={`${uid}-names`}>
-        {names.map((n) => <option key={n.name} value={n.name} />)}
+        {[...new Set(names.map((n) => n.name))].map((n) => <option key={n} value={n} />)}
       </datalist>
 
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 border border-border bg-panel-2/95 p-3 backdrop-blur">

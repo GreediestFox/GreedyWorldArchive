@@ -49,6 +49,14 @@ export function ComputedValue({ label }: { label: string }) {
   return <>{v ? fmt(v.value) : "—"}</>;
 }
 
+/** A modifier, signed (+2 / −1); nothing when the name isn't known. */
+export function ComputedMod({ label }: { label: string }) {
+  const { result } = useRules();
+  const v = result.get(label);
+  if (!v) return null;
+  return <>{v.value >= 0 ? "+" : "−"}{fmt(Math.abs(v.value))}</>;
+}
+
 export function BarBlock({ block }: { block: SheetBlock }) {
   const t = useT();
   const { result } = useRules();
@@ -56,6 +64,30 @@ export function BarBlock({ block }: { block: SheetBlock }) {
   const max = result.get(block.max || "Max HP")?.value ?? 0;
   const temp = (block.value || "HP").toLowerCase() === "hp" ? result.get("Temp HP")?.value ?? 0 : 0;
   return <DrainBar label={t(block.value || "HP")} value={v} max={max} temp={temp} />;
+}
+
+/** The attributes from the rules database, as boxes with their modifier. */
+export function RuleAttrsBlock({ block }: { block: SheetBlock }) {
+  const t = useT();
+  const { result, data } = useRules();
+  const attrs = data.entries.filter((e) => e.kind === "attribute" && (!block.tag || e.tags.includes(block.tag)));
+  if (!attrs.length) return <p className="text-sm italic text-muted">{t("No attributes in the rules database for this sheet yet.")}</p>;
+  return (
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-1.5" data-testid="rule-attributes">
+      {attrs.map((e) => {
+        const v = result.get(e.ref || e.name);
+        const mod = e.modifier ? result.get(`${e.ref || e.name} Mod`) : undefined;
+        const short = String(e.data?.short ?? "");
+        return (
+          <li key={e.id} className="flex min-w-0 flex-col items-center border border-border bg-shade/30 px-2 py-1 text-center" title={e.short_desc || undefined}>
+            <span className="max-w-full hyphens-auto break-words font-sc text-[0.7rem] uppercase tracking-[0.04em] text-muted">{short || e.name}</span>
+            <span className="font-head text-2xl font-bold">{v ? fmt(v.value) : "—"}</span>
+            {mod && <span className="border border-line/20 px-2 text-sm text-accent">{mod.value >= 0 ? "+" : "−"}{fmt(Math.abs(mod.value))}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 export function SkillBarsBlock({ block, mode }: { block: SheetBlock; mode: "overview" | "full" }) {
@@ -83,7 +115,7 @@ export function SkillBarsBlock({ block, mode }: { block: SheetBlock; mode: "over
             )}
             {v && v.parts.length > 0 && mode === "full" && (
               <p className="mt-0.5 text-[0.8rem] text-muted">
-                {fmt(v.base)} {v.parts.map((p) => `${p.op} ${fmt(p.amount)} ${p.label}`).join(" ")}
+                {fmt(v.base)} {v.parts.map((p) => `${p.op} ${fmt(p.amount)} ${p.label === "Points" ? t("Points") : p.label}`).join(" ")}
               </p>
             )}
             {isOpen && (

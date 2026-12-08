@@ -182,4 +182,38 @@ export const rules: Dictionary = {
   "Abilities, items, weapons… the character has, from the rules database.": "Fähigkeiten, Gegenstände, Waffen … die der Charakter hat, aus der Regel-Datenbank.",
   "Section": "Abschnitt",
   "HP": "TP",
+
+  // Four linked groups: attributes, skills, perks, abilities (migration 0014)
+  Attribute: "Attribut",
+  "A base value every character has (e.g. Strength). Players raise it with points; skills use it in their formulas.":
+    "Ein Grundwert, den jeder Charakter hat (z. B. Stärke). Spieler steigern ihn mit Punkten; Fertigkeiten nutzen ihn in ihren Formeln.",
+  "A value that grows, shown as a fillable bar with a progression track. It goes up through perks.":
+    "Ein Wert, der wächst: als füllbarer Balken mit Fortschrittsleiste. Er steigt durch Perks.",
+  Perk: "Perk",
+  Perks: "Perks",
+  "Players pick it once its requirements are met (e.g. Revolver 15). Raises skills and can unlock abilities.":
+    "Spieler wählen ihn, sobald die Voraussetzungen erfüllt sind (z. B. Revolver 15). Steigert Fertigkeiten und kann Fähigkeiten freischalten.",
+  "Unlocked by a perk or a step on a skill's progression; its bonuses change other values.":
+    "Freigeschaltet durch einen Perk oder eine Stufe im Fortschritt einer Fertigkeit; ihre Boni ändern andere Werte.",
+  "Short name": "Kurzname",
+  "Modifier (optional)": "Modifikator (optional)",
+  "[Value] stands for the attribute. Formulas then use [{name} Mod].": "[Wert] steht für das Attribut. Formeln nutzen dann [{name} Mod].",
+  Requirements: "Voraussetzungen",
+  "A player can only pick this perk once every value here is reached, e.g. Revolver 15 and Dexterity 13. The GM can always give it.":
+    "Ein Spieler kann diesen Perk erst wählen, wenn jeder Wert hier erreicht ist, z. B. Revolver 15 und Geschicklichkeit 13. Die Spielleitung kann ihn immer vergeben.",
+  "At least": "Mindestens",
+  "+ Requirement": "+ Voraussetzung",
+  Unlocks: "Schaltet frei",
+  "Entries a character gets while it has this one, e.g. a perk that unlocks an ability. Skills unlock things through their progression steps.":
+    "Einträge, die ein Charakter bekommt, solange er diesen hat, z. B. ein Perk, der eine Fähigkeit freischaltet. Fertigkeiten schalten über ihre Fortschrittsstufen frei.",
+  "Nothing yet.": "Noch nichts.",
+  "Add an unlock": "Freischaltung hinzufügen",
+  "+ Unlock…": "+ Freischalten…",
+  "The database update 0014 has not been run yet.": "Das Datenbank-Update 0014 wurde noch nicht ausgeführt.",
+  "Six attributes, the 18 skills, a few perks with requirements and the abilities they unlock, from D&D 5e. Ones you already have are skipped.":
+    "Sechs Attribute, die 18 Fertigkeiten, einige Perks mit Voraussetzungen und die Fähigkeiten, die sie freischalten, aus D&D 5e. Was du schon hast, wird übersprungen.",
+  "Adding…": "Wird hinzugefügt…",
+  "Add 5e placeholders": "5e-Platzhalter anlegen",
+  "{n} entries added.": "{n} Einträge angelegt.",
+  "You have them all already.": "Du hast schon alle.",
 };

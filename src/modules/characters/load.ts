@@ -26,6 +26,8 @@ export async function loadCharacter(campaignId: string, characterId: string, nex
       : Promise.resolve({ data: null }),
   ]);
 
+  // GM right now (respects the GM password lock), for GM-only choices on the page.
+  const { data: gmNow } = gmRow ? await supabase.rpc("is_campaign_gm", { cid: campaignId }) : { data: false };
   const template = templateRes.data;
   const layout = layoutOf(template);
   // The rules database (migration 0012); empty when it isn't there.
@@ -41,6 +43,7 @@ export async function loadCharacter(campaignId: string, characterId: string, nex
     userId,
     character,
     canEdit: character.owner_id === userId || Boolean(gmRow),
+    isGm: gmNow === true,
     ownerName: character.owner_id === userId ? t("you") : owner?.display_name || t("another player"),
     tokenUrl: signed.data?.signedUrl ?? null,
     template,

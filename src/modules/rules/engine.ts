@@ -2,7 +2,7 @@
 // skill formulas, bonuses of the entries the character has, conditions and
 // progression milestones. Pure; runs on the server and in the browser.
 import { evalFormula, parseFormula, refKey, type FormulaNode } from "@/lib/formula";
-import type { RuleEffect, RuleEntry, RuleMilestone } from "./types";
+import { ALWAYS_PRESENT, modFormula, type RuleEffect, type RuleEntry, type RuleMilestone } from "./types";
 
 export type Owned = { entryId: string; /** Points the character put into a skill. */ points?: number };
 
@@ -28,6 +28,8 @@ export type SheetResult = {
   reached: Map<string, RuleMilestone[]>;
   /** Problems: unknown names, loops, broken formulas. */
   problems: string[];
+  /** Whether the character meets an entry's requirements (perks), and what is missing. */
+  meets(entry: Pick<RuleEntry, "reqs">): { ok: boolean; missing: { ref: string; min: number; have: number }[] };
 };
 
 type Base = Record<string, number | string>;
@@ -77,6 +79,12 @@ export function computeSheet(base: Base, entries: RuleEntry[], ownedIn: Owned[])
     let grew = false;
     for (const ms of result.reached.values())
       for (const m of ms) if (m.unlock && byId.has(m.unlock) && !owned.has(m.unlock)) { owned.add(m.unlock); grew = true; }
+    // Entries a character has (and that work right now) unlock others, e.g. a perk → an ability.
+    for (const id of [...owned]) {
+      const e = byId.get(id)!;
+      if (!e.unlocks?.length || result.blocked.has(id)) continue;
+      for (const u of e.unlocks) if (byId.has(u) && !owned.has(u)) { owned.add(u); grew = true; }
+    }
     if (!grew) break;
   }
   return result;
@@ -96,7 +104,10 @@ function runPass(
   const condBusy = new Set<string>();
   const reachedMemo = new Map<string, RuleMilestone[]>();
 
-  const present = (e: RuleEntry) => e.kind === "skill" || owned.has(e.id);
+  const present = (e: RuleEntry) => ALWAYS_PRESENT.has(e.kind) || owned.has(e.id);
+  // "<Attribute> Mod" for attributes with a modifier formula.
+  const modOf = new Map<string, RuleEntry>();
+  for (const e of entries) if (e.kind === "attribute" && e.modifier?.trim()) modOf.set(refKey(`${e.ref || e.name} Mod`), e);
 
   // Effects by target name, from owned entries and reached milestones.
   type Src = { effect: RuleEffect; entry: RuleEntry; milestone?: RuleMilestone };
@@ -117,7 +128,7 @@ function runPass(
     has: (name: string) => {
       const e = byName.get(refKey(name));
       if (!e) return false;
-      if (e.kind === "skill") return owned.has(e.id) || (value(name)?.value ?? 0) > 0;
+      if (ALWAYS_PRESENT.has(e.kind)) return owned.has(e.id) || (value(name)?.value ?? 0) > 0;
       return owned.has(e.id) && active(e);
     },
   };
@@ -166,13 +177,19 @@ function runPass(
       problems.add(`"${name}" depends on itself`);
       return { name, value: 0, base: 0, parts: [] };
     }
+    const modEntry = byName.has(k) ? undefined : modOf.get(k);
     const entry = byName.get(k);
-    const own = baseMap.get(k);
-    if (!entry && !own) return undefined;
+    // An attribute from the rules stands in for the sheet's own value of that name (and its Mod).
+    const own = (entry?.kind === "attribute" || modEntry) ? undefined : baseMap.get(k);
+    if (!entry && !own && !modEntry) return undefined;
     busy.add(k);
 
     let baseV = 0;
     let label = name;
+    if (modEntry) {
+      label = `${modEntry.ref || modEntry.name} Mod`;
+      baseV = run(modFormula(modEntry.modifier, modEntry.ref || modEntry.name), `${modEntry.name} (modifier)`);
+    }
     if (own) {
       label = own.name;
       baseV = typeof own.v === "number" ? own.v : run(own.v, own.name);
@@ -180,7 +197,7 @@ function runPass(
     if (entry) {
       label = entry.ref || entry.name;
       if (entry.formula) baseV += run(entry.formula, entry.name);
-      else if (!own && entry.kind !== "skill") baseV = owned.has(entry.id) ? 1 : 0;
+      else if (!own && !ALWAYS_PRESENT.has(entry.kind)) baseV = owned.has(entry.id) ? 1 : 0;
       baseV += points.get(entry.id) ?? 0;
     }
 
@@ -219,7 +236,8 @@ function runPass(
   const blocked = new Set<string>();
   for (const e of entries) if (owned.has(e.id) && !active(e)) blocked.add(e.id);
   const reached = new Map<string, RuleMilestone[]>();
-  for (const e of entries) if (e.kind === "skill" || owned.has(e.id)) {
+  for (const e of modOf.values()) value(`${e.ref || e.name} Mod`);
+  for (const e of entries) if (ALWAYS_PRESENT.has(e.kind) || owned.has(e.id)) {
     const r = milestonesReached(e);
     if (r.length) reached.set(e.id, r);
   }
@@ -231,6 +249,14 @@ function runPass(
     blocked,
     reached,
     problems: [...problems],
+    meets: (e) => {
+      const missing: { ref: string; min: number; have: number }[] = [];
+      for (const r of e.reqs ?? []) {
+        const have = value(r.ref)?.value ?? 0;
+        if (have < r.min) missing.push({ ref: r.ref, min: r.min, have });
+      }
+      return { ok: missing.length === 0, missing };
+    },
   };
 }
 

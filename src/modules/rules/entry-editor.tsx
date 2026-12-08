@@ -11,7 +11,7 @@ import { ProgressionTrack, SkillBar } from "./bars";
 import { computeSheet } from "./engine";
 import { FormulaInput, type NameOption } from "./formula-input";
 import { RuleCard } from "./rule-card";
-import { KIND_FIELDS, RULE_KINDS, newId, type RuleEffect, type RuleEntry, type RuleKind, type RuleMilestone } from "./types";
+import { KIND_FIELDS, RULE_KINDS, newId, type RuleEffect, type RuleEntry, type RuleKind, type RuleMilestone, type RuleReq } from "./types";
 
 type Draft = Omit<RuleEntry, "campaign_id" | "created_at" | "updated_at" | "sort"> & { full_desc: string; tagsText: string };
 
@@ -81,6 +81,12 @@ export function EntryEditor({
     return r.get(d.ref || d.name)?.value ?? null;
   };
 
+  const calcMod = (src: string) => {
+    if (!src.trim()) return null;
+    const r = computeSheet(sampleBase, [...others, { ...asEntry, modifier: src }], [{ entryId: entry.id }]);
+    return r.get(`${d.ref || d.name} Mod`)?.value ?? null;
+  };
+
   async function upload(file: File) {
     setMsg(null);
     const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/jpeg" ? "jpg" : file.type === "image/gif" ? "gif" : null;
@@ -110,6 +116,7 @@ export function EntryEditor({
 
   // --- bonuses and milestones -------------------------------------------
   const setEffect = (i: number, patch: Partial<RuleEffect>) => set({ effects: d.effects.map((e, j) => (j === i ? { ...e, ...patch } : e)) });
+  const setReq = (i: number, patch: Partial<RuleReq>) => set({ reqs: d.reqs.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   const setMs = (i: number, patch: Partial<RuleMilestone>) => set({ milestones: d.milestones.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
   const max = d.max_value ?? 20;
   const shownValue = tryValue ?? me?.value ?? 0;
@@ -204,7 +211,7 @@ export function EntryEditor({
           <h2 className="text-2xl font-bold">{t("Values")}</h2>
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_9rem]">
             <FormulaInput
-              label={d.kind === "skill" ? t("Starting value (formula)") : t("Value (formula, optional)")}
+              label={d.kind === "skill" || d.kind === "attribute" ? t("Starting value (formula)") : t("Value (formula, optional)")}
               value={d.formula}
               onChange={(v) => set({ formula: v })}
               names={names}
@@ -212,7 +219,7 @@ export function EntryEditor({
               result={calcOf(d.formula)}
               testId="formula-input"
             />
-            {d.kind === "skill" && (
+            {(d.kind === "skill" || d.kind === "attribute") && (
               <div>
                 <label className="label" htmlFor={`${uid}-max`}>{t("Bar maximum")}</label>
                 <input id={`${uid}-max`} type="number" className="input" value={d.max_value ?? ""} onChange={(e) => set({ max_value: e.target.value === "" ? null : Number(e.target.value) })} />
@@ -242,6 +249,20 @@ export function EntryEditor({
               ))}
             </div>
           )}
+          {d.kind === "attribute" && (
+            <div className="space-y-1" data-testid="modifier">
+              <FormulaInput
+                label={t("Modifier (optional)")}
+                value={d.modifier}
+                onChange={(v) => set({ modifier: v })}
+                names={[{ name: "Value", group: "sheet" }, ...names]}
+                placeholder={t("rounddown(([Value] - 10) / 2)")}
+                result={calcMod(d.modifier)}
+                compact
+              />
+              <p className="text-[0.8rem] text-muted">{t("[Value] stands for the attribute. Formulas then use [{name} Mod].", { name: d.ref || d.name || "…" })}</p>
+            </div>
+          )}
           <FormulaInput
             label={t("Only works while (condition, optional)")}
             value={d.requires}
@@ -251,6 +272,78 @@ export function EntryEditor({
             compact
           />
         </section>
+
+        {/* --- requirements (perks) -------------------------------------- */}
+        {d.kind === "perk" && (
+          <section className="card space-y-3" data-testid="reqs">
+            <h2 className="text-2xl font-bold">{t("Requirements")}</h2>
+            <p className="text-sm text-muted">{t("A player can only pick this perk once every value here is reached, e.g. Revolver 15 and Dexterity 13. The GM can always give it.")}</p>
+            {d.reqs.map((r, i) => (
+              <div key={r.id} className="flex flex-wrap items-end gap-2 border border-line/15 bg-shade/20 p-2" data-testid="req-row">
+                <div className="min-w-40 flex-1">
+                  <label className="label" htmlFor={`${uid}-rr-${r.id}`}>{t("Value")}</label>
+                  <select id={`${uid}-rr-${r.id}`} className="input py-1.5" value={r.ref} onChange={(x) => setReq(i, { ref: x.target.value })}>
+                    <option value="">—</option>
+                    {(["attribute", "skill"] as const).map((k) => {
+                      const list = others.filter((o) => o.kind === k);
+                      return list.length ? (
+                        <optgroup key={k} label={t(RULE_KINDS.find((x) => x.kind === k)!.plural)}>
+                          {list.map((o) => <option key={o.id} value={o.ref || o.name}>{o.name}</option>)}
+                        </optgroup>
+                      ) : null;
+                    })}
+                    <optgroup label={t("Sheet values")}>
+                      {sheetNames.map((n) => <option key={n} value={n}>{n}</option>)}
+                    </optgroup>
+                    {r.ref && !names.some((n) => n.name.toLowerCase() === r.ref.toLowerCase()) && <option value={r.ref}>{r.ref}</option>}
+                  </select>
+                </div>
+                <div className="w-28">
+                  <label className="label" htmlFor={`${uid}-rm-${r.id}`}>{t("At least")}</label>
+                  <input id={`${uid}-rm-${r.id}`} type="number" className="input py-1.5" value={r.min} onChange={(x) => setReq(i, { min: Number(x.target.value) })} />
+                </div>
+                <button type="button" className="btn-ghost btn-danger px-2 py-1 text-sm" onClick={() => set({ reqs: d.reqs.filter((_, j) => j !== i) })} aria-label={t("Remove")}>×</button>
+              </div>
+            ))}
+            <button type="button" className="btn-ghost text-sm" onClick={() => set({ reqs: [...d.reqs, { id: newId(), ref: "", min: 10 }] })} data-testid="req-add">
+              {t("+ Requirement")}
+            </button>
+          </section>
+        )}
+
+        {/* --- unlocks ---------------------------------------------------- */}
+        {d.kind !== "attribute" && d.kind !== "skill" && (
+          <section className="card space-y-3" data-testid="unlocks">
+            <h2 className="text-2xl font-bold">{t("Unlocks")}</h2>
+            <p className="text-sm text-muted">{t("Entries a character gets while it has this one, e.g. a perk that unlocks an ability. Skills unlock things through their progression steps.")}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {d.unlocks.map((id) => (
+                <span key={id} className="chip gap-1">
+                  {unlockName(id) ?? "?"}
+                  <button type="button" className="text-bad" onClick={() => set({ unlocks: d.unlocks.filter((x) => x !== id) })} aria-label={t("Remove {name}", { name: unlockName(id) ?? "?" })}>×</button>
+                </span>
+              ))}
+              {d.unlocks.length === 0 && <span className="text-sm italic text-muted">{t("Nothing yet.")}</span>}
+            </div>
+            <select
+              className="input max-w-sm py-1.5"
+              aria-label={t("Add an unlock")}
+              value=""
+              onChange={(x) => x.target.value && set({ unlocks: [...d.unlocks, x.target.value] })}
+              data-testid="unlock-add"
+            >
+              <option value="">{t("+ Unlock…")}</option>
+              {(["ability", "perk", "item", "weapon", "armor"] as const).map((k) => {
+                const list = others.filter((o) => o.kind === k && !d.unlocks.includes(o.id));
+                return list.length ? (
+                  <optgroup key={k} label={t(RULE_KINDS.find((x) => x.kind === k)!.plural)}>
+                    {list.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                  </optgroup>
+                ) : null;
+              })}
+            </select>
+          </section>
+        )}
 
         {/* --- bonuses --------------------------------------------------- */}
         <section className="card space-y-3">

@@ -1,12 +1,20 @@
-// The GM's rules database ("Rules"): skills, abilities, weapon types, damage
-// types, armor types, items… kept in public.rule_entries (migration 0012).
-// Every entry has a reference name that formulas use, e.g. [Revolver].
+// The GM's rules database ("Rules"): attributes, skills, perks, abilities,
+// weapon types, damage types, armor types, items… kept in
+// public.rule_entries (migrations 0012, 0014). Every entry has a reference
+// name that formulas use, e.g. [Revolver].
+//
+// The four linked groups: attributes raise skills (through the skills'
+// formulas); skills go up by picking perks; a perk can be picked once its
+// requirements (attribute and skill levels) are met; abilities are unlocked
+// by perks or by steps on a skill's progression.
 
-export type RuleKind = "skill" | "ability" | "weapon" | "damage" | "armor" | "item";
+export type RuleKind = "attribute" | "skill" | "perk" | "ability" | "weapon" | "damage" | "armor" | "item";
 
 export const RULE_KINDS: { kind: RuleKind; title: string; plural: string; hint: string }[] = [
-  { kind: "skill", title: "Skill", plural: "Skills", hint: "A value that grows, shown as a fillable bar with a progression track." },
-  { kind: "ability", title: "Ability", plural: "Special abilities", hint: "Something a character has or learns; its bonuses change other values." },
+  { kind: "attribute", title: "Attribute", plural: "Attributes", hint: "A base value every character has (e.g. Strength). Players raise it with points; skills use it in their formulas." },
+  { kind: "skill", title: "Skill", plural: "Skills", hint: "A value that grows, shown as a fillable bar with a progression track. It goes up through perks." },
+  { kind: "perk", title: "Perk", plural: "Perks", hint: "Players pick it once its requirements are met (e.g. Revolver 15). Raises skills and can unlock abilities." },
+  { kind: "ability", title: "Ability", plural: "Special abilities", hint: "Unlocked by a perk or a step on a skill's progression; its bonuses change other values." },
   { kind: "weapon", title: "Weapon type", plural: "Weapon types", hint: "Damage, damage type and which skill it uses." },
   { kind: "damage", title: "Damage type", plural: "Damage types", hint: "Fire, cut, blunt… for weapons and resistances." },
   { kind: "armor", title: "Armor type", plural: "Armor types", hint: "Armor value and what it costs to wear." },
@@ -26,6 +34,9 @@ export type RuleEffect = {
   /** Shown on the sheet, e.g. "Cowboy". Optional. */
   label?: string;
 };
+
+/** "Revolver 15": what a character needs before it can pick a perk. */
+export type RuleReq = { id: string; ref: string; min: number };
 
 /** A step on a skill's progression track. */
 export type RuleMilestone = {
@@ -58,6 +69,12 @@ export type RuleEntry = {
   requires: string;
   effects: RuleEffect[];
   milestones: RuleMilestone[];
+  /** Perks: needed before a character can pick it (migration 0014). */
+  reqs: RuleReq[];
+  /** Entry ids a character gets while it has this one (migration 0014). */
+  unlocks: string[];
+  /** Attributes: the modifier, "<ref> Mod"; [Value] stands for the attribute (migration 0014). */
+  modifier: string;
   tags: string[];
   icon_path: string | null;
   /** Players can read the full description too. */
@@ -74,6 +91,8 @@ export type RuleEntryDetails = { entry_id: string; full_desc: string };
 
 /** Kind-specific fields shown in the editor and on the entry page. */
 export const KIND_FIELDS: Record<RuleKind, { key: string; label: string; type: "text" | "number" | "ref"; refKind?: RuleKind }[]> = {
+  attribute: [{ key: "short", label: "Short name", type: "text" }],
+  perk: [{ key: "cost", label: "Cost", type: "text" }],
   skill: [{ key: "dice", label: "Roll on use", type: "text" }],
   ability: [{ key: "cost", label: "Cost", type: "text" }, { key: "uses", label: "Uses", type: "text" }],
   weapon: [
@@ -114,6 +133,21 @@ function cleanEffect(v: unknown): RuleEffect | null {
   return out;
 }
 
+/** "[Value]" / "#Wert" in a modifier formula stand for the value itself. */
+const VALUE_REF = /\[\s*(?:value|wert)\s*\]|#(?:value|wert)\b/giu;
+
+/** The modifier formula of one value, e.g. rounddown(([Agilität] - 10) / 2). */
+export function modFormula(mod: string, label: string): string {
+  return mod.replace(VALUE_REF, `[${label}]`);
+}
+
+/** Kinds always present on every character (the others only when owned). */
+export const ALWAYS_PRESENT = new Set<RuleKind>(["attribute", "skill"]);
+/** Kinds players may add to their own character themselves. */
+export const PLAYER_PICKS = new Set<RuleKind>(["perk", "weapon", "armor", "item"]);
+/** Kinds whose value players may raise with their own points. */
+export const PLAYER_POINTS = new Set<RuleKind>(["attribute"]);
+
 /** Shapes untrusted editor input into what the database keeps. */
 export function cleanEntryInput(v: Record<string, unknown>) {
   const kind = KIND_SET.has(v.kind as RuleKind) ? (v.kind as RuleKind) : "skill";
@@ -145,9 +179,16 @@ export function cleanEntryInput(v: Record<string, unknown>) {
   const tags = [...new Set((Array.isArray(v.tags) ? v.tags : String(v.tags ?? "").split(","))
     .map((t) => str(t, 40).trim())
     .filter(Boolean))].slice(0, 20);
+  const reqs: RuleReq[] = (Array.isArray(v.reqs) ? v.reqs.slice(0, 20) : [])
+    .map((r: Partial<RuleReq>) => ({ id: cleanId(r?.id), ref: str(r?.ref, 80).replace(/[[\]#"]/g, "").trim(), min: Number.isFinite(Number(r?.min)) ? Number(r?.min) : 0 }))
+    .filter((r) => r.ref);
+  const unlocks = [...new Set((Array.isArray(v.unlocks) ? v.unlocks : []).map((x) => str(x, 40)).filter((x) => /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 30);
   return {
     kind,
     name,
+    reqs,
+    unlocks,
+    modifier: kind === "attribute" ? str(v.modifier, 500).trim() : "",
     ref,
     short_desc: str(v.short_desc, 500),
     data,
