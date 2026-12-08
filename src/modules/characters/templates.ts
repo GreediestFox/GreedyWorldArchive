@@ -22,6 +22,8 @@ export type BlockKind =
   | "skillbars"
   | "ruleattrs"
   | "entries"
+  | "values"
+  | "defense"
   | "separator";
 
 /** Where a block sits on the full sheet: the top strip, one of three columns, or the tabs. */
@@ -68,8 +70,12 @@ export type SheetBlock = {
   /** kind "bar": the value and the maximum, by reference name (e.g. HP, Max HP). */
   value?: string;
   max?: string;
-  /** kinds "skillbars", "ruleattrs": only entries with this tag (empty = all the sheet uses). */
+  /** kinds "skillbars", "ruleattrs", "values": only entries with this tag (empty = all the sheet uses). */
   tag?: string;
+  /** kind "values": written after each number (e.g. %, kg, kg zu viel). */
+  unit?: string;
+  /** kind "values": a value above 0 is a warning (red); 0 shows as fine. */
+  warn?: boolean;
   /** kind "entries": which kind of rules entry it lists. */
   entryKind?: EntryKind;
 };
@@ -89,6 +95,8 @@ export const ZONE_OF: Record<BlockKind, Zone> = {
   skills: "middle",
   skillbars: "middle",
   ruleattrs: "top",
+  values: "left",
+  defense: "top",
   attacks: "right",
   features: "right",
   inventory: "right",
@@ -143,6 +151,8 @@ export const BLOCK_KINDS: { kind: BlockKind; title: string; hint: string; group:
   { kind: "bar", title: "Bar", hint: "A bar that drains, like hit points: a value and its maximum, by name.", group: "rules", icon: "▭" },
   { kind: "ruleattrs", title: "Attributes (rules)", hint: "The attributes from the rules database as boxes with their modifier.", group: "rules", icon: "◈" },
   { kind: "skillbars", title: "Skill bars", hint: "The skills from the rules database as bars that fill up, with their progression.", group: "rules", icon: "▤" },
+  { kind: "values", title: "Value list", hint: "Skills or attributes from the rules database as plain numbers, picked by tag, with a unit (e.g. resistances in %, carrying capacity in kg).", group: "rules", icon: "№" },
+  { kind: "defense", title: "Protection", hint: "The armour the character wears and the chance to dodge an attack (from the value Ausweichen).", group: "rules", icon: "⛉" },
   { kind: "entries", title: "Rules list", hint: "Abilities, items, weapons… the character has, from the rules database.", group: "rules", icon: "❖" },
   { kind: "text", title: "Text box", hint: "A free text box with your own title.", group: "own", icon: "¶" },
 ];
@@ -198,9 +208,14 @@ export function cleanLayout(v: unknown): SheetLayout {
       block.value = str(b.value, 80).trim() || "HP";
       block.max = str(b.max, 80).trim() || "Max HP";
     }
-    if (b.kind === "skillbars" || b.kind === "ruleattrs") {
+    if (b.kind === "skillbars" || b.kind === "ruleattrs" || b.kind === "values") {
       const tag = str(b.tag, 40).trim();
       if (tag) block.tag = tag;
+    }
+    if (b.kind === "values") {
+      const unit = str(b.unit, 20).trim();
+      if (unit) block.unit = unit;
+      if (b.warn) block.warn = true;
     }
     if (b.kind === "entries") block.entryKind = ENTRY_KINDS.has(b.entryKind as EntryKind) ? (b.entryKind as EntryKind) : "ability";
     if (FIELD_KINDS.has(b.kind)) {
