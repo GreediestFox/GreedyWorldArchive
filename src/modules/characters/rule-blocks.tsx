@@ -35,8 +35,10 @@ export const MIND_NOW_NAMES = ["Verstand", "Verstand jetzt", "Mind now"];
  * a bar block can show "Lebenspunkte" against "Lebenspunkte max". A rules
  * value that already has one of these names keeps it.
  */
-function withBody(r: SheetResult, body: SheetRulesData["body"]): SheetResult {
-  if (!body) return r;
+/** No damage record (or the editor's preview hero): full HP and full mind. */
+const NO_BODY: NonNullable<SheetRulesData["body"]> = { hp: null, hp_max: null, mind: null, defaultHp: 50, notWorn: [] };
+
+function withBody(r: SheetResult, body: NonNullable<SheetRulesData["body"]>): SheetResult {
   const first = (names: readonly string[]) => { for (const n of names) { const v = r.get(n); if (v) return v.value; } return null; };
   const extra = new Map<string, Computed>();
   const put = (names: readonly string[], value: number, force = false) => {
@@ -57,7 +59,7 @@ const RulesCtx = createContext<Ctx | null>(null);
 export function SheetRulesProvider({ c, layout, data, children }: { c: Character; layout: SheetLayout; data?: SheetRulesData; children: ReactNode }) {
   const value = useMemo(() => {
     const d = data ?? { entries: [] };
-    return { data: d, result: withBody(computeSheet(characterBase(c, layout), d.entries, d.owned ?? []), d.body) };
+    return { data: d, result: withBody(computeSheet(characterBase(c, layout), d.entries, d.owned ?? []), d.body ?? NO_BODY) };
   }, [c, layout, data]);
   return <RulesCtx.Provider value={value}>{children}</RulesCtx.Provider>;
 }
