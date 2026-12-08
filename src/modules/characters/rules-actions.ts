@@ -6,7 +6,8 @@ import { requireUser } from "@/lib/auth";
 import type { Character } from "@/lib/types";
 import { characterBase } from "@/modules/rules/base-values";
 import { entriesForLayout, loadEntries } from "@/modules/rules/data";
-import { computeSheet, GEAR_KINDS, GEAR_PLACES, type Owned } from "@/modules/rules/engine";
+import { computeSheet, defaultPlace, GEAR_KINDS, GEAR_PLACES, type Owned } from "@/modules/rules/engine";
+import { weaponHandling, weaponSkillMin } from "@/modules/rules/weapons";
 import { PLAYER_PICKS, PLAYER_POINTS } from "@/modules/rules/types";
 import { layoutOf, type SheetTemplate } from "./templates";
 
@@ -101,6 +102,20 @@ export async function saveCharacterRules(
       );
       const blocked = [...fresh].map((id) => byId.get(id)!).filter((e) => !result.meets(e).ok);
       if (blocked.length) return { error: t("{name} needs more first: {list}", { name: blocked[0]!.name, list: result.meets(blocked[0]!).missing.map((m) => `${m.ref} ${m.min}`).join(", ") }) };
+    }
+    // A weapon with a minimum Fertigkeit can only be taken in hand once the character has it.
+    const inHand = finalOwned.filter((o) => {
+      const e = byId.get(o.entryId)!;
+      return e.kind === "weapon" && weaponSkillMin(e) > 0 && (o.where ?? defaultPlace(e.kind)) === "hands";
+    });
+    if (inHand.length) {
+      const layoutNow = layoutOf(tplRes.data ? { layout: tplRes.data.layout } : null);
+      const result = computeSheet(characterBase({ ...c, sheet_data: sheetData }, layoutNow), entriesForLayout(all, layoutNow), finalOwned);
+      for (const o of inHand) {
+        const e = byId.get(o.entryId)!;
+        const h = weaponHandling(e, (n) => result.get(n)?.value);
+        if (!h.ok) return { error: t("{name} needs {skill} {min} to be held in the hands.", { name: e.name, skill: h.skill || "?", min: h.min }) };
+      }
     }
   }
 

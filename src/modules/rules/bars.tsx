@@ -1,6 +1,7 @@
 // Bars for the rules database and (later) the sheets: a skill bar that
 // fills from its base and its bonuses, and the progression track beside it.
 // Server- and client-safe (no hooks); text comes in already translated.
+import { refKey } from "@/lib/formula";
 import type { RuleMilestone } from "./types";
 
 const pct = (v: number, max: number) => (max > 0 ? Math.max(0, Math.min(100, (v / max) * 100)) : 0);
@@ -70,11 +71,17 @@ export function ProgressionTrack({
   unlockName,
   reachedText,
   nextText,
+  self = [],
+  checkText = "Check",
 }: {
   value: number;
   base: number;
   max: number;
   milestones: RuleMilestone[];
+  /** The skill's own names: a step's effect on these is a check bonus. */
+  self?: string[];
+  /** "Check" (translated), the label for such a bonus. */
+  checkText?: string;
   /** Name of an unlocked entry, by id. */
   unlockName: (id: string) => string | null;
   reachedText: string;
@@ -83,9 +90,19 @@ export function ProgressionTrack({
   const top = Math.max(max, value, ...milestones.map((m) => m.at), 1);
   const steps = [...milestones].sort((a, b) => b.at - a.at);
   const next = [...milestones].sort((a, b) => a.at - b.at).find((m) => value < m.at);
+  const selfKeys = new Set(self.filter((n) => n.trim()).map(refKey));
+  const current = steps.find((m) => value >= m.at);
+  // Each step sits at its own height on the scale: a step's row reaches down to
+  // the next lower step (or 0), so its line on the bar and its title line up.
+  // The height leaves about 4rem for the closest two steps.
+  const lowerOf = (i: number) => Math.max(0, steps[i + 1]?.at ?? 0);
+  const gaps = steps.map((m, i) => Math.max(0, m.at - lowerOf(i))).filter((g) => g > 0);
+  const minGap = gaps.length ? Math.min(...gaps) : top;
+  const H = Math.min(64, Math.max(12, steps.length * 4, (4 * top) / minGap));
+  const rem = (part: number) => `${(Math.max(0, part) / top) * H}rem`;
   return (
     <div className="flex gap-4" data-testid="progression">
-      <div className="relative w-7 shrink-0 border border-line/25 bg-shade/50" style={{ minHeight: `${Math.max(12, steps.length * 5)}rem` }}>
+      <div className="relative w-7 shrink-0 border border-line/25 bg-shade/50" style={{ minHeight: `${H}rem` }}>
         <div className="absolute inset-x-0 bottom-0 bg-crimson/55" style={{ height: `${pct(Math.min(base, value), top)}%` }} />
         {value > base && (
           <div className="absolute inset-x-0 bg-accent shadow-[0_0_14px_var(--glow)]" style={{ bottom: `${pct(base, top)}%`, height: `${pct(value - base, top)}%` }} />
@@ -99,12 +116,13 @@ export function ProgressionTrack({
           aria-hidden
         />
       </div>
-      <ol className="relative min-w-0 flex-1 space-y-0 border-l border-line/25 pl-5">
-        {steps.map((m) => {
+      <ol className="relative min-w-0 flex-1 space-y-0 border-l border-line/25 pl-5" style={{ paddingTop: rem(top - (steps[0]?.at ?? top)) }}>
+        {steps.map((m, i) => {
           const done = value >= m.at;
           const unlock = m.unlock ? unlockName(m.unlock) : null;
           return (
-            <li key={m.id} className="relative pb-5 last:pb-0">
+            <li key={m.id} className="relative" style={{ minHeight: rem(m.at - lowerOf(i)) }} data-at={m.at}>
+              <div className="relative -top-3.5 pb-2">
               <span
                 className={`absolute -left-[1.95rem] top-1 grid size-5 place-items-center rounded-full border-2 text-[0.7rem] ${
                   done ? "border-crimson bg-crimson text-on-accent" : next?.id === m.id ? "border-accent bg-background" : "border-line/40 bg-background"
@@ -126,13 +144,21 @@ export function ProgressionTrack({
               {(unlock || m.effect) && (
                 <p className="mt-1 flex flex-wrap gap-1.5 text-[0.85rem]">
                   {unlock && <span className="chip text-accent">＋ {unlock}</span>}
-                  {m.effect && (
+                  {m.effect && selfKeys.has(refKey(m.effect.target)) ? (
+                    <span
+                      className={`chip font-mono text-[0.8rem] ${current?.id === m.id ? "border-accent text-accent" : ""}`}
+                      data-testid="step-check"
+                    >
+                      🎲 {checkText} {m.effect.op === "-" ? "−" : m.effect.op === "=" ? "=" : "+"} {m.effect.formula}
+                    </span>
+                  ) : m.effect ? (
                     <span className="chip font-mono text-[0.8rem]">
                       {m.effect.target} {m.effect.op} {m.effect.formula}
                     </span>
-                  )}
+                  ) : null}
                 </p>
               )}
+              </div>
             </li>
           );
         })}

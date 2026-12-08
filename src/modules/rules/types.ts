@@ -103,6 +103,7 @@ export const KIND_FIELDS: Record<RuleKind, { key: string; label: string; type: "
     { key: "damage", label: "Damage", type: "text" },
     { key: "damage_type", label: "Damage type", type: "ref", refKind: "damage" },
     { key: "skill", label: "Skill used", type: "ref", refKind: "skill" },
+    { key: "skill_min", label: "Minimum skill to wield", type: "number" },
     { key: "range", label: "Range", type: "text" },
     { key: "weight", label: "Weight", type: "number" },
   ],

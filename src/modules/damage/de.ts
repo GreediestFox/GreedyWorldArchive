@@ -28,9 +28,9 @@ export const damage: Dictionary = {
   "EP01 defaults": "EP01-Vorlagen",
   "Add EP01 defaults": "EP01-Vorlagen hinzufügen",
   "{types} damage types, {mats} materials, {armor} armour types, {weapons} weapon types in the rules now.":
-    "Jetzt in den Regeln: {types} Schadensarten, {mats} Materialien, {armor} Rüstungsarten, {weapons} Waffenarten.",
+    "Jetzt in den Regeln: {types} Schadensarten, {mats} Materialien, {armor} Rüstungen, {weapons} Waffen.",
   "The eight damage types, the material table, five armour types, thirteen weapons and six armour perks from the EP01 documents, tagged EP01. Ones you already have are skipped.":
-    "Die acht Schadensarten, die Materialtabelle, fünf Rüstungsarten, dreizehn Waffen und sechs Rüstungs-Perks aus den EP01-Dokumenten, mit dem Tag EP01. Was du schon hast, wird übersprungen.",
+    "Die acht Schadensarten, die Materialtabelle, fünf Rüstungen, dreizehn Waffen und sechs Rüstungs-Perks aus den EP01-Dokumenten, mit dem Tag EP01. Was du schon hast, wird übersprungen.",
   "Last hits": "Letzte Treffer",
   "Body & armour": "Körper & Rüstung",
   "Body & armour of {name} →": "Körper & Rüstung von {name} →",
@@ -117,7 +117,7 @@ export const damage: Dictionary = {
   "HP now": "HP jetzt",
   "Armour worn (condition 0–100)": "Getragene Rüstung (Zustand 0–100)",
   "Condition": "Zustand",
-  "No armour types in the rules yet.": "Noch keine Rüstungsarten in den Regeln.",
+  "No armour types in the rules yet.": "Noch keine Rüstungen in den Regeln.",
   "Weapon and damage": "Waffe und Schaden",
   "Weapon": "Waffe",
   "Type in a weapon": "Waffe eintippen",
@@ -322,10 +322,10 @@ export const damage: Dictionary = {
   "Protection %": "Schutz %",
   "Add {n} RP": "{n} RP dazu",
   "Armour condition": "Rüstungszustand",
-  "The character has no armour. Add armour types on Skills & items.": "Der Charakter hat keine Rüstung. Füge Rüstungsarten unter Fertigkeiten & Gegenstände hinzu.",
+  "The character has no armour. Add armour types on Skills & items.": "Der Charakter hat keine Rüstung. Füge Rüstungen unter Fertigkeiten & Gegenstände hinzu.",
   "Worn": "Getragen",
   "Repair all to 100": "Alles auf 100 reparieren",
-  "No coverage set: open the armour type in the rules and set its coverage per zone.": "Keine Abdeckung gesetzt: Öffne die Rüstungsart in den Regeln und trag die Abdeckung je Zone ein.",
+  "No coverage set: open the armour type in the rules and set its coverage per zone.": "Keine Abdeckung gesetzt: Öffne die Rüstung in den Regeln und trag die Abdeckung je Zone ein.",
   "Every zone keeps its own condition: a hit on the chest doesn't wear the abdomen section of the same vest. Field repairs restore part of it, workshop repairs most or all.":
     "Jede Zone hat ihren eigenen Zustand: Ein Treffer auf die Brust nutzt den Bauchteil derselben Weste nicht ab. Feldreparaturen stellen einen Teil wieder her, Werkstattreparaturen das meiste oder alles.",
   "Injuries": "Verletzungen",
@@ -469,4 +469,9 @@ export const damage: Dictionary = {
   "HP recovery, stabilisation and long-term injuries.": "HP-Erholung, Stabilisierung und Langzeitverletzungen.",
   "Exposure units and radiation decay.": "Einheiten der Belastung und Abklingen der Strahlung.",
   "Load and carrying capacity against the Evade system.": "Last und Tragkraft im Verhältnis zum Ausweichen.",
+  "Attacker": "Angreifer",
+  "Someone else (NPC, creature)": "Jemand anderes (NSC, Kreatur)",
+  "Weapons of {name}": "Waffen von {name}",
+  "All weapons": "Alle Waffen",
+  "Accuracy for {name}": "Treffsicherheit für {name}",
 };

@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { deleteEntry, saveEntry } from "./actions";
 import { ProgressionTrack, SkillBar } from "./bars";
-import { computeSheet } from "./engine";
+import { computeSheet, isSelfEffect } from "./engine";
 import { FormulaInput, type NameOption } from "./formula-input";
 import { RuleCard } from "./rule-card";
 import { DcsFields } from "@/modules/damage/dcs-fields";
@@ -431,6 +431,11 @@ export function EntryEditor({
                   </div>
                 </div>
                 {m.effect && <FormulaInput value={m.effect.formula} onChange={(v) => setMs(i, { effect: { ...m.effect!, formula: v } })} names={names} placeholder="1" compact />}
+                {m.effect && isSelfEffect({ name: d.name, ref: d.ref }, m.effect) && (
+                  <p className="text-[0.8rem] text-accent" data-testid="milestone-check-hint">
+                    {t("🎲 Points at this skill itself: added to its check roll while this is the highest step reached (the value stays as it is).")}
+                  </p>
+                )}
               </div>
             ))}
             <button
@@ -505,6 +510,8 @@ export function EntryEditor({
                 unlockName={unlockName}
                 reachedText={t("Reached")}
                 nextText={t("Next")}
+                self={[d.name, d.ref]}
+                checkText={t("Check")}
               />
             )}
           </div>

@@ -80,3 +80,13 @@ g = computeSheet({}, G as any, [{ entryId: "str", points: 4 }, { entryId: "p1" }
 eq(g.get("Athletik")!.value, 4, "perk raises skill");
 eq(g.owned.has("ab"), true, "perk unlocks ability");
 eq(g.owned.has("ab2"), false, "blocked perk unlocks nothing");
+
+// A step's effect on its own skill is a check bonus: only the highest step reached counts, the value stays.
+const step = (id: string, at: number, op: string, formula: string) => ({ id, at, title: id, text: "", effect: { id: id + "e", target: "Geschick", op, formula } });
+const Ck = [E({ id: "ge", name: "Geschick", formula: "[Basis]", max_value: 50, milestones: [step("Ungeübt", 0, "-", "3"), step("Anfänger", 5, "-", "1"), { id: "Erfahren", at: 20, title: "Erfahren", text: "" }, step("Legende", 50, "+", "6")] })];
+const ck = (b: number) => computeSheet({ Basis: b }, Ck as any, []).get("Geschick")!;
+eq(ck(2).check?.amount, -3, "check: Ungeübt −3");
+eq(ck(7).check?.amount, -1, "check: Anfänger −1, not −4");
+eq(ck(32).check, undefined, "check: step without effect gives none");
+eq(ck(50).check?.amount, 6, "check: Legende +6");
+eq(ck(50).value, 50, "check bonus leaves the value alone");

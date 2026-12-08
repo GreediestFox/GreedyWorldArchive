@@ -455,4 +455,10 @@ export const characters: Dictionary = {
   "Unit": "Einheit",
   "Warning when above 0 (e.g. kg too much)": "Warnung, wenn über 0 (z. B. kg zu viel)",
   "Give the entries a tag in the rules database (e.g. Resistenz) to show only those here.": "Gib den Einträgen in der Regeldatenbank einen Tag (z. B. Resistenz), damit nur diese hier erscheinen.",
+  "Needs {skill} {min} to be held in the hands (has {have}).": "Braucht {skill} {min}, um in der Hand gehalten zu werden (hat {have}).",
+  "{name} needs {skill} {min} to be held in the hands.": "{name} braucht {skill} {min}, um in der Hand gehalten zu werden. Leg es in den Rucksack oder an den Körper.",
+  "Checks": "Proben",
+  "value": "Wert",
+  "check bonus": "Probenbonus",
+  "Roll a {skill} check": "{skill}-Probe würfeln",
 };
