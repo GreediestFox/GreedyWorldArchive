@@ -4,7 +4,7 @@
 // draining bars, skill bars with their progression, and lists of entries.
 // The sheet works its numbers out once (computeSheet) and shares them here.
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { useT } from "@/i18n/client";
 import type { Character } from "@/lib/types";
 import { DrainBar, ProgressionTrack, SkillBar } from "@/modules/rules/bars";
@@ -52,16 +52,74 @@ function withBody(r: SheetResult, body: NonNullable<SheetRulesData["body"]>): Sh
   return { ...r, get: (name: string) => extra.get(refKey(name)) ?? r.get(name) };
 }
 
-type Ctx = { result: SheetResult; data: SheetRulesData };
+/** A skill check: d20 + the skill's value + the check bonus of its current step. */
+type Roll = { id: number; label: string; d20: number; value: number; check: number; step: string | null };
+
+function d20(): number {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return (buf[0]! % 20) + 1;
+}
+
+type Ctx = { result: SheetResult; data: SheetRulesData; roll: (label: string, v: Computed | undefined) => void };
 const RulesCtx = createContext<Ctx | null>(null);
 
 /** Works the character's numbers out and hands them to the blocks below. */
 export function SheetRulesProvider({ c, layout, data, children }: { c: Character; layout: SheetLayout; data?: SheetRulesData; children: ReactNode }) {
+  const [rolls, setRolls] = useState<Roll[]>([]);
+  const seq = useRef(0);
+  const roll = useCallback((label: string, v: Computed | undefined) => {
+    const r: Roll = { id: ++seq.current, label, d20: d20(), value: v?.value ?? 0, check: v?.check?.amount ?? 0, step: v?.check?.step ?? null };
+    setRolls((prev) => [r, ...prev].slice(0, 5));
+  }, []);
   const value = useMemo(() => {
     const d = data ?? { entries: [] };
-    return { data: d, result: withBody(computeSheet(characterBase(c, layout), d.entries, d.owned ?? []), d.body ?? NO_BODY) };
-  }, [c, layout, data]);
-  return <RulesCtx.Provider value={value}>{children}</RulesCtx.Provider>;
+    return { data: d, roll, result: withBody(computeSheet(characterBase(c, layout), d.entries, d.owned ?? []), d.body ?? NO_BODY) };
+  }, [c, layout, data, roll]);
+  return (
+    <RulesCtx.Provider value={value}>
+      {children}
+      {rolls.length > 0 && <RollLog rolls={rolls} onClose={() => setRolls([])} />}
+    </RulesCtx.Provider>
+  );
+}
+
+const signed = (n: number) => (n >= 0 ? `+ ${fmt(n)}` : `− ${fmt(Math.abs(n))}`);
+
+function RollLog({ rolls, onClose }: { rolls: Roll[]; onClose: () => void }) {
+  const t = useT();
+  return (
+    <aside
+      className="fixed inset-x-2 bottom-2 z-40 ml-auto max-w-sm border border-border bg-panel p-3 shadow-[0_20px_60px_-20px_var(--glow)] sm:right-4 sm:bottom-4"
+      aria-live="polite"
+      data-testid="roll-log"
+      data-no-print
+    >
+      <div className="mb-1 flex items-center justify-between">
+        <p className="label mb-0">{t("Checks")}</p>
+        <button type="button" className="btn-ghost px-2 py-0" onClick={onClose} aria-label={t("Close")}>×</button>
+      </div>
+      <ul className="space-y-1">
+        {rolls.map((r, i) => (
+          <li key={r.id} className={i === 0 ? "" : "text-sm text-muted"} data-testid={i === 0 ? "roll-latest" : undefined}>
+            <p className="flex items-baseline gap-3">
+              <span className={`font-head font-bold ${i === 0 ? "text-3xl text-accent" : ""} ${r.d20 === 20 ? "text-good" : r.d20 === 1 ? "text-bad" : ""}`} data-testid={i === 0 ? "roll-total" : undefined}>
+                {fmt(r.d20 + r.value + r.check)}
+              </span>
+              <span className="truncate">{r.label}</span>
+            </p>
+            {i === 0 && (
+              <p className="text-xs text-muted" data-testid="roll-parts">
+                d20 {r.d20} {signed(r.value)} {t("value")}
+                {r.check !== 0 && ` ${signed(r.check)} ${t("check bonus")}${r.step ? ` (${r.step})` : ""}`}
+                {r.d20 === 20 ? t(" · natural 20") : r.d20 === 1 ? t(" · natural 1") : ""}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </aside>
+  );
 }
 
 function useRules(): Ctx {
@@ -122,7 +180,7 @@ export function RuleAttrsBlock({ block }: { block: SheetBlock }) {
 
 export function SkillBarsBlock({ block, mode }: { block: SheetBlock; mode: "overview" | "full" }) {
   const t = useT();
-  const { result, data } = useRules();
+  const { result, data, roll } = useRules();
   const [open, setOpen] = useState<string | null>(null);
   const skills = data.entries.filter((e) => e.kind === "skill" && (!block.tag || e.tags.includes(block.tag)));
   if (!skills.length) return <p className="text-sm italic text-muted">{t("No skills in the rules database for this sheet yet.")}</p>;
@@ -136,12 +194,32 @@ export function SkillBarsBlock({ block, mode }: { block: SheetBlock; mode: "over
         const isOpen = open === e.id;
         return (
           <li key={e.id} data-testid="sheet-skill">
-            {mode === "full" && e.milestones.length > 0 ? (
-              <button type="button" className="w-full text-left" onClick={() => setOpen(isOpen ? null : e.id)} aria-expanded={isOpen}>
-                <SkillBar label={e.name} value={value} base={base} max={max} milestones={e.milestones} />
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                {mode === "full" && e.milestones.length > 0 ? (
+                  <button type="button" className="w-full text-left" onClick={() => setOpen(isOpen ? null : e.id)} aria-expanded={isOpen}>
+                    <SkillBar label={e.name} value={value} base={base} max={max} milestones={e.milestones} />
+                  </button>
+                ) : (
+                  <SkillBar label={e.name} value={value} base={base} max={max} milestones={e.milestones} />
+                )}
+              </div>
+              <button
+                type="button"
+                className="btn-ghost shrink-0 px-2 py-0.5 text-base leading-none"
+                onClick={() => roll(e.name, v)}
+                title={t("Roll a {skill} check", { skill: e.name })}
+                aria-label={t("Roll a {skill} check", { skill: e.name })}
+                data-testid="skill-roll"
+                data-no-print
+              >
+                🎲
               </button>
-            ) : (
-              <SkillBar label={e.name} value={value} base={base} max={max} milestones={e.milestones} />
+            </div>
+            {v?.check && v.check.amount !== 0 && (
+              <p className="mt-0.5 text-[0.8rem] text-accent" data-testid="skill-check">
+                {t("Check")} {signed(v.check.amount)} · {v.check.step}
+              </p>
             )}
             {v && v.parts.length > 0 && mode === "full" && (
               <p className="mt-0.5 text-[0.8rem] text-muted">
@@ -158,6 +236,8 @@ export function SkillBarsBlock({ block, mode }: { block: SheetBlock; mode: "over
                   unlockName={(id) => data.entries.find((x) => x.id === id)?.name ?? null}
                   reachedText={t("Reached")}
                   nextText={t("Next")}
+                  self={[e.name, e.ref]}
+                  checkText={t("Check")}
                 />
               </div>
             )}

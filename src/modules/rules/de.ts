@@ -217,4 +217,6 @@ export const rules: Dictionary = {
   "{n} entries added.": "{n} Einträge angelegt.",
   "You have them all already.": "Du hast schon alle.",
   "Minimum skill to wield": "Mindest-Fertigkeit zum Führen",
+  "Check": "Probe",
+  "🎲 Points at this skill itself: added to its check roll while this is the highest step reached (the value stays as it is).": "🎲 Zeigt auf diese Fertigkeit selbst: wird zur Probe addiert, solange das die höchste erreichte Stufe ist (der Wert selbst bleibt gleich).",
 };

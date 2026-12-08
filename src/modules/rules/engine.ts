@@ -57,7 +57,27 @@ export type Computed = {
   parts: ValuePart[];
   entryId?: string;
   max?: number | null;
+  /**
+   * Skill check bonus: what the current step of the skill's own progression
+   * adds to a roll ("Geschick + 6" on Geschick's own "Legende" step). Only the
+   * highest step reached counts; it doesn't change the value itself.
+   */
+  check?: { amount: number; step: string };
 };
+
+/** The highest step a value has reached. */
+export function currentStep<M extends { at: number }>(milestones: M[] | undefined, value: number): M | undefined {
+  let best: M | undefined;
+  for (const m of milestones ?? []) if (value >= m.at && (!best || m.at > best.at)) best = m;
+  return best;
+}
+
+/** Whether a milestone's effect points back at its own skill (a check bonus, not a value change). */
+export function isSelfEffect(entry: Pick<RuleEntry, "name" | "ref">, effect: RuleEffect | null | undefined): boolean {
+  if (!effect?.target.trim()) return false;
+  const k = refKey(effect.target);
+  return k === refKey(entry.ref || entry.name) || k === refKey(entry.name);
+}
 
 export type SheetResult = {
   get(name: string): Computed | undefined;
@@ -254,7 +274,7 @@ function runPass(
       if (!active(s.entry)) return false;
       if (s.milestone) {
         // The skill's own milestone can't depend on the value it changes.
-        if (refKey(s.entry.ref || s.entry.name) === k) return false;
+        if (refKey(s.entry.ref || s.entry.name) === k || isSelfEffect(s.entry, s.effect)) return false;
         return milestonesReached(s.entry).includes(s.milestone);
       }
       return true;
@@ -273,6 +293,16 @@ function runPass(
     busy.delete(k);
     const out: Computed = { name: label, value: v, base: baseV, parts, entryId: entry?.id, max: entry?.max_value ?? null };
     values.set(k, out);
+    // The current step's effect on the skill itself is its check bonus.
+    if (entry?.milestones?.length && active(entry)) {
+      const step = currentStep(entry.milestones, v);
+      if (step?.effect && isSelfEffect(entry, step.effect)) {
+        const amount = run(step.effect.formula, `${entry.name} → ${step.title || step.at} (check)`);
+        const op = step.effect.op;
+        const bonus = op === "-" ? -amount : op === "+" || op === "=" ? amount : 0;
+        out.check = { amount: bonus, step: step.title || String(step.at) };
+      }
+    }
     return out;
   }
 

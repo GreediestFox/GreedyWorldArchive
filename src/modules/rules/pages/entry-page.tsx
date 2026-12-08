@@ -146,6 +146,8 @@ async function EntryView({ params }: PageProps<"/campaigns/[id]/rules/[entryId]"
                 unlockName={(uid) => all.find((e) => e.id === uid)?.name ?? null}
                 reachedText={t("Reached")}
                 nextText={t("Next")}
+                self={[entry.name, entry.ref]}
+                checkText={t("Check")}
               />
             </section>
           )}
