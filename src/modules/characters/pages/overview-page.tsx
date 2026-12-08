@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getT } from "@/i18n/server";
+import { BodySummary } from "@/modules/damage/body-summary";
+import { loadDcs } from "@/modules/damage/data";
 import { loadCharacter } from "../load";
 import { CharacterOverview } from "../sheet-blocks";
 
@@ -12,12 +14,21 @@ async function Overview({ params }: PageProps<"/campaigns/[id]/characters/[chara
   const t = await getT();
   const { id, characterId } = await params;
   const base = `/campaigns/${id}/characters/${characterId}`;
-  const { character, canEdit, ownerName, tokenUrl, layout, templateName, rules } = await loadCharacter(id, characterId, base);
+  const { supabase, character, canEdit, ownerName, tokenUrl, layout, templateName, rules } = await loadCharacter(id, characterId, base);
+  // EP01 damage system: shown once the GM uses it for this character or campaign (migration 0015).
+  const dcs = await loadDcs(supabase, id, { characterId });
+  const body = !dcs.missing && (dcs.configured || dcs.characters[0]?.tracked) ? dcs.characters[0] : null;
 
   return (
     <div className="space-y-4">
       <Link href={`/campaigns/${id}/characters`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {t("Characters")}</Link>
       <CharacterOverview c={character} layout={layout} rules={rules} url={tokenUrl} />
+      {body && (
+        <section className="card mx-auto max-w-md space-y-2" data-testid="overview-body">
+          <h2 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Health & armour")}</h2>
+          <BodySummary c={body} />
+        </section>
+      )}
       <div className="mx-auto flex max-w-md flex-col gap-2">
         <p className="text-center text-sm text-muted">
           <span className="chip mr-2 text-accent">{templateName}</span>

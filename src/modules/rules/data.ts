@@ -27,6 +27,8 @@ export function normalize(e: RuleEntry): RuleEntry {
     reqs: Array.isArray(e.reqs) ? e.reqs : [],
     unlocks: Array.isArray(e.unlocks) ? e.unlocks : [],
     modifier: e.modifier ?? "",
+    // Missing before migration 0015.
+    dcs: e.dcs && typeof e.dcs === "object" ? e.dcs : {},
   };
 }
 

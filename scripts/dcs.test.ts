@@ -1,0 +1,69 @@
+// Checks the EP01 DCS calculation against the documents' worked examples: npm run test:dcs
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { conditionFactor, DEFAULT_SETTINGS, NO_MODS, parseDice, diceStats, resolveHit, zoneForRoll, type HitIn, type ItemIn } from "@/modules/damage/dcs";
+const eq = (a: any, b: any, m: string) => { if (a !== b) { console.log("FAIL", m, a, b); process.exitCode = 1; } else console.log("ok  ", m); };
+const vest = (con: number, covered = true): ItemIn => ({ id: "v", name: "Vest", coverage: 90, covered, layers: [{ id: "main", name: "", material: "", ar: { "*": 8 }, res: { ballistic: 0.2 }, durability: 100, con }] });
+const hit = (o: Partial<HitIn>): HitIn => ({ settings: DEFAULT_SETTINGS, zone: "chest", raw: 18, parts: [{ type: "ballistic", name: "Ballistic", share: 1, impact: 0.8 }], pen: 0.25, penFlat: 1, items: [vest(100)], mods: NO_MODS, hpBefore: 50, hpMax: 50, ...o });
+
+// Formula Sheet 7: pristine vest
+let r = resolveHit(hit({}));
+eq(r.effectiveAr, 5, "AR_effective 5");
+eq(r.final, 10, "D_final 10");
+eq(r.hpAfter, 40, "HP 40");
+eq(r.wear[0]?.loss, 2, "CON loss 2 (penetration bonus)");
+eq(r.wear[0]?.after, 98, "CON 98");
+eq(r.grade?.grade, "III — Severe", "grade III");
+eq(r.thresholdHit, true, "chest threshold 10");
+// Core 12.3: damaged vest
+r = resolveHit(hit({ items: [vest(50)] }));
+eq(r.final, 13, "damaged vest 13");
+// Core 12.1: no armour heavy pistol 11
+r = resolveHit(hit({ raw: 11, items: [] }));
+eq(r.final, 11, "no armour 11"); eq(r.hpAfter, 39, "HP 39"); eq(r.wear.length, 0, "no wear");
+// Not covered
+r = resolveHit(hit({ items: [vest(100, false)] })); eq(r.final, 18, "uncovered = raw");
+// Validation tests (Core 15.1)
+r = resolveHit(hit({ items: [vest(0)] })); eq(r.effectiveAr, 0, "CON 0 → AR 0");
+r = resolveHit(hit({ pen: 1 })); eq(r.effectiveAr, 0, "P=1 → AR 0");
+r = resolveHit(hit({ penFlat: 50 })); eq(r.effectiveAr, 0, "P_flat > AR → 0");
+r = resolveHit(hit({ raw: 0 })); eq(r.final, 0, "zero raw"); eq(r.wear[0]?.loss ?? 0, 0, "zero raw no wear");
+r = resolveHit(hit({ raw: 4 })); eq(r.final, 0, "below armour 0"); eq(r.absorbed, 4, "absorbed = raw"); eq(r.wear[0]?.loss, 1, "absorbed, no penetration: 1");
+r = resolveHit(hit({ raw: 99, hpBefore: 10 })); eq(r.hpAfter, 0, "HP floor 0");
+// DCS spec 9 example (linear condition 90): 60 dmg, AR 100, P .3, flat 10, RES .25 → 5.25 → 5
+const comp: ItemIn = { id: "c", name: "Composite", coverage: 100, covered: true, layers: [{ id: "a", name: "", material: "", ar: { "*": 100 }, res: { ballistic: 0.25 }, durability: 140, con: 90 }] };
+r = resolveHit(hit({ raw: 60, pen: 0.3, penFlat: 10, items: [comp] }));
+eq(r.effectiveAr, 53, "spec AR_eff 53"); eq(Math.round(r.preRound * 100) / 100, 5.25, "spec 5.25"); eq(r.final, 5, "spec final 5");
+// Layers (20/60/20) with weighted RES
+const layered: ItemIn = { id: "l", name: "Military composite vest", coverage: 100, covered: true, layers: [
+  { id: "o", name: "Fabric", material: "", ar: { "*": 20 }, res: { ballistic: -0.2 }, durability: 40, con: 100 },
+  { id: "p", name: "Ceramic", material: "", ar: { "*": 60 }, res: { ballistic: 0.4 }, durability: 100, con: 100 },
+  { id: "i", name: "Padding", material: "", ar: { "*": 20 }, res: { ballistic: 0 }, durability: 40, con: 100 }] };
+r = resolveHit(hit({ raw: 100, pen: 0, penFlat: 0, items: [layered] }));
+// RES = (20*-0.2 + 60*0.4 + 0)/100 = 0.2 → remaining 0
+eq(r.final, 0, "layers absorb all");
+r = resolveHit(hit({ raw: 120, pen: 0, penFlat: 0, items: [layered] }));
+eq(r.final, 16, "layers 20 × 0.8 = 16");
+eq(r.wear.reduce((a, w) => a + w.loss, 0), 5, "simple wear capped 5, split over layers");
+eq(r.wear.find((w) => w.layerId === "p")?.loss, 3, "ceramic takes the biggest share");
+// Durability wear (DCS 10.1): A=53, I=.8, P=.3, DUR=140 → ceil(0.3937) = 1
+r = resolveHit(hit({ raw: 60, pen: 0.3, penFlat: 10, items: [comp], settings: { ...DEFAULT_SETTINGS, wear: "durability" } }));
+eq(r.wear[0]?.loss, 1, "durability wear 1");
+// Condition curve
+eq(conditionFactor(90, "curve"), 0.95, "curve 90"); eq(conditionFactor(55, "curve"), 0.75, "curve 55"); eq(conditionFactor(50, "linear"), 0.5, "linear 50");
+// Best single item vs stack
+const helmet = (ar: number, id: string): ItemIn => ({ id, name: id, coverage: 100, covered: true, layers: [{ id: "m", name: "", material: "", ar: { "*": ar }, res: {}, durability: 100, con: 100 }] });
+r = resolveHit(hit({ raw: 20, pen: 0, penFlat: 0, items: [helmet(3, "a"), helmet(6, "b")] }));
+eq(r.final, 14, "best single item"); eq(r.engaged.join(), "b", "engaged b");
+r = resolveHit(hit({ raw: 20, pen: 0, penFlat: 0, items: [helmet(3, "a"), helmet(6, "b")], settings: { ...DEFAULT_SETTINGS, multi: "stack" } }));
+eq(r.final, 11, "stacked");
+// Perks: +10% AR, +10 ballistic RES, -20% CON loss
+r = resolveHit(hit({ mods: { ar: 10, res: 0, resBy: { ballistic: 10 }, wear: -50, coverage: 0, coverageBy: {} } }));
+// AR_eff 5.5 → 12.5 × 0.7 = 8.75 → 9; wear ceil(5.5/10)=1 +1 = 2 → ceil(2×0.5)=1
+eq(r.final, 9, "perks final 9"); eq(r.wear[0]?.loss, 1, "perk wear 1");
+// Mixed damage: 100 = 60 explosive + 40 ballistic, flat pen split
+r = resolveHit(hit({ raw: 100, pen: 0, penFlat: 10, parts: [{ type: "explosive", name: "Explosive", share: 0.6, impact: 1.5 }, { type: "ballistic", name: "Ballistic", share: 0.4, impact: 0.8 }], items: [helmet(10, "x")] }));
+// explosive: 60 - (10-6)=56; ballistic: 40 - (10-4) = 34 → 90
+eq(r.final, 90, "mixed 90");
+// Dice + zones
+eq(diceStats(parseDice("4d8")!).avg, 18, "4d8 avg"); eq(parseDice("3W8+2")!.plus, 2, "3W8+2");
+eq(zoneForRoll(10), "head", "d100 10 head"); eq(zoneForRoll(87), "left_leg", "87 left leg"); eq(zoneForRoll(88), "right_leg", "88 right leg");

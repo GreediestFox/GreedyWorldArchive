@@ -19,6 +19,7 @@ export type IconName =
   | "bestiary"
   | "rules"
   | "notes"
+  | "shield"
   | "crown"
   | "pen"
   | "eraser"
@@ -103,6 +104,12 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M6 16v-5a6 6 0 0 1 12 0v5l-2 1v3h-8v-3z" />
       <circle cx="9.5" cy="11.5" r="1.3" />
       <circle cx="14.5" cy="11.5" r="1.3" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z" />
+      <path d="M12 3v18M5 11h14" />
     </>
   ),
   notes: (

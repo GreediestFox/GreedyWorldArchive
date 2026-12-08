@@ -10,6 +10,9 @@ import { PLACEHOLDERS_5E } from "./placeholders";
 import { cleanEntryInput, KIND_SET, newId, type RuleKind } from "./types";
 
 /** Columns from migration 0014 missing, or its new kinds refused. */
+/** The dcs column (0015) missing, or the material kind refused. */
+const needs0015 = (e: { code?: string; message?: string }, kind?: string) =>
+  ((e.code === "PGRST204" || e.code === "42703") && /dcs/.test(e.message ?? "")) || (e.code === "23514" && kind === "material");
 const needs0014 = (e: { code?: string; message?: string }) =>
   e.code === "PGRST204" || e.code === "42703" || (e.code === "23514" && /kind/.test(e.message ?? ""));
 
@@ -39,6 +42,7 @@ export async function createEntry(campaignId: string, _prev: FormState, formData
     .select("id")
     .single();
   if (error) {
+    if (needs0015(error, kind)) return { error: t("The database update 0015 has not been run yet.") };
     if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
     return { error: error.code === "23505" ? t("That reference name is already taken.") : error.message };
   }
@@ -64,6 +68,7 @@ export async function saveEntry(
     .eq("campaign_id", campaignId)
     .select("id");
   if (error) {
+    if (needs0015(error, clean.kind)) return { error: t("The database update 0015 has not been run yet.") };
     if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
     return { error: error.code === "23505" ? t("That reference name is already taken.") : error.message };
   }

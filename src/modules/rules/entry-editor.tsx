@@ -11,7 +11,8 @@ import { ProgressionTrack, SkillBar } from "./bars";
 import { computeSheet } from "./engine";
 import { FormulaInput, type NameOption } from "./formula-input";
 import { RuleCard } from "./rule-card";
-import { KIND_FIELDS, RULE_KINDS, newId, type RuleEffect, type RuleEntry, type RuleKind, type RuleMilestone, type RuleReq } from "./types";
+import { DcsFields } from "@/modules/damage/dcs-fields";
+import { DCS_KINDS, KIND_FIELDS, RULE_KINDS, newId, type RuleEffect, type RuleEntry, type RuleKind, type RuleMilestone, type RuleReq } from "./types";
 
 type Draft = Omit<RuleEntry, "campaign_id" | "created_at" | "updated_at" | "sort"> & { full_desc: string; tagsText: string };
 
@@ -274,6 +275,10 @@ export function EntryEditor({
         </section>
 
         {/* --- requirements (perks) -------------------------------------- */}
+        {DCS_KINDS.has(d.kind) && (
+          <DcsFields kind={d.kind} name={d.ref || d.name} value={d.dcs ?? {}} data={d.data} others={others} onChange={(dcs) => set({ dcs })} />
+        )}
+
         {d.kind === "perk" && (
           <section className="card space-y-3" data-testid="reqs">
             <h2 className="text-2xl font-bold">{t("Requirements")}</h2>
