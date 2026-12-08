@@ -1,6 +1,7 @@
 // Checks the EP01 DCS calculation against the documents' worked examples: npm run test:dcs
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { cleanState, conditionFactor, DEFAULT_SETTINGS, NO_MODS, parseDice, diceStats, resolveHit, zoneForRoll, type HitIn, type ItemIn } from "@/modules/damage/dcs";
+import { weaponHandling } from "@/modules/rules/weapons";
 const eq = (a: any, b: any, m: string) => { if (a !== b) { console.log("FAIL", m, a, b); process.exitCode = 1; } else console.log("ok  ", m); };
 const vest = (con: number, covered = true): ItemIn => ({ id: "v", name: "Vest", coverage: 90, covered, layers: [{ id: "main", name: "", material: "", ar: { "*": 8 }, res: { ballistic: 0.2 }, durability: 100, con }] });
 const hit = (o: Partial<HitIn>): HitIn => ({ settings: DEFAULT_SETTINGS, zone: "chest", raw: 18, parts: [{ type: "ballistic", name: "Ballistic", share: 1, impact: 0.8 }], pen: 0.25, penFlat: 1, items: [vest(100)], mods: NO_MODS, hpBefore: 50, hpMax: 50, ...o });
@@ -85,4 +86,15 @@ eq(rs.get("Last")?.value, 0.475, "formula using [Gewicht]");
   const s = cleanState({ tracks: { mind: 7.4 } });
   eq(s.tracks.mind, 7, "mind kept in tracks");
   eq(cleanState({}).tracks.mind, null, "mind missing = full (null)");
+}
+
+// A weapon's Fertigkeit: attack bonus and minimum to wield.
+{
+  const vals: Record<string, number> = { treffsicherheit: 2, pistolen: 4 };
+  const get = (n: string) => vals[n.toLowerCase()];
+  const h = weaponHandling({ data: { skill: "Pistolen", skill_min: 5 } }, get);
+  eq(h.bonus, 6, "attack bonus = Treffsicherheit + skill");
+  eq(h.ok, false, "below the minimum can't be wielded");
+  eq(weaponHandling({ data: { skill: "Pistolen", skill_min: "4" } }, get).ok, true, "at the minimum is fine");
+  eq(weaponHandling({ data: {} }, get).bonus, 2, "no skill: Treffsicherheit only");
 }

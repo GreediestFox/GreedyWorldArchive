@@ -469,4 +469,9 @@ export const damage: Dictionary = {
   "HP recovery, stabilisation and long-term injuries.": "HP-Erholung, Stabilisierung und Langzeitverletzungen.",
   "Exposure units and radiation decay.": "Einheiten der Belastung und Abklingen der Strahlung.",
   "Load and carrying capacity against the Evade system.": "Last und Tragkraft im Verhältnis zum Ausweichen.",
+  "Attacker": "Angreifer",
+  "Someone else (NPC, creature)": "Jemand anderes (NSC, Kreatur)",
+  "Weapons of {name}": "Waffen von {name}",
+  "All weapons": "Alle Waffen",
+  "Accuracy for {name}": "Treffsicherheit für {name}",
 };

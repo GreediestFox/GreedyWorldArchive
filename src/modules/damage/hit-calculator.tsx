@@ -88,8 +88,27 @@ export function HitCalculator({
   const [zonePick, setZonePick] = useState<Zone | "">("");
   const zone: Zone | null = zonePick || (d100 ? zoneForRoll(Number(d100)) : null);
 
+  // Attacker (optional): their weapons first, and Accuracy from [Treffsicherheit] + the weapon's Fertigkeit.
+  const [attackerId, setAttackerId] = useState<string>("");
+  const attacker = characters.find((c) => c.id === attackerId) ?? null;
+  const handlingFor = (who: DcsCharacter | null, wid: string) => (who ? who.handling[wid] ?? null : null);
+
   // Weapon
   const [weaponId, setWeaponId] = useState<string>(cat.weapons[0]?.id ?? MANUAL);
+  const handling = handlingFor(attacker, weaponId);
+  function pickWeapon(wid: string, who: DcsCharacter | null = attacker) {
+    setWeaponId(wid);
+    setRaw("");
+    setRolls([]);
+    const h = handlingFor(who, wid);
+    if (h) setAccuracy(String(h.bonus));
+  }
+  function pickAttacker(id: string) {
+    setAttackerId(id);
+    const who = characters.find((c) => c.id === id) ?? null;
+    const theirs = who?.weapons[0]?.id;
+    pickWeapon(theirs && !who.weapons.some((w) => w.id === weaponId) ? theirs : weaponId, who);
+  }
   const weapon = cat.weapons.find((w) => w.id === weaponId) ?? null;
   const prof = weapon ? weaponProfile(weapon, cat) : null;
   const [mDice, setMDice] = useState("3d8");
@@ -257,10 +276,31 @@ export function HitCalculator({
         {/* weapon & damage */}
         <section className="card space-y-3">
           <h2 className="text-xl font-bold"><span className="num mr-2 inline">{stepNo()}</span>{t("Weapon and damage")}</h2>
-          <select aria-label={t("Weapon")} className="input" value={weaponId} onChange={(e) => { setWeaponId(e.target.value); setRaw(""); setRolls([]); }} data-testid="hit-weapon">
-            {cat.weapons.map((w) => <option key={w.id} value={w.id}>{w.name} ({String(w.data?.damage ?? "?")})</option>)}
+          <div>
+            <label className="label" htmlFor={`${uid}-atk`}>{t("Attacker")}</label>
+            <select id={`${uid}-atk`} className="input" value={attackerId} onChange={(e) => pickAttacker(e.target.value)} data-testid="hit-attacker">
+              <option value="">{t("Someone else (NPC, creature)")}</option>
+              {characters.filter((c) => c.id !== target).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+          <select aria-label={t("Weapon")} className="input" value={weaponId} onChange={(e) => pickWeapon(e.target.value)} data-testid="hit-weapon">
+            {attacker && attacker.weapons.length > 0 && (
+              <optgroup label={t("Weapons of {name}", { name: attacker.name })}>
+                {attacker.weapons.map((w) => <option key={w.id} value={w.id}>{w.name} ({String(w.data?.damage ?? "?")})</option>)}
+              </optgroup>
+            )}
+            <optgroup label={t("All weapons")}>
+              {cat.weapons.filter((w) => !attacker?.weapons.some((x) => x.id === w.id)).map((w) => <option key={w.id} value={w.id}>{w.name} ({String(w.data?.damage ?? "?")})</option>)}
+            </optgroup>
             <option value={MANUAL}>{t("Type in a weapon")}</option>
           </select>
+          {attacker && handling && (
+            <p className="text-sm" data-testid="hit-handling">
+              {t("Accuracy for {name}", { name: attacker.name })}: <b className="text-accent">{handling.bonus >= 0 ? "+" : "−"}{fmt(Math.abs(handling.bonus))}</b>
+              <span className="text-muted" data-no-i18n> = {t("Accuracy")} {fmt(handling.accuracy)}{handling.skill ? ` + ${handling.skill} ${fmt(handling.skillValue)}` : ""}</span>
+              {!handling.ok && <span className="block text-bad">{t("Needs {skill} {min} to be held in the hands (has {have}).", { skill: handling.skill, min: fmt(handling.min), have: fmt(handling.skillValue) })}</span>}
+            </p>
+          )}
           {weapon ? (
             <p className="text-sm text-muted" data-no-i18n>
               {String(weapon.data?.damage ?? "")} · {parts.map((p) => `${p.name}${parts.length > 1 ? ` ${fmt(p.share * 100)}%` : ""}`).join(" + ")} · P {fmt(pen * 100)}% · P_flat {fmt(penFlat)}

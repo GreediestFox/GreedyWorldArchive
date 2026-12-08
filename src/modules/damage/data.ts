@@ -4,6 +4,7 @@ import { characterBase } from "@/modules/rules/base-values";
 import { entriesForLayout, loadEntries } from "@/modules/rules/data";
 import { computeSheet } from "@/modules/rules/engine";
 import type { RuleEntry } from "@/modules/rules/types";
+import { weaponHandling, type Handling } from "@/modules/rules/weapons";
 import { cleanLayout, type SheetTemplate } from "@/modules/characters/templates";
 import {
   catalog, cleanSettings, cleanState, EMPTY_STATE, HP_MAX_NAMES, MIND_MAX_NAMES, MOD_NAMES, modBaseNames, readMods,
@@ -28,6 +29,8 @@ export type DcsCharacter = {
   armor: RuleEntry[];
   weapons: RuleEntry[];
   mods: DcsMods;
+  /** Attack bonus per weapon entry id: [Treffsicherheit] + the weapon's Fertigkeit. */
+  handling: Record<string, Handling>;
   /** Suggested Evade parts from the sheet, when it has them. */
   agility: number | null;
   evade: number | null;
@@ -101,6 +104,7 @@ export async function loadDcs(supabase: SupabaseClient, campaignId: string, opts
       armor: mine.filter((e) => e.kind === "armor"),
       weapons: mine.filter((e) => e.kind === "weapon"),
       mods: readMods(get, typeNames),
+      handling: Object.fromEntries(entries.filter((e) => e.kind === "weapon").map((e) => [e.id, weaponHandling(e, get)])),
       agility: firstOf(MOD_NAMES.agility),
       evade: layout ? firstOf(MOD_NAMES.evade) : null,
       accuracy: firstOf(MOD_NAMES.accuracy),

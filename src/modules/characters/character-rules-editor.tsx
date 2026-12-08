@@ -6,6 +6,7 @@ import { useT } from "@/i18n/client";
 import type { Character } from "@/lib/types";
 import { SkillBar } from "@/modules/rules/bars";
 import { characterBase } from "@/modules/rules/base-values";
+import { weaponHandling } from "@/modules/rules/weapons";
 import { computeSheet, defaultPlace, GEAR_KINDS, GEAR_PLACES, gearWeight, type GearPlace, type Owned } from "@/modules/rules/engine";
 import { ALWAYS_PRESENT, PLAYER_PICKS, PLAYER_POINTS, RULE_KINDS, type RuleEntry, type RuleKind } from "@/modules/rules/types";
 import { saveCharacterRules } from "./rules-actions";
@@ -71,8 +72,12 @@ export function CharacterRulesEditor({
   const weights = gearWeight(entries, owned);
   const hasGear = owned.some((o) => GEAR_KINDS.has(byId.get(o.entryId)?.kind ?? ""));
   const placeLabel: Record<GearPlace, string> = { worn: "On the body", hands: "In hands", pack: "Backpack" };
+  const handlingOf = (e: Pick<RuleEntry, "data">) => weaponHandling(e, (n) => result.get(n)?.value);
   function add(id: string) {
-    setOwned((os) => (os.some((o) => o.entryId === id) ? os : [...os, { entryId: id }]));
+    const e = byId.get(id);
+    // A weapon the character can't wield yet goes into the backpack.
+    const tooHard = !isGm && e?.kind === "weapon" && !handlingOf(e).ok;
+    setOwned((os) => (os.some((o) => o.entryId === id) ? os : [...os, tooHard ? { entryId: id, where: "pack" } : { entryId: id }]));
     touch();
   }
   function drop(id: string) {
@@ -219,14 +224,30 @@ export function CharacterRulesEditor({
                         const o = ownedOf(e.id);
                         const qty = o?.qty ?? 1;
                         const w = Number(String(e.data?.weight ?? 0).replace(",", ".")) || 0;
+                        const place = o?.where ?? defaultPlace(e.kind);
+                        const h = e.kind === "weapon" ? handlingOf(e) : null;
                         return (
-                          <span className="mt-1 flex flex-wrap items-center gap-2 text-sm" data-testid="gear-row">
-                            <select aria-label={t("Where is {name}?", { name: e.name })} className="input w-auto py-1" value={o?.where ?? defaultPlace(e.kind)} onChange={(ev) => setGear(e.id, { where: ev.target.value as GearPlace })}>
-                              {GEAR_PLACES.map((pl) => <option key={pl} value={pl}>{t(placeLabel[pl])}</option>)}
-                            </select>
-                            <input aria-label={t("How many {name}?", { name: e.name })} type="number" min={0} className="input w-16 py-1" value={qty} onChange={(ev) => setGear(e.id, { qty: Math.max(0, Number(ev.target.value) || 0) })} />
-                            <span className="text-muted" data-no-i18n>× {fmt(w)} = <b className="text-foreground">{fmt(w * qty)}</b></span>
-                          </span>
+                          <>
+                            <span className="mt-1 flex flex-wrap items-center gap-2 text-sm" data-testid="gear-row">
+                              <select aria-label={t("Where is {name}?", { name: e.name })} className="input w-auto py-1" value={place} onChange={(ev) => setGear(e.id, { where: ev.target.value as GearPlace })}>
+                                {GEAR_PLACES.map((pl) => <option key={pl} value={pl} disabled={pl === "hands" && h !== null && !h.ok && !isGm && place !== "hands"}>{t(placeLabel[pl])}</option>)}
+                              </select>
+                              <input aria-label={t("How many {name}?", { name: e.name })} type="number" min={0} className="input w-16 py-1" value={qty} onChange={(ev) => setGear(e.id, { qty: Math.max(0, Number(ev.target.value) || 0) })} />
+                              <span className="text-muted" data-no-i18n>× {fmt(w)} = <b className="text-foreground">{fmt(w * qty)}</b></span>
+                            </span>
+                            {h && (h.skill || h.accuracy !== 0) && (
+                              <span className="mt-1 block text-sm" data-testid="weapon-handling">
+                                {h.skill && <>{h.skill} <b>{fmt(h.skillValue)}</b> · </>}
+                                {t("Attack")} <b className="text-accent">{h.bonus >= 0 ? "+" : "−"}{fmt(Math.abs(h.bonus))}</b>
+                                {h.accuracy !== 0 && h.skill && <span className="text-muted"> ({t("Accuracy")} {fmt(h.accuracy)} + {h.skill} {fmt(h.skillValue)})</span>}
+                              </span>
+                            )}
+                            {h && !h.ok && (
+                              <span className={`mt-0.5 block text-sm ${place === "hands" ? "text-bad" : "text-muted"}`} data-testid="weapon-too-hard">
+                                {t("Needs {skill} {min} to be held in the hands (has {have}).", { skill: h.skill, min: fmt(h.min), have: fmt(h.skillValue) })}
+                              </span>
+                            )}
+                          </>
                         );
                       })()}
                     </span>

@@ -216,4 +216,5 @@ export const rules: Dictionary = {
   "Add 5e placeholders": "5e-Platzhalter anlegen",
   "{n} entries added.": "{n} Einträge angelegt.",
   "You have them all already.": "Du hast schon alle.",
+  "Minimum skill to wield": "Mindest-Fertigkeit zum Führen",
 };
