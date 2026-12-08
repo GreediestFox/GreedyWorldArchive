@@ -3,6 +3,7 @@
 import type { Ability, Character } from "@/lib/types";
 import type { SheetLayout } from "@/modules/characters/templates";
 import { proficiencyBonus } from "@/modules/characters/dnd";
+import { WEIGHT_NAMES } from "./engine";
 import { modFormula } from "./types";
 
 export { modFormula };
@@ -49,12 +50,12 @@ function ownNames(layout?: SheetLayout | null): string[] {
 
 /** Names shown in the # picker for the sheet's own values. */
 export function sheetValueNames(layout?: SheetLayout | null): string[] {
-  return [...SHEET_VALUES.map(([n]) => n[0]!), ...ownNames(layout)];
+  return [...SHEET_VALUES.map(([n]) => n[0]!), ...WEIGHT_NAMES.flatMap((w) => w.names), ...ownNames(layout)];
 }
 
 /** Every alias, for the checker. */
 export function sheetValueAliases(layout?: SheetLayout | null): string[] {
-  return [...SHEET_VALUES.flatMap(([n]) => n), ...ownNames(layout)];
+  return [...SHEET_VALUES.flatMap(([n]) => n), ...WEIGHT_NAMES.flatMap((w) => w.names), ...ownNames(layout)];
 }
 
 const num = (v: unknown) => {

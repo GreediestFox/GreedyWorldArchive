@@ -4,7 +4,49 @@
 import { evalFormula, parseFormula, refKey, type FormulaNode } from "@/lib/formula";
 import { ALWAYS_PRESENT, modFormula, type RuleEffect, type RuleEntry, type RuleMilestone } from "./types";
 
-export type Owned = { entryId: string; /** Points the character put into a skill. */ points?: number };
+export type GearPlace = "worn" | "hands" | "pack";
+export type Owned = {
+  entryId: string;
+  /** Points the character put into a skill. */
+  points?: number;
+  /** Weapons, armour, items: how many (default 1). */
+  qty?: number;
+  /** Weapons, armour, items: where it is (default by kind: armour worn, weapon in hand, item in the pack). */
+  where?: GearPlace;
+};
+
+/** Kinds that weigh something and have a place. */
+export const GEAR_KINDS = new Set(["weapon", "armor", "item"]);
+export const GEAR_PLACES: GearPlace[] = ["worn", "hands", "pack"];
+export const defaultPlace = (kind: string): GearPlace => (kind === "armor" ? "worn" : kind === "weapon" ? "hands" : "pack");
+
+/**
+ * The weight values formulas can use: [Weight] / [Gewicht] for everything,
+ * and one per place. Names: English first, then German.
+ */
+export const WEIGHT_NAMES: { key: "all" | GearPlace; names: string[] }[] = [
+  { key: "all", names: ["Weight", "Gewicht"] },
+  { key: "worn", names: ["Weight worn", "Gewicht getragen"] },
+  { key: "hands", names: ["Weight in hands", "Gewicht Hände"] },
+  { key: "pack", names: ["Weight in backpack", "Gewicht Rucksack"] },
+];
+
+/** Weight of a character's gear (data.weight × qty), in total and per place. */
+export function gearWeight(entries: Pick<RuleEntry, "id" | "kind" | "data">[], owned: Owned[]): Record<"all" | GearPlace, number> {
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const out = { all: 0, worn: 0, hands: 0, pack: 0 };
+  for (const o of owned) {
+    const e = byId.get(o.entryId);
+    if (!e || !GEAR_KINDS.has(e.kind)) continue;
+    const w = Number(String(e.data?.weight ?? 0).replace(",", ".")) || 0;
+    const qty = o.qty === undefined ? 1 : Math.max(0, Number(o.qty) || 0);
+    const where = o.where && GEAR_PLACES.includes(o.where) ? o.where : defaultPlace(e.kind);
+    const sum = Math.round(w * qty * 1000) / 1000;
+    out[where] = Math.round((out[where] + sum) * 1000) / 1000;
+    out.all = Math.round((out.all + sum) * 1000) / 1000;
+  }
+  return out;
+}
 
 export type ValuePart = { label: string; op: RuleEffect["op"]; amount: number; from?: string };
 
@@ -65,6 +107,9 @@ export function computeSheet(base: Base, entries: RuleEntry[], ownedIn: Owned[])
     if (!byName.has(refKey(e.name))) byName.set(refKey(e.name), e);
   }
   const baseMap = new Map(Object.entries(base).map(([k, v]) => [refKey(k), { name: k, v }]));
+  // What the gear weighs, for formulas such as [Gewicht] / [Stärke] (unless the sheet has its own value of that name).
+  const weights = gearWeight(entries, ownedIn);
+  for (const w of WEIGHT_NAMES) for (const n of w.names) if (!baseMap.has(refKey(n))) baseMap.set(refKey(n), { name: n, v: weights[w.key] });
   const points = new Map<string, number>();
   const owned = new Set<string>();
   for (const o of ownedIn) {
