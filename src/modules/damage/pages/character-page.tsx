@@ -35,7 +35,7 @@ async function Body({ params }: PageProps<"/campaigns/[id]/damage/[characterId]"
       </section>
       {missing && <p className="border border-crimson/60 p-3 text-bad">{t("The database update 0015 has not been run yet.")}</p>}
       {isGm ? (
-        <BodyEditor campaignId={id} characterId={c.id} settings={settings} entries={entries.filter((e) => DCS_KINDS.has(e.kind))} armor={c.armor} initial={c.state} />
+        <BodyEditor campaignId={id} characterId={c.id} settings={settings} entries={entries.filter((e) => DCS_KINDS.has(e.kind))} armor={c.armor} initial={c.state} hpFormula={c.hpFormula} mindMax={c.mindMax} />
       ) : (
         <div className="card"><BodySummary c={c} /></div>
       )}

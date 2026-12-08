@@ -24,6 +24,8 @@ export function BodyEditor({
   entries,
   armor,
   initial,
+  hpFormula = null,
+  mindMax = null,
 }: {
   campaignId: string;
   characterId: string;
@@ -32,6 +34,10 @@ export function BodyEditor({
   /** The armour entries the character has. */
   armor: RuleEntry[];
   initial: CharacterDcs;
+  /** Max HP from the sheet value "Lebenspunkte max", if there is one. */
+  hpFormula?: number | null;
+  /** Max mind from the sheet value "Verstand max"; null = no mind bar. */
+  mindMax?: number | null;
 }) {
   const t = useT();
   const uid = useId();
@@ -46,8 +52,10 @@ export function BodyEditor({
   const set = (patch: Partial<CharacterDcs>) => { setS((x) => ({ ...x, ...patch })); setMsg(null); };
   const setTrack = (k: keyof CharacterDcs["tracks"], v: number) => set({ tracks: { ...s.tracks, [k]: Math.max(0, v) } });
 
-  const max = s.hp_max ?? settings.hp;
-  const hp = s.hp ?? max;
+  const autoMax = hpFormula ?? settings.hp;
+  const max = s.hp_max ?? autoMax;
+  const hp = Math.min(max, s.hp ?? max);
+  const mind = mindMax === null ? 0 : Math.min(mindMax, s.tracks.mind ?? mindMax);
   const band = hpBand(hp, max);
   const rate = bleedRate(s);
   const wornRad = armor.filter((a) => s.armor[a.id]?.equipped !== false).reduce((m, a) => Math.max(m, Number((a.dcs as ArmorDcs)?.rad) || 0), 0);
@@ -94,7 +102,7 @@ export function BodyEditor({
           </div>
           <div>
             <label className="label" htmlFor={`${uid}-max`}>{t("Max HP")}</label>
-            <input id={`${uid}-max`} type="number" className="input w-28" value={s.hp_max ?? ""} placeholder={String(settings.hp)} onChange={(e) => set({ hp_max: e.target.value === "" ? null : Math.max(1, Number(e.target.value) || 1) })} />
+            <input id={`${uid}-max`} type="number" className="input w-28" value={s.hp_max ?? ""} placeholder={String(autoMax)} onChange={(e) => set({ hp_max: e.target.value === "" ? null : Math.max(1, Number(e.target.value) || 1) })} />
           </div>
           <button type="button" className="btn-ghost" onClick={() => set({ hp: null })}>{t("Full HP")}</button>
           <div className="min-w-48 flex-1">
@@ -102,8 +110,28 @@ export function BodyEditor({
             <p className="mt-1 text-sm"><b>{t(band.state)}</b> · <span className="text-muted">{t(band.effect)}</span></p>
           </div>
         </div>
+        {hpFormula !== null && <p className="text-[0.85rem] text-muted">{t("Max HP comes from [Lebenspunkte max] on the sheet ({n}). A number typed here wins.", { n: hpFormula })}</p>}
         <p className="text-[0.85rem] text-muted">{t("Average human 50, trained 50–55, elite 55–65, heavily augmented 65–80. Healing HP doesn't remove injuries.")}</p>
       </section>
+
+      {/* Mind */}
+      {mindMax !== null && (
+        <section className="card space-y-3" data-testid="body-mind">
+          <h2 className="text-2xl font-bold">{t("Mind")}</h2>
+          <div className="flex flex-wrap items-end gap-4">
+            <div>
+              <label className="label" htmlFor={`${uid}-mind`}>{t("Mind now")}</label>
+              <input id={`${uid}-mind`} type="number" className="input w-28 font-head text-2xl" value={mind} onChange={(e) => setTrack("mind", Math.min(mindMax, Number(e.target.value) || 0))} data-testid="body-mind-now" />
+            </div>
+            <p className="pb-2 text-muted" data-no-i18n>/ {mindMax}</p>
+            <button type="button" className="btn-ghost" onClick={() => set({ tracks: { ...s.tracks, mind: null } })}>{t("Full mind")}</button>
+            <div className="min-w-48 flex-1">
+              <div className="h-3 border border-line/20 bg-panel-2"><div className="h-full bg-accent" style={{ width: `${Math.min(100, (mind / Math.max(1, mindMax)) * 100)}%` }} /></div>
+            </div>
+          </div>
+          <p className="text-[0.85rem] text-muted">{t("Max mind comes from [Verstand max] on the sheet.")}</p>
+        </section>
+      )}
 
       {/* Tracks */}
       <section className="card space-y-4">

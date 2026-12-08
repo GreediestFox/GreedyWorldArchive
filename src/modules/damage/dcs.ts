@@ -299,7 +299,8 @@ export type CharacterDcs = {
   hp: number | null;
   /** null = the campaign's default. */
   hp_max: number | null;
-  tracks: { blood: number; rad: number; chem: number; fatigue: number; infection: number };
+  /** mind = current Verstand; null = full. Kept in tracks (jsonb), so no migration. */
+  tracks: { blood: number; rad: number; chem: number; fatigue: number; infection: number; mind?: number | null };
   armor: Record<string, ArmorState>;
   injuries: Injury[];
 };
@@ -331,6 +332,7 @@ export function cleanState(v: unknown): CharacterDcs {
       chem: Math.round(clampN(t.chem, 0, 99999)),
       fatigue: Math.round(clampN(t.fatigue, 0, 5)),
       infection: Math.round(clampN(t.infection, 0, INFECTION.length - 1)),
+      mind: t.mind === null || t.mind === undefined ? null : Math.round(clampN(t.mind, 0, 9999)),
     },
     armor,
     injuries: (Array.isArray(s.injuries) ? s.injuries.slice(0, 100) : []).map((i: Partial<Injury>) => ({
@@ -367,6 +369,10 @@ export const MOD_NAMES = {
   accuracy: ["Accuracy", "Treffsicherheit"],
   agility: ["Agility", "Agilität"],
 } as const;
+
+/** Sheet values (e.g. Fertigkeiten) that set a character's maximum HP and mind. */
+export const HP_MAX_NAMES = ["Lebenspunkte max", "HP max", "Hit points max"] as const;
+export const MIND_MAX_NAMES = ["Verstand max", "Mind max"] as const;
 
 export type DcsMods = {
   /** Extra effective AR in percent (Armor Training: +5). */

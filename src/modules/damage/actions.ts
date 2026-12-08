@@ -62,6 +62,8 @@ export type ApplyHit = {
   characterId: string | null;
   targetName: string;
   damage: number;
+  /** The character's max HP as the calculator worked it out (sheet formula); a saved Max HP wins. */
+  hpMax?: number;
   zone: string;
   /** Condition lost per armour item and layer in the hit zone. */
   wear: { itemId: string; layerId: string; loss: number }[];
@@ -83,9 +85,10 @@ export async function applyHit(campaignId: string, hit: ApplyHit): Promise<{ err
     const { state, error: e0 } = await readState(supabase, hit.characterId);
     if (e0) return { error: missing(e0) ? t("The database update 0015 has not been run yet.") : e0.message };
     const { data: settingsRow } = await supabase.from("dcs_settings").select("settings").eq("campaign_id", campaignId).maybeSingle<{ settings: unknown }>();
-    const max = state.hp_max ?? cleanSettings(settingsRow?.settings).hp;
+    const fromSheet = Number(hit.hpMax);
+    const max = state.hp_max ?? (Number.isFinite(fromSheet) && fromSheet >= 1 ? Math.min(9999, Math.round(fromSheet)) : cleanSettings(settingsRow?.settings).hp);
     const dmg = Math.max(0, Math.round(Number(hit.damage) || 0));
-    const next: CharacterDcs = { ...state, hp: Math.max(0, (state.hp ?? max) - dmg), armor: { ...state.armor } };
+    const next: CharacterDcs = { ...state, hp: Math.max(0, Math.min(max, state.hp ?? max) - dmg), armor: { ...state.armor } };
     for (const w of (Array.isArray(hit.wear) ? hit.wear : []).slice(0, 40)) {
       const loss = Math.max(0, Math.round(Number(w.loss) || 0));
       if (!loss || !/^[0-9a-f-]{36}$/i.test(String(w.itemId))) continue;
