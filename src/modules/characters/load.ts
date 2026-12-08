@@ -3,6 +3,7 @@ import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import type { Character } from "@/lib/types";
+import { cleanSettings, cleanState } from "@/modules/damage/dcs";
 import { entriesForLayout, iconLinks, loadEntries } from "@/modules/rules/data";
 import type { SheetRulesData } from "./rule-blocks";
 import { layoutOf, type SheetTemplate } from "./templates";
@@ -33,10 +34,23 @@ export async function loadCharacter(campaignId: string, characterId: string, nex
   // The rules database (migration 0012); empty when it isn't there.
   const { entries: all } = await loadEntries(supabase, campaignId);
   const entries = entriesForLayout(all, layout);
+  // HP, mind and worn armour from the damage system (migration 0015); left out when it isn't there.
+  const [{ data: dcsRow }, { data: dcsSettings }] = await Promise.all([
+    supabase.from("character_dcs").select("*").eq("character_id", characterId).maybeSingle(),
+    supabase.from("dcs_settings").select("settings").eq("campaign_id", campaignId).maybeSingle<{ settings: unknown }>(),
+  ]);
+  const dcs = cleanState(dcsRow ?? {});
   const rules: SheetRulesData = {
     entries,
     icons: await iconLinks(supabase, entries),
     owned: Array.isArray(character.rule_owned) ? character.rule_owned : [],
+    body: {
+      hp: dcs.hp,
+      hp_max: dcs.hp_max,
+      mind: dcs.tracks.mind ?? null,
+      defaultHp: cleanSettings(dcsSettings?.settings).hp,
+      notWorn: Object.entries(dcs.armor).filter(([, a]) => !a.equipped).map(([id]) => id),
+    },
   };
   return {
     supabase,

@@ -8,8 +8,10 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import { useT } from "@/i18n/client";
 import type { Character } from "@/lib/types";
 import { DrainBar, ProgressionTrack, SkillBar } from "@/modules/rules/bars";
+import { refKey } from "@/lib/formula";
 import { characterBase } from "@/modules/rules/base-values";
-import { computeSheet, type Owned, type SheetResult } from "@/modules/rules/engine";
+import { computeSheet, type Computed, type Owned, type SheetResult } from "@/modules/rules/engine";
+import { HP_MAX_NAMES, MIND_MAX_NAMES, MOD_NAMES, type ArmorDcs } from "@/modules/damage/dcs";
 import type { RuleEntry } from "@/modules/rules/types";
 import type { SheetBlock, SheetLayout } from "./templates";
 
@@ -20,7 +22,33 @@ export type SheetRulesData = {
   icons?: Record<string, string>;
   /** What the character has (stage 3 fills this in). */
   owned?: Owned[];
+  /** From the damage system: current HP and mind, and armour taken off. */
+  body?: { hp: number | null; hp_max: number | null; mind: number | null; defaultHp: number; notWorn: string[] };
 };
+
+/** Names a sheet can use for the damage system's current HP and mind (bars: value / maximum). */
+export const HP_NOW_NAMES = ["Lebenspunkte", "Lebenspunkte jetzt", "HP now"];
+export const MIND_NOW_NAMES = ["Verstand", "Verstand jetzt", "Mind now"];
+
+/**
+ * Adds the damage system's current HP and mind to the worked-out values, so
+ * a bar block can show "Lebenspunkte" against "Lebenspunkte max". A rules
+ * value that already has one of these names keeps it.
+ */
+function withBody(r: SheetResult, body: SheetRulesData["body"]): SheetResult {
+  if (!body) return r;
+  const first = (names: readonly string[]) => { for (const n of names) { const v = r.get(n); if (v) return v.value; } return null; };
+  const extra = new Map<string, Computed>();
+  const put = (names: readonly string[], value: number, force = false) => {
+    for (const name of names) if (force || !r.get(name)) extra.set(refKey(name), { name, value, base: value, parts: [] });
+  };
+  const hpMax = Math.max(1, Math.round(body.hp_max ?? first(HP_MAX_NAMES) ?? body.defaultHp));
+  put(HP_MAX_NAMES, hpMax, body.hp_max !== null);
+  put(HP_NOW_NAMES, Math.min(hpMax, body.hp ?? hpMax));
+  const mindMax = first(MIND_MAX_NAMES);
+  if (mindMax !== null) put(MIND_NOW_NAMES, Math.min(Math.round(mindMax), body.mind ?? Math.round(mindMax)));
+  return { ...r, get: (name: string) => extra.get(refKey(name)) ?? r.get(name) };
+}
 
 type Ctx = { result: SheetResult; data: SheetRulesData };
 const RulesCtx = createContext<Ctx | null>(null);
@@ -29,7 +57,7 @@ const RulesCtx = createContext<Ctx | null>(null);
 export function SheetRulesProvider({ c, layout, data, children }: { c: Character; layout: SheetLayout; data?: SheetRulesData; children: ReactNode }) {
   const value = useMemo(() => {
     const d = data ?? { entries: [] };
-    return { data: d, result: computeSheet(characterBase(c, layout), d.entries, d.owned ?? []) };
+    return { data: d, result: withBody(computeSheet(characterBase(c, layout), d.entries, d.owned ?? []), d.body) };
   }, [c, layout, data]);
   return <RulesCtx.Provider value={value}>{children}</RulesCtx.Provider>;
 }
@@ -167,5 +195,82 @@ export function EntriesBlock({ block }: { block: SheetBlock }) {
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * Skills or attributes as plain numbers with a unit, picked by tag:
+ * resistances in %, carrying capacity in kg, or (warn) how many kg too much.
+ */
+export function ValuesBlock({ block }: { block: SheetBlock }) {
+  const t = useT();
+  const { result, data } = useRules();
+  const list = data.entries.filter((e) => (e.kind === "skill" || e.kind === "attribute") && (!block.tag || e.tags.includes(block.tag)));
+  if (!list.length) return <p className="text-sm italic text-muted">{t("No values with this tag in the rules database yet.")}</p>;
+  const unit = block.unit ? ` ${block.unit}` : "";
+  // The Kurzname if set; "Thermisch Widerstand %" shows as "Thermisch Widerstand" when the unit is already %.
+  const labelOf = (e: RuleEntry) => {
+    const short = String(e.data?.short ?? "").trim();
+    if (short) return short;
+    return block.unit?.includes("%") ? e.name.replace(/\s*%$/, "") : e.name;
+  };
+  return (
+    <ul className="divide-y divide-line/10" data-testid="sheet-values">
+      {list.map((e) => {
+        const v = result.get(e.ref || e.name);
+        const value = v?.value ?? 0;
+        const bad = block.warn && value > 0;
+        return (
+          <li key={e.id} className="flex items-baseline justify-between gap-3 py-1" title={e.short_desc || undefined} data-testid="sheet-value">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{labelOf(e)}</span>
+            <span className={`shrink-0 font-head text-lg font-bold ${bad ? "text-bad" : block.warn ? "text-muted" : ""}`}>
+              {v ? fmt(value) : "—"}<span className="text-sm font-normal" data-no-i18n>{unit}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Chance that an attack with no Accuracy bonus misses: hit when d20 ≥ Evade (DCS: Attack Total ≥ Evade). */
+export const dodgeChance = (evade: number) => Math.round(Math.min(1, Math.max(0, (Math.floor(evade) - 1) / 20)) * 100);
+
+/** The armour the character wears and the chance to dodge, from the value Ausweichen. */
+export function DefenseBlock() {
+  const t = useT();
+  const { result, data } = useRules();
+  const off = new Set(data.body?.notWorn ?? []);
+  const where = new Map((data.owned ?? []).map((o) => [o.entryId, o.where]));
+  const worn = data.entries.filter((e) => e.kind === "armor" && result.owned.has(e.id) && !off.has(e.id) && (where.get(e.id) ?? "worn") === "worn");
+  const evade = (() => { for (const n of MOD_NAMES.evade) { const v = result.get(n); if (v) return v.value; } return null; })();
+  const arOf = (e: (typeof worn)[number]) => {
+    const d = (e.dcs ?? {}) as ArmorDcs;
+    return d.layers?.length ? d.layers.reduce((a, l) => a + (Number(l.ar) || 0), 0) : Number(e.data?.armor) || 0;
+  };
+  return (
+    <div className="flex flex-wrap items-start gap-x-6 gap-y-3" data-testid="sheet-defense">
+      <div className="min-w-0 flex-1">
+        <p className="font-sc text-[0.7rem] uppercase tracking-[0.1em] text-muted">{t("Armour worn")}</p>
+        {worn.length ? (
+          <ul className="mt-1 space-y-0.5">
+            {worn.map((e) => (
+              <li key={e.id} className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 [overflow-wrap:anywhere]">{e.name}</span>
+                <span className="shrink-0 font-head font-bold">{t("AR")} {fmt(arOf(e))}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm italic text-muted">{t("No armour worn.")}</p>
+        )}
+      </div>
+      {evade !== null && (
+        <div className="flex flex-col items-center border border-border px-3 py-1 text-center" data-testid="sheet-dodge" title={t("Chance to dodge an attack without an Accuracy bonus (Ausweichen {n}).", { n: fmt(evade) })}>
+          <span className="font-head text-3xl font-bold leading-tight">{dodgeChance(evade)}<span className="text-lg" data-no-i18n> %</span></span>
+          <span className="font-sc text-[0.7rem] uppercase tracking-[0.1em] text-muted">{t("Dodge")}</span>
+        </div>
+      )}
+    </div>
   );
 }

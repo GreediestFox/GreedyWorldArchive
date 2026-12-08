@@ -97,6 +97,7 @@ export function TemplateEditor({
   }, [layout, sheetEntries, preview]);
   const attrTags = useMemo(() => [...new Set(entries.filter((e) => e.kind === "attribute").flatMap((e) => e.tags))].sort(), [entries]);
   const skillTags = useMemo(() => [...new Set(entries.filter((e) => e.kind === "skill").flatMap((e) => e.tags))].sort(), [entries]);
+  const valueTags = useMemo(() => [...new Set(entries.filter((e) => e.kind === "skill" || e.kind === "attribute").flatMap((e) => e.tags))].sort(), [entries]);
 
   const dirty = () => setMsg(null);
   function update(id: string, patch: Partial<SheetBlock>) {
@@ -213,7 +214,7 @@ export function TemplateEditor({
   function blockCard(b: SheetBlock, zone: Zone, index: number, count: number) {
     const def = kindDef(b.kind);
     const open = openId === b.id;
-    const settings = ["fields", "bar", "skillbars", "entries"].includes(b.kind);
+    const settings = ["fields", "bar", "skillbars", "entries", "values"].includes(b.kind);
     return (
       <li
         key={b.id}
@@ -282,6 +283,26 @@ export function TemplateEditor({
                   <option value="">{t("All skills this sheet uses")}</option>
                   {skillTags.map((tg) => <option key={tg} value={tg}>{t("Only tag {tag}", { tag: tg })}</option>)}
                 </select>
+              </div>
+            )}
+            {b.kind === "values" && (
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor={`${uid}-${b.id}-vtag`}>{t("Which values")}</label>
+                  <select id={`${uid}-${b.id}-vtag`} className="input py-1" value={b.tag ?? ""} onChange={(e) => update(b.id, { tag: e.target.value || undefined })} data-testid="values-tag">
+                    <option value="">{t("All skills and attributes this sheet uses")}</option>
+                    {valueTags.map((tg) => <option key={tg} value={tg}>{t("Only tag {tag}", { tag: tg })}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="label" htmlFor={`${uid}-${b.id}-unit`}>{t("Unit")}</label>
+                  <input id={`${uid}-${b.id}-unit`} className="input py-1" maxLength={20} placeholder={"%, kg"} value={b.unit ?? ""} onChange={(e) => update(b.id, { unit: e.target.value || undefined })} data-testid="values-unit" />
+                </div>
+                <label className="flex items-center gap-2 sm:col-span-2">
+                  <input type="checkbox" checked={Boolean(b.warn)} onChange={(e) => update(b.id, { warn: e.target.checked || undefined })} className="size-4 accent-[var(--crimson)]" data-testid="values-warn" />
+                  {t("Warning when above 0 (e.g. kg too much)")}
+                </label>
+                <p className="text-muted sm:col-span-2">{t("Give the entries a tag in the rules database (e.g. Resistenz) to show only those here.")}</p>
               </div>
             )}
             {b.kind === "ruleattrs" && (
