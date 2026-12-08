@@ -61,7 +61,11 @@ export async function loadDcs(supabase: SupabaseClient, campaignId: string, opts
   const byId = new Map(entries.map((e) => [e.id, e]));
 
   const characters: DcsCharacter[] = (charsRes.data ?? []).map((c) => {
-    const state = states.get(c.id) ?? EMPTY_STATE;
+    const saved = states.get(c.id) ?? EMPTY_STATE;
+    // Armour put in the backpack or carried in the hands on Skills & items isn't worn.
+    const state = { ...saved, armor: { ...saved.armor } };
+    for (const o of Array.isArray(c.rule_owned) ? c.rule_owned : [])
+      if (o.where && o.where !== "worn" && byId.get(o.entryId)?.kind === "armor") state.armor[o.entryId] = { con: saved.armor[o.entryId]?.con ?? {}, equipped: false };
     const layout = c.template_id ? layouts.get(c.template_id) ?? null : null;
     const owned = Array.isArray(c.rule_owned) ? c.rule_owned : [];
     const base = characterBase(c, layout);

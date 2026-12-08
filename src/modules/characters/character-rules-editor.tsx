@@ -6,7 +6,7 @@ import { useT } from "@/i18n/client";
 import type { Character } from "@/lib/types";
 import { SkillBar } from "@/modules/rules/bars";
 import { characterBase } from "@/modules/rules/base-values";
-import { computeSheet, type Owned } from "@/modules/rules/engine";
+import { computeSheet, defaultPlace, GEAR_KINDS, GEAR_PLACES, gearWeight, type GearPlace, type Owned } from "@/modules/rules/engine";
 import { ALWAYS_PRESENT, PLAYER_PICKS, PLAYER_POINTS, RULE_KINDS, type RuleEntry, type RuleKind } from "@/modules/rules/types";
 import { saveCharacterRules } from "./rules-actions";
 import type { SheetLayout } from "./templates";
@@ -63,6 +63,14 @@ export function CharacterRulesEditor({
     });
     touch();
   }
+  const ownedOf = (id: string) => owned.find((o) => o.entryId === id);
+  function setGear(id: string, patch: Partial<Owned>) {
+    setOwned((os) => os.map((o) => (o.entryId === id ? { ...o, ...patch } : o)));
+    touch();
+  }
+  const weights = gearWeight(entries, owned);
+  const hasGear = owned.some((o) => GEAR_KINDS.has(byId.get(o.entryId)?.kind ?? ""));
+  const placeLabel: Record<GearPlace, string> = { worn: "On the body", hands: "In hands", pack: "Backpack" };
   function add(id: string) {
     setOwned((os) => (os.some((o) => o.entryId === id) ? os : [...os, { entryId: id }]));
     touch();
@@ -176,6 +184,17 @@ export function CharacterRulesEditor({
       {kinds.length > 0 && (
         <section className="space-y-3 border border-border bg-panel p-3" data-testid="owned-entries">
           <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Has")}</h2>
+          {hasGear && (
+            <div className="grid grid-cols-4 gap-1 border border-line/15 p-2 text-center" data-testid="gear-weight">
+              {(["all", ...GEAR_PLACES] as const).map((k) => (
+                <div key={k}>
+                  <p className="font-sc text-[0.7rem] uppercase tracking-[0.08em] text-muted">{k === "all" ? t("Weight") : t(placeLabel[k])}</p>
+                  <p className={`font-head ${k === "all" ? "text-2xl text-accent" : "text-lg"}`} data-testid={`weight-${k}`}>{fmt(weights[k])}</p>
+                </div>
+              ))}
+              <p className="col-span-4 text-[0.75rem] text-muted">{t("Formulas can use [Gewicht], [Gewicht getragen], [Gewicht Hände] and [Gewicht Rucksack].")}</p>
+            </div>
+          )}
           {owned.filter((o) => !ALWAYS_PRESENT.has(byId.get(o.entryId)?.kind ?? "skill")).length + unlocked.filter((id) => !ALWAYS_PRESENT.has(byId.get(id)?.kind ?? "skill")).length === 0 && (
             <p className="text-sm italic text-muted">{t("Nothing yet. Add something below.")}</p>
           )}
@@ -196,6 +215,20 @@ export function CharacterRulesEditor({
                       {e.effects.length > 0 && <span className="block font-mono text-[0.8rem] text-accent">{bonusText(e)}</span>}
                       {fromStep && <span className="block text-[0.8rem] text-good">{t("Unlocked by progress")}</span>}
                       {off && <span className="block text-[0.8rem] text-bad">{t("Not active right now")}</span>}
+                      {!fromStep && GEAR_KINDS.has(e.kind) && (() => {
+                        const o = ownedOf(e.id);
+                        const qty = o?.qty ?? 1;
+                        const w = Number(String(e.data?.weight ?? 0).replace(",", ".")) || 0;
+                        return (
+                          <span className="mt-1 flex flex-wrap items-center gap-2 text-sm" data-testid="gear-row">
+                            <select aria-label={t("Where is {name}?", { name: e.name })} className="input w-auto py-1" value={o?.where ?? defaultPlace(e.kind)} onChange={(ev) => setGear(e.id, { where: ev.target.value as GearPlace })}>
+                              {GEAR_PLACES.map((pl) => <option key={pl} value={pl}>{t(placeLabel[pl])}</option>)}
+                            </select>
+                            <input aria-label={t("How many {name}?", { name: e.name })} type="number" min={0} className="input w-16 py-1" value={qty} onChange={(ev) => setGear(e.id, { qty: Math.max(0, Number(ev.target.value) || 0) })} />
+                            <span className="text-muted" data-no-i18n>× {fmt(w)} = <b className="text-foreground">{fmt(w * qty)}</b></span>
+                          </span>
+                        );
+                      })()}
                     </span>
                     {!fromStep && (
                       <button type="button" className="btn-ghost btn-danger px-2 py-0.5 text-sm" onClick={() => drop(e.id)} aria-label={t("Remove {name}", { name: e.name })}>×</button>

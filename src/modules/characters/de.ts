@@ -432,4 +432,12 @@ export const characters: Dictionary = {
   "All attributes this sheet uses": "Alle Attribute, die dieser Bogen nutzt",
   "Attributes (rules)": "Attribute (Regeln)",
   "The attributes from the rules database as boxes with their modifier.": "Die Attribute aus der Regeldatenbank als Kästchen mit Modifikator.",
+  // gear weight
+  "Weight": "Gewicht",
+  "On the body": "Am Körper",
+  "In hands": "In der Hand",
+  "Backpack": "Rucksack",
+  "Where is {name}?": "Wo ist {name}?",
+  "How many {name}?": "Wie viele {name}?",
+  "Formulas can use [Gewicht], [Gewicht getragen], [Gewicht Hände] and [Gewicht Rucksack].": "Formeln können [Gewicht], [Gewicht getragen], [Gewicht Hände] und [Gewicht Rucksack] nutzen.",
 };

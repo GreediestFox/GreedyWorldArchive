@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import type { Character } from "@/lib/types";
 import { characterBase } from "@/modules/rules/base-values";
 import { entriesForLayout, loadEntries } from "@/modules/rules/data";
-import { computeSheet, type Owned } from "@/modules/rules/engine";
+import { computeSheet, GEAR_KINDS, GEAR_PLACES, type Owned } from "@/modules/rules/engine";
 import { PLAYER_PICKS, PLAYER_POINTS } from "@/modules/rules/types";
 import { layoutOf, type SheetTemplate } from "./templates";
 
@@ -14,10 +14,20 @@ import { layoutOf, type SheetTemplate } from "./templates";
 // sheet's own fields and text boxes. Row Level Security decides who may
 // write (the owner or the GM); this shapes the input.
 
+/** Amount and place of a weapon, armour or item (players may change both for their own gear). */
+function gearOf(kind: string, o: Partial<Owned>): Pick<Owned, "qty" | "where"> {
+  if (!GEAR_KINDS.has(kind)) return {};
+  const out: Pick<Owned, "qty" | "where"> = {};
+  const q = Math.round(Number(o?.qty ?? 1) * 100) / 100;
+  if (Number.isFinite(q) && q !== 1) out.qty = Math.max(0, Math.min(9999, q));
+  if (o?.where && GEAR_PLACES.includes(o.where)) out.where = o.where;
+  return out;
+}
+
 export async function saveCharacterRules(
   campaignId: string,
   characterId: string,
-  input: { owned: { entryId: string; points?: number }[]; sheetData: Record<string, string | number> },
+  input: { owned: Owned[]; sheetData: Record<string, string | number> },
 ): Promise<{ error?: string }> {
   const t = await getT();
   const { supabase } = await requireUser();
@@ -38,13 +48,13 @@ export async function saveCharacterRules(
   const known = new Set(byId.keys());
 
   const seen = new Set<string>();
-  const owned: { entryId: string; points?: number }[] = [];
+  const owned: Owned[] = [];
   for (const o of Array.isArray(input.owned) ? input.owned.slice(0, 300) : []) {
     const id = String(o?.entryId ?? "");
     if (!known.has(id) || seen.has(id)) continue;
     seen.add(id);
     const p = Math.round(Number(o?.points ?? 0) * 100) / 100;
-    owned.push(Number.isFinite(p) && p !== 0 ? { entryId: id, points: Math.max(-999, Math.min(999, p)) } : { entryId: id });
+    owned.push({ ...(Number.isFinite(p) && p !== 0 ? { entryId: id, points: Math.max(-999, Math.min(999, p)) } : { entryId: id }), ...gearOf(byId.get(id)!.kind, o) });
   }
 
   // Only the sheet's own fields (not worked out by a formula), the bonus picked per row, and text boxes.
@@ -77,7 +87,7 @@ export async function saveCharacterRules(
         if (!old && !PLAYER_PICKS.has(e.kind) && !PLAYER_POINTS.has(e.kind)) return null;
         if (!old && PLAYER_PICKS.has(e.kind)) fresh.add(e.id);
         const points = PLAYER_POINTS.has(e.kind) ? o.points : old?.points;
-        return points ? { entryId: o.entryId, points } : { entryId: o.entryId };
+        return { ...(points ? { entryId: o.entryId, points } : { entryId: o.entryId }), ...gearOf(e.kind, o) };
       })
       .filter((o): o is Owned => !!o);
     // Entries a player had before and isn't allowed to remove (attributes / skills with GM points) stay.

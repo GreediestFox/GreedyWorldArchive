@@ -67,3 +67,15 @@ eq(r.final, 90, "mixed 90");
 // Dice + zones
 eq(diceStats(parseDice("4d8")!).avg, 18, "4d8 avg"); eq(parseDice("3W8+2")!.plus, 2, "3W8+2");
 eq(zoneForRoll(10), "head", "d100 10 head"); eq(zoneForRoll(87), "left_leg", "87 left leg"); eq(zoneForRoll(88), "right_leg", "88 right leg");
+// Gear weight: [Gewicht] and per place, usable in formulas
+import { computeSheet, gearWeight } from "@/modules/rules/engine";
+const G = (id: string, kind: string, weight: number) => ({ id, kind, name: id, ref: id, data: { weight }, formula: "", requires: "", effects: [], milestones: [], reqs: [], unlocks: [], modifier: "", tags: [], max_value: null } as any);
+const gear = [G("vest", "armor", 4), G("rifle", "weapon", 3.5), G("ammo", "item", 0.25), G("perk", "perk", 9),
+  { ...G("str", "attribute", 0), formula: "10" }, { ...G("load", "skill", 0), name: "Last", ref: "Last", formula: "[Gewicht] / ([str] * 2)" }];
+const own = [{ entryId: "vest" }, { entryId: "rifle" }, { entryId: "ammo", qty: 8 }, { entryId: "perk" }];
+const w = gearWeight(gear, own);
+eq(w.all, 9.5, "weight total"); eq(w.worn, 4, "worn"); eq(w.hands, 3.5, "hands"); eq(w.pack, 2, "pack");
+eq(gearWeight(gear, [{ entryId: "vest", where: "pack" as const }]).pack, 4, "armour in pack");
+const rs = computeSheet({}, gear, own);
+eq(rs.get("Gewicht")?.value, 9.5, "[Gewicht] in formulas"); eq(rs.get("Weight in backpack")?.value, 2, "English alias");
+eq(rs.get("Last")?.value, 0.475, "formula using [Gewicht]");

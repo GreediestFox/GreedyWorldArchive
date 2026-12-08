@@ -133,7 +133,7 @@ export type Character = {
   /** Values of the template's own fields, by field id. */
   sheet_data?: Record<string, string | number>;
   /** Rules entries the character has (migration 0013); points go onto skill bars. */
-  rule_owned?: { entryId: string; points?: number }[];
+  rule_owned?: { entryId: string; points?: number; qty?: number; where?: "worn" | "hands" | "pack" }[];
   updated_at: string;
 };
 
