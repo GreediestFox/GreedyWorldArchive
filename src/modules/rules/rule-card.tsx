@@ -40,7 +40,7 @@ export function RuleCard({
       </span>
       <span className="grid gap-0.5 px-3 pb-3 pt-2">
         <b className="font-head text-xl leading-tight [overflow-wrap:anywhere]">{entry.name || "—"}</b>
-        {entry.short_desc && <small className="truncate font-sc text-[0.85rem] tracking-wide text-accent">{entry.short_desc}</small>}
+        {entry.short_desc && <small className="font-sc text-[0.85rem] tracking-wide text-accent [overflow-wrap:anywhere]">{entry.short_desc}</small>}
       </span>
     </>
   );
