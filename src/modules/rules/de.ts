@@ -226,7 +226,7 @@ export const rules: Dictionary = {
   "Tag": "Tag",
   "Reaches now: {list}": "Trifft gerade: {list}",
   "Give attributes or skills a tag, then pick it here. Every one with that tag changes.": "Gib Attributen oder Fertigkeiten einen Tag und wähle ihn hier. Alle mit diesem Tag ändern sich.",
-  "Only for the character's weapons, armour and items with this tag that are not in the backpack. For weapons: Treffsicherheit (attack), the weapon's Fertigkeit, or Schaden (added to the damage roll).": "Nur für Waffen, Rüstungen und Gegenstände des Charakters mit diesem Tag, die nicht im Rucksack sind. Bei Waffen: Treffsicherheit (Angriff), die Fertigkeit der Waffe oder Schaden (kommt zum Schadenswurf dazu).",
+  "Only for the character's weapons, armour and items with this tag that are not in the backpack. For weapons: Treffsicherheit (attack), the weapon's Fertigkeit, or Schaden (added to the damage roll). For armour: AR %, RES %, <Schadensart>resistenz (e.g. Schnittresistenz), Abdeckung %, Zustandsverlust %.": "Nur für Waffen, Rüstungen und Gegenstände des Charakters mit diesem Tag, die nicht im Rucksack sind. Bei Waffen: Treffsicherheit (Angriff), die Fertigkeit der Waffe oder Schaden (kommt zum Schadenswurf dazu). Bei Rüstungen: RS %, Widerstand %, <Schadensart>resistenz (z. B. Schnittresistenz), Abdeckung %, Zustandsverlust %.",
   "Tagged now: {list}": "Gerade mit Tag: {list}",
   "Add a tag:": "Tag hinzufügen:",
   "Tags work like classes: perks can boost every attribute and skill, or every equipped weapon, armour and item, with a tag.": "Tags funktionieren wie Klassen: Perks können alle Attribute und Fertigkeiten oder alle ausgerüsteten Waffen, Rüstungen und Gegenstände mit einem Tag verstärken.",

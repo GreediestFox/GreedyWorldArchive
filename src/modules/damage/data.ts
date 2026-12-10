@@ -7,7 +7,7 @@ import type { RuleEntry } from "@/modules/rules/types";
 import { handlingFor, type Handling } from "@/modules/rules/weapons";
 import { cleanLayout, type SheetTemplate } from "@/modules/characters/templates";
 import {
-  catalog, cleanSettings, cleanState, EMPTY_STATE, HP_MAX_NAMES, MIND_MAX_NAMES, MOD_NAMES, modBaseNames, readMods,
+  catalog, cleanSettings, cleanState, EMPTY_STATE, gearMods, HP_MAX_NAMES, MIND_MAX_NAMES, MOD_NAMES, modBaseNames, readMods,
   type CharacterDcs, type DcsCatalog, type DcsMods, type DcsSettings,
 } from "./dcs";
 
@@ -29,6 +29,8 @@ export type DcsCharacter = {
   armor: RuleEntry[];
   weapons: RuleEntry[];
   mods: DcsMods;
+  /** Per armour entry id: its own modifiers from tag bonuses (equipped armour with a tag a perk boosts). */
+  armorMods: Record<string, DcsMods>;
   /** Attack bonus per weapon entry id: [Treffsicherheit] + the weapon's Fertigkeit. */
   handling: Record<string, Handling>;
   /** Suggested Evade parts from the sheet, when it has them. */
@@ -104,6 +106,11 @@ export async function loadDcs(supabase: SupabaseClient, campaignId: string, opts
       armor: mine.filter((e) => e.kind === "armor"),
       weapons: mine.filter((e) => e.kind === "weapon"),
       mods: readMods(get, typeNames),
+      armorMods: Object.fromEntries(
+        mine.filter((e) => e.kind === "armor" && result.equipped(e.id))
+          .map((e) => [e.id, gearMods(result.gearBonuses(e), typeNames)] as const)
+          .filter((x): x is [string, DcsMods] => !!x[1]),
+      ),
       handling: Object.fromEntries(entries.filter((e) => e.kind === "weapon").map((e) => [e.id, handlingFor(e, result, result.owned.has(e.id))])),
       agility: firstOf(MOD_NAMES.agility),
       evade: layout ? firstOf(MOD_NAMES.evade) : null,

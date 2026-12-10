@@ -475,4 +475,5 @@ export const damage: Dictionary = {
   "All weapons": "Alle Waffen",
   "Accuracy for {name}": "Treffsicherheit für {name}",
   "Perk damage bonus {n}: added to the rolled damage.": "Perk-Schadensbonus {n}: kommt zum gewürfelten Schaden dazu.",
+  "🏷 RES_layer includes the armour's tag bonus.": "🏷 RES_layer enthält den Tag-Bonus der Rüstung.",
 };

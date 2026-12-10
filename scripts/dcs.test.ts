@@ -98,3 +98,17 @@ eq(rs.get("Last")?.value, 0.475, "formula using [Gewicht]");
   eq(weaponHandling({ data: { skill: "Pistolen", skill_min: "4" } }, get).ok, true, "at the minimum is fine");
   eq(weaponHandling({ data: {} }, get).bonus, 2, "no skill: Treffsicherheit only");
 }
+
+// Tag bonuses on one armour piece, and German resistance names ("Schnittresistenz").
+import { gearMods, readMods, coverageOf } from "@/modules/damage/dcs";
+const tagMods = (m: Partial<typeof NO_MODS>) => ({ ...NO_MODS, ...m });
+r = resolveHit(hit({ items: [{ ...vest(100), mods: tagMods({ resBy: { ballistic: 25 } }) }] }));
+eq(r.final, 7, "tagged vest: +25% ballistic res → 13 × 0.55 = 7");
+r = resolveHit(hit({ items: [{ ...vest(100), mods: tagMods({ ar: 20 }) }] }));
+eq(r.effectiveAr, 6, "tagged vest: +20 AR % → 5 × 1.2 = 6");
+r = resolveHit(hit({ items: [{ ...vest(100), mods: tagMods({ wear: -50 }) }] }));
+eq(r.wear[0]?.loss, 1, "tagged vest: −50% CON loss → ceil(2 × 0.5) = 1");
+eq(readMods((n) => (n === "Schnittresistenz" ? 25 : undefined), ["Schnitt"]).resBy["schnitt"], 25, "Schnittresistenz counts as Schnitt RES %");
+eq(gearMods([{ target: "Schnittresistenz", op: "+", amount: 25 }, { target: "Treffsicherheit", op: "+", amount: 3 }], ["Schnitt"])?.resBy["schnitt"], 25, "gearMods picks resistance");
+eq(gearMods([{ target: "Treffsicherheit", op: "+", amount: 3 }], ["Schnitt"]), null, "gearMods: nothing for armour");
+eq(coverageOf({ dcs: { coverage: { chest: 80 } } } as any, "chest", NO_MODS, tagMods({ coverage: 10 })), 90, "tagged coverage +10");

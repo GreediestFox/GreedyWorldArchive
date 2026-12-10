@@ -423,7 +423,7 @@ export function EntryEditor({
               )}
               {e.on === "gear" && (
                 <p className="text-sm text-muted" data-testid="effect-tag-hint">
-                  {t("Only for the character's weapons, armour and items with this tag that are not in the backpack. For weapons: Treffsicherheit (attack), the weapon's Fertigkeit, or Schaden (added to the damage roll).")}
+                  {t("Only for the character's weapons, armour and items with this tag that are not in the backpack. For weapons: Treffsicherheit (attack), the weapon's Fertigkeit, or Schaden (added to the damage roll). For armour: AR %, RES %, <Schadensart>resistenz (e.g. Schnittresistenz), Abdeckung %, Zustandsverlust %.")}
                   {e.tag?.trim() && <> {t("Tagged now: {list}", { list: [...others, asEntry].filter((o) => GEAR_KINDS.has(o.kind) && hasTag(o, e.tag)).map((o) => o.name).join(", ") || "—" })}</>}
                 </p>
               )}

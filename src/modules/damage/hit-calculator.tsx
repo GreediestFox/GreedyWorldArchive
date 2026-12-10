@@ -142,8 +142,8 @@ export function HitCalculator({
 
   // The armour that counts: the character's equipped armour, or what was typed in.
   const worn = (() => {
-    if (ch) return ch.armor.filter((a) => ch.state.armor[a.id]?.equipped !== false).map((a) => ({ entry: a, conOf: (z: Zone, lid: string) => ch.state.armor[a.id]?.con[z]?.[lid] ?? 100 }));
-    return cat.armor.filter((a) => manualArmor[a.id] !== undefined).map((a) => ({ entry: a, conOf: () => manualArmor[a.id] ?? 100 }));
+    if (ch) return ch.armor.filter((a) => ch.state.armor[a.id]?.equipped !== false).map((a) => ({ entry: a, own: ch.armorMods?.[a.id] ?? null, conOf: (z: Zone, lid: string) => ch.state.armor[a.id]?.con[z]?.[lid] ?? 100 }));
+    return cat.armor.filter((a) => manualArmor[a.id] !== undefined).map((a) => ({ entry: a, own: null, conOf: () => manualArmor[a.id] ?? 100 }));
   })();
   const mods = ch?.mods ?? NO_MODS;
   const hpMax = ch ? ch.hpMax : Number(manualMax) || settings.hp;
@@ -163,10 +163,10 @@ export function HitCalculator({
     if (!zone) return [];
     return worn
       .map((w) => {
-        const pct = coverageOf(w.entry, zone, mods);
+        const pct = coverageOf(w.entry, zone, mods, w.own);
         const roll = covRolls[w.entry.id];
         const covered = pct >= 100 ? true : pct <= 0 ? false : roll ? Number(roll) <= pct : false;
-        return { id: w.entry.id, name: w.entry.name, coverage: pct, covered, layers: armorLayers(w.entry, cat, (lid) => w.conOf(zone, lid)) };
+        return { id: w.entry.id, name: w.entry.name, coverage: pct, covered, layers: armorLayers(w.entry, cat, (lid) => w.conOf(zone, lid)), mods: w.own };
       })
       .filter((i) => i.coverage > 0);
   })();
@@ -190,7 +190,7 @@ export function HitCalculator({
     if (dice) { const r = rollDice(dice); setRaw(String(r.total + (handling?.damage ?? 0))); setRolls(r.rolls); }
     const z = zonePick || zoneForRoll(rollDie(100));
     const cr: Record<string, string> = {};
-    for (const w of worn) if (coverageOf(w.entry, z, mods) > 0) cr[w.entry.id] = String(rollDie(100));
+    for (const w of worn) if (coverageOf(w.entry, z, mods, w.own) > 0) cr[w.entry.id] = String(rollDie(100));
     setCovRolls(cr);
     setCritRoll("");
   }
