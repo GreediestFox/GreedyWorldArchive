@@ -366,7 +366,7 @@ export const MOD_NAMES = {
   wear: ["CON loss %", "Zustandsverlust %"],
   coverage: ["Coverage %", "Abdeckung %"],
   evade: ["Evade", "Ausweichen"],
-  accuracy: ["Accuracy", "Treffsicherheit"],
+  accuracy: ["Accuracy", "Treffsicherheit", "Treffersicherheit"],
   agility: ["Agility", "Agilität"],
 } as const;
 

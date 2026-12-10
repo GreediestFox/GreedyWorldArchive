@@ -6,9 +6,9 @@ import { useT } from "@/i18n/client";
 import type { Character } from "@/lib/types";
 import { SkillBar } from "@/modules/rules/bars";
 import { characterBase } from "@/modules/rules/base-values";
-import { weaponHandling } from "@/modules/rules/weapons";
+import { handlingFor } from "@/modules/rules/weapons";
 import { computeSheet, defaultPlace, GEAR_KINDS, GEAR_PLACES, gearWeight, type GearPlace, type Owned } from "@/modules/rules/engine";
-import { ALWAYS_PRESENT, PLAYER_PICKS, PLAYER_POINTS, RULE_KINDS, type RuleEntry, type RuleKind } from "@/modules/rules/types";
+import { ALWAYS_PRESENT, effectText, PLAYER_PICKS, PLAYER_POINTS, RULE_KINDS, type RuleEntry, type RuleKind } from "@/modules/rules/types";
 import { saveCharacterRules } from "./rules-actions";
 import type { SheetLayout } from "./templates";
 
@@ -72,7 +72,7 @@ export function CharacterRulesEditor({
   const weights = gearWeight(entries, owned);
   const hasGear = owned.some((o) => GEAR_KINDS.has(byId.get(o.entryId)?.kind ?? ""));
   const placeLabel: Record<GearPlace, string> = { worn: "On the body", hands: "In hands", pack: "Backpack" };
-  const handlingOf = (e: Pick<RuleEntry, "data">) => weaponHandling(e, (n) => result.get(n)?.value);
+  const handlingOf = (e: RuleEntry) => handlingFor(e, result, mine.has(e.id));
   function add(id: string) {
     const e = byId.get(id);
     // A weapon the character can't wield yet goes into the backpack.
@@ -114,7 +114,7 @@ export function CharacterRulesEditor({
       )}
     </span>
   );
-  const bonusText = (e: RuleEntry) => e.effects.map((x) => `${x.op}${x.formula} ${x.target}`).join(", ");
+  const bonusText = (e: RuleEntry) => e.effects.map(effectText).join(", ");
 
   const pointButtons = (e: RuleEntry, p: number) => (
     <div className="flex shrink-0 items-center">
@@ -235,13 +235,25 @@ export function CharacterRulesEditor({
                               <input aria-label={t("How many {name}?", { name: e.name })} type="number" min={0} className="input w-16 py-1" value={qty} onChange={(ev) => setGear(e.id, { qty: Math.max(0, Number(ev.target.value) || 0) })} />
                               <span className="text-muted" data-no-i18n>× {fmt(w)} = <b className="text-foreground">{fmt(w * qty)}</b></span>
                             </span>
-                            {h && (h.skill || h.accuracy !== 0) && (
+                            {h && (h.skill || h.accuracy !== 0 || h.tagged.length > 0) && (
                               <span className="mt-1 block text-sm" data-testid="weapon-handling">
                                 {h.skill && <>{h.skill} <b>{fmt(h.skillValue)}</b> · </>}
                                 {t("Attack")} <b className="text-accent">{h.bonus >= 0 ? "+" : "−"}{fmt(Math.abs(h.bonus))}</b>
                                 {h.accuracy !== 0 && h.skill && <span className="text-muted"> ({t("Accuracy")} {fmt(h.accuracy)} + {h.skill} {fmt(h.skillValue)})</span>}
+                                {h.damage !== 0 && <> · {t("Damage")} <b className="text-accent">{h.damage > 0 ? "+" : "−"}{fmt(Math.abs(h.damage))}</b></>}
                               </span>
                             )}
+                            {(() => {
+                              const gb = result.gearBonuses(e);
+                              if (!gb.length) return null;
+                              const on = result.equipped(e.id);
+                              return (
+                                <span className={`mt-0.5 block text-sm ${on ? "text-good" : "text-muted"}`} data-testid="gear-tag-bonus">
+                                  {gb.map((b) => <span key={b.from + b.target + b.tag} className="mr-2 inline-block" data-no-i18n>🏷 {b.label}: {b.op === "-" ? "−" : b.op}{fmt(b.amount)} {b.target} <i>({b.tag})</i></span>)}
+                                  {!on && <span className="block italic">{t("Only counts while equipped (not in the backpack).")}</span>}
+                                </span>
+                              );
+                            })()}
                             {h && !h.ok && (
                               <span className={`mt-0.5 block text-sm ${place === "hands" ? "text-bad" : "text-muted"}`} data-testid="weapon-too-hard">
                                 {t("Needs {skill} {min} to be held in the hands (has {have}).", { skill: h.skill, min: fmt(h.min), have: fmt(h.skillValue) })}

@@ -35,6 +35,25 @@ export type RuleEffect = {
   formula: string;
   /** Shown on the sheet, e.g. "Cowboy". Optional. */
   label?: string;
+  /**
+   * Tag-targeted bonus (works like a class):
+   *   "values": every attribute and skill with this tag changes (target unused)
+   *   "gear":   the target changes only for the character's equipped weapons,
+   *             armour and items with this tag ("+2 Treffsicherheit with
+   *             Sowjetische Waffe")
+   */
+  on?: "values" | "gear";
+  tag?: string;
+};
+
+/** "+2 Treffsicherheit 🏷 Sowjetische Waffe", "+1 🏷 Fernkampf": a bonus in one short line. */
+export const effectText = (x: RuleEffect) =>
+  `${x.op}${x.formula}${x.target ? ` ${x.target}` : ""}${x.on && x.tag ? ` 🏷 ${x.tag}` : ""}`;
+
+/** Whether an entry carries a tag (any case). */
+export const hasTag = (e: { tags?: string[] }, tag: string | undefined) => {
+  const k = (tag ?? "").trim().toLocaleLowerCase("de");
+  return !!k && (e.tags ?? []).some((x) => x.trim().toLocaleLowerCase("de") === k);
 };
 
 /** "Revolver 15": what a character needs before it can pick a perk. */
@@ -133,12 +152,15 @@ const cleanId = (v: unknown) => str(v, 20).replace(/[^a-z0-9_-]/gi, "") || newId
 
 function cleanEffect(v: unknown): RuleEffect | null {
   const e = (v ?? {}) as Partial<RuleEffect>;
-  const target = str(e.target, 80).trim();
-  if (!target) return null;
+  const tag = str(e.tag, 40).trim();
+  const on = tag && (e.on === "values" || e.on === "gear") ? e.on : undefined;
+  const target = on === "values" ? "" : str(e.target, 80).trim();
+  if (!target && on !== "values") return null;
   const op = (["+", "-", "*", "="] as const).includes(e.op as never) ? (e.op as RuleEffect["op"]) : "+";
   const out: RuleEffect = { id: cleanId(e.id), target, op, formula: str(e.formula, 500).trim() || "0" };
   const label = str(e.label, 80).trim();
   if (label) out.label = label;
+  if (on) { out.on = on; out.tag = tag; }
   return out;
 }
 

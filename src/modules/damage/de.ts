@@ -474,4 +474,5 @@ export const damage: Dictionary = {
   "Weapons of {name}": "Waffen von {name}",
   "All weapons": "Alle Waffen",
   "Accuracy for {name}": "Treffsicherheit für {name}",
+  "Perk damage bonus {n}: added to the rolled damage.": "Perk-Schadensbonus {n}: kommt zum gewürfelten Schaden dazu.",
 };

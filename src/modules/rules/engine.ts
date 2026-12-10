@@ -2,7 +2,7 @@
 // skill formulas, bonuses of the entries the character has, conditions and
 // progression milestones. Pure; runs on the server and in the browser.
 import { evalFormula, parseFormula, refKey, type FormulaNode } from "@/lib/formula";
-import { ALWAYS_PRESENT, modFormula, type RuleEffect, type RuleEntry, type RuleMilestone } from "./types";
+import { ALWAYS_PRESENT, hasTag, modFormula, type RuleEffect, type RuleEntry, type RuleMilestone } from "./types";
 
 export type GearPlace = "worn" | "hands" | "pack";
 export type Owned = {
@@ -48,6 +48,15 @@ export function gearWeight(entries: Pick<RuleEntry, "id" | "kind" | "data">[], o
   return out;
 }
 
+/** Gear counts as equipped unless it is in the backpack. */
+export const isEquipped = (kind: string, where: GearPlace | undefined) => (where && GEAR_PLACES.includes(where) ? where : defaultPlace(kind)) !== "pack";
+
+/** Kinds a "values" tag bonus reaches (every attribute and skill with the tag). */
+export const TAG_VALUE_KINDS = new Set(["attribute", "skill"]);
+
+/** A tag bonus that applies to one piece of gear ("+2 Treffsicherheit" from a perk, for Sowjetische Waffe). */
+export type GearBonus = { target: string; op: RuleEffect["op"]; amount: number; label: string; tag: string; from: string };
+
 export type ValuePart = { label: string; op: RuleEffect["op"]; amount: number; from?: string };
 
 export type Computed = {
@@ -92,6 +101,10 @@ export type SheetResult = {
   problems: string[];
   /** Whether the character meets an entry's requirements (perks), and what is missing. */
   meets(entry: Pick<RuleEntry, "reqs">): { ok: boolean; missing: { ref: string; min: number; have: number }[] };
+  /** Tag bonuses ("gear") that reach this weapon, armour or item, whether it is equipped or not. */
+  gearBonuses(item: Pick<RuleEntry, "tags">): GearBonus[];
+  /** Whether owned gear is equipped (not in the backpack). */
+  equipped(entryId: string): boolean;
 };
 
 type Base = Record<string, number | string>;
@@ -132,15 +145,17 @@ export function computeSheet(base: Base, entries: RuleEntry[], ownedIn: Owned[])
   for (const w of WEIGHT_NAMES) for (const n of w.names) if (!baseMap.has(refKey(n))) baseMap.set(refKey(n), { name: n, v: weights[w.key] });
   const points = new Map<string, number>();
   const owned = new Set<string>();
+  const places = new Map<string, boolean>();
   for (const o of ownedIn) {
     if (!byId.has(o.entryId)) continue;
     owned.add(o.entryId);
+    if (GEAR_KINDS.has(byId.get(o.entryId)!.kind)) places.set(o.entryId, isEquipped(byId.get(o.entryId)!.kind, o.where));
     if (o.points) points.set(o.entryId, (points.get(o.entryId) ?? 0) + o.points);
   }
 
   let result!: SheetResult;
   for (let pass = 0; pass < 8; pass++) {
-    result = runPass(baseMap, byName, entries, owned, points);
+    result = runPass(baseMap, byName, entries, owned, points, places);
     let grew = false;
     for (const ms of result.reached.values())
       for (const m of ms) if (m.unlock && byId.has(m.unlock) && !owned.has(m.unlock)) { owned.add(m.unlock); grew = true; }
@@ -161,6 +176,7 @@ function runPass(
   entries: RuleEntry[],
   owned: Set<string>,
   points: Map<string, number>,
+  places: Map<string, boolean>,
 ): SheetResult {
   const problems = new Set<string>();
   const values = new Map<string, Computed>();
@@ -182,10 +198,22 @@ function runPass(
     if (!effectsFor.has(k)) effectsFor.set(k, []);
     effectsFor.get(k)!.push(s);
   };
+  // Tag bonuses: "values" fan out to every attribute/skill with the tag; "gear" wait for gearBonuses().
+  const gearSrcs: Src[] = [];
+  const route = (s: Src) => {
+    const { on, tag } = s.effect;
+    if (on === "gear" && tag) return void gearSrcs.push(s);
+    if (on === "values" && tag) {
+      for (const x of entries)
+        if (TAG_VALUE_KINDS.has(x.kind) && hasTag(x, tag)) pushEffect({ ...s, effect: { ...s.effect, target: x.ref || x.name } });
+      return;
+    }
+    pushEffect(s);
+  };
   for (const e of entries) {
     if (!present(e)) continue;
-    for (const effect of e.effects ?? []) pushEffect({ effect, entry: e });
-    for (const m of e.milestones ?? []) if (m.effect) pushEffect({ effect: m.effect, entry: e, milestone: m });
+    for (const effect of e.effects ?? []) route({ effect, entry: e });
+    for (const m of e.milestones ?? []) if (m.effect) route({ effect: m.effect, entry: e, milestone: m });
   }
 
   const scope = {
@@ -332,6 +360,17 @@ function runPass(
       }
       return { ok: missing.length === 0, missing };
     },
+    gearBonuses: (item) => {
+      const out: GearBonus[] = [];
+      for (const s of gearSrcs) {
+        if (!hasTag(item, s.effect.tag) || !active(s.entry)) continue;
+        if (s.milestone && !milestonesReached(s.entry).includes(s.milestone)) continue;
+        const amount = run(s.effect.formula, `${s.entry.name} → ${s.effect.target} (${s.effect.tag})`);
+        out.push({ target: s.effect.target, op: s.effect.op, amount, label: s.effect.label || s.milestone?.title || s.entry.name, tag: s.effect.tag!, from: s.entry.id });
+      }
+      return out;
+    },
+    equipped: (id) => places.get(id) ?? false,
   };
 }
 
