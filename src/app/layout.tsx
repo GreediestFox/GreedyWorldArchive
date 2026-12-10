@@ -1,15 +1,17 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Almendra, Grenze_Gotisch, IM_Fell_English, IM_Fell_English_SC } from "next/font/google";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { CampaignNav } from "@/components/campaign-nav";
 import { CookieBanner } from "@/components/cookie-banner";
 import { HeaderMenu } from "@/components/header-menu";
+import { InstallApp } from "@/components/install-app";
 import { LangSwitch } from "@/components/lang-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { UserMenu } from "@/components/user-menu";
 import { LangRoot } from "@/i18n/lang-root";
 import { getT } from "@/i18n/server";
+import { installScript } from "@/lib/install";
 import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
@@ -21,6 +23,13 @@ const fellSc = IM_Fell_English_SC({ variable: "--font-fell-sc", weight: "400", s
 export const metadata: Metadata = {
   title: "Greedy World Archive",
   description: "Maps, lore, battlemaps and characters for our tabletop campaigns.",
+  applicationName: "Greedy World Archive",
+  // iPhone/iPad: open from the home screen without Safari's bars (the manifest covers the rest).
+  appleWebApp: { capable: true, title: "GW Archive", statusBarStyle: "black" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#050304",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -33,6 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: installScript }} />
       </head>
       <body className="flex min-h-full flex-col">
         {/* Everything reads the visitor's language (a cookie), so it streams in behind this boundary. */}
@@ -43,6 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <HeaderMenu>
                 <LangSwitch />
                 <ThemeSwitch />
+                <InstallApp />
                 <Suspense fallback={null}>
                   <UserMenu />
                 </Suspense>

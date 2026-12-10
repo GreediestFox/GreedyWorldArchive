@@ -29,7 +29,8 @@ export type IconName =
   | "eye"
   | "eyeOff"
   | "lock"
-  | "unlock";
+  | "unlock"
+  | "install";
 
 const PATHS: Record<IconName, ReactNode> = {
   search: (
@@ -128,6 +129,14 @@ const PATHS: Record<IconName, ReactNode> = {
   ),
   undo: <path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3" />,
   trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
+  // an arrow down into a tray: install the app
+  install: (
+    <>
+      <path d="M12 3v11" />
+      <path d="M7.5 9.5 12 14l4.5-4.5" />
+      <path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+    </>
+  ),
   // a painter's palette
   palette: (
     <>

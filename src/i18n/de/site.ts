@@ -14,6 +14,13 @@ export const site: Dictionary = {
   "player side": "Spielerseite",
   "Maps, lore and heroes for our table.": "Karten, Lore und Helden für unseren Spieltisch.",
 
+  // Install app button
+  "Install app": "App installieren",
+  "Open this page in Safari.": "Öffne diese Seite in Safari.",
+  "Tap the Share button (the square with the arrow pointing up).": "Tippe auf Teilen (das Quadrat mit dem Pfeil nach oben).",
+  "Choose Add to Home Screen, then Add.": "Wähle „Zum Home-Bildschirm“, dann „Hinzufügen“.",
+  "The app opens the site in its own window and always shows the newest version.": "Die App öffnet die Seite in einem eigenen Fenster und zeigt immer die neueste Version.",
+
   // Theme button
   Theme: "Design",
   "Change theme": "Design wechseln",
