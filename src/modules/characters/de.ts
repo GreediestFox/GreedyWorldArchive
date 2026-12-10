@@ -461,4 +461,5 @@ export const characters: Dictionary = {
   "value": "Wert",
   "check bonus": "Probenbonus",
   "Roll a {skill} check": "{skill}-Probe würfeln",
+  "Only counts while equipped (not in the backpack).": "Zählt nur, solange es ausgerüstet ist (nicht im Rucksack).",
 };

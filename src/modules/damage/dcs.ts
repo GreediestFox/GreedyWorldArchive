@@ -362,11 +362,11 @@ export const bleedRate = (s: CharacterDcs) => s.injuries.filter((i) => i.status 
  */
 export const MOD_NAMES = {
   ar: ["AR %", "RS %"],
-  res: ["RES %", "Widerstand %"],
+  res: ["RES %", "Widerstand %", "Resistenz %"],
   wear: ["CON loss %", "Zustandsverlust %"],
   coverage: ["Coverage %", "Abdeckung %"],
   evade: ["Evade", "Ausweichen"],
-  accuracy: ["Accuracy", "Treffsicherheit"],
+  accuracy: ["Accuracy", "Treffsicherheit", "Treffersicherheit"],
   agility: ["Agility", "Agilität"],
 } as const;
 
@@ -387,10 +387,13 @@ export type DcsMods = {
 };
 export const NO_MODS: DcsMods = { ar: 0, res: 0, resBy: {}, wear: 0, coverage: 0, coverageBy: {} };
 
+/** Names of one damage type's resistance bonus: "Cut RES %", "Schnitt Widerstand %", "Schnittresistenz". */
+export const resNames = (ty: string) => [`${ty} RES %`, `${ty} Widerstand %`, `${ty}resistenz`, `${ty}resistenz %`, `${ty} Resistenz %`];
+
 /** Base values to add to a character so that perk bonuses on these names land somewhere. */
 export function modBaseNames(typeNames: string[]): string[] {
   const out: string[] = [...MOD_NAMES.ar, ...MOD_NAMES.res, ...MOD_NAMES.wear, ...MOD_NAMES.coverage];
-  for (const ty of typeNames) out.push(`${ty} RES %`, `${ty} Widerstand %`);
+  for (const ty of typeNames) out.push(...resNames(ty));
   for (const z of ZONES) out.push(`${ZONE_INFO[z].label} Coverage %`);
   for (const z of ZONES) out.push(`${ZONE_DE[z]} Abdeckung %`);
   return out;
@@ -402,7 +405,7 @@ export function readMods(get: (name: string) => number | undefined, typeNames: s
   const sum = (names: readonly string[]) => names.reduce((a, n) => a + (get(n) ?? 0), 0);
   const resBy: Record<string, number> = {};
   for (const ty of typeNames) {
-    const v = (get(`${ty} RES %`) ?? 0) + (get(`${ty} Widerstand %`) ?? 0);
+    const v = resNames(ty).reduce((a, n) => a + (get(n) ?? 0), 0);
     if (v) resBy[refKey(ty)] = v;
   }
   const coverageBy: DcsMods["coverageBy"] = {};
@@ -411,6 +414,23 @@ export function readMods(get: (name: string) => number | undefined, typeNames: s
     if (v) coverageBy[z] = v;
   }
   return { ar: sum(MOD_NAMES.ar), res: sum(MOD_NAMES.res), resBy, wear: sum(MOD_NAMES.wear), coverage: sum(MOD_NAMES.coverage), coverageBy };
+}
+
+/**
+ * One armour piece's own modifiers from tag bonuses ("+10 AR %" for equipped
+ * armour tagged "Kevlar"): same names as readMods. Only + and − count here.
+ */
+export function gearMods(bonuses: { target: string; op: string; amount: number }[], typeNames: string[]): DcsMods | null {
+  const by = new Map<string, number>();
+  for (const b of bonuses) {
+    if (b.op !== "+" && b.op !== "-") continue;
+    const k = refKey(b.target);
+    by.set(k, (by.get(k) ?? 0) + (b.op === "-" ? -b.amount : b.amount));
+  }
+  if (!by.size) return null;
+  const m = readMods((n) => by.get(refKey(n)), typeNames);
+  const any = m.ar || m.res || m.wear || m.coverage || Object.keys(m.resBy).length || Object.keys(m.coverageBy).length;
+  return any ? m : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -474,6 +494,8 @@ export type ItemIn = {
   /** Whether the coverage check hit the protected part. */
   covered: boolean;
   layers: LayerIn[];
+  /** This piece's own modifiers from tag bonuses (perks for "equipped gear with tag"). */
+  mods?: DcsMods | null;
 };
 export type HitIn = {
   settings: DcsSettings;
@@ -537,19 +559,27 @@ const resOf = (l: LayerIn, type: string) => l.res[type] ?? 0;
 type StackRes = {
   layers: { item: ItemIn; layer: LayerIn; arCur: number }[];
   arCur: number; arEff0: number; arEff: number; absorbed: number; remaining: number; res: number; resArmor: number; pre: number;
+  /** AR % from tag bonuses of the pieces, weighted by their AR. */
+  itemAr: number;
+  /** Whether any piece has its own resistance bonus for this type. */
+  itemRes: boolean;
 };
+const itemResOf = (it: ItemIn, type: string) => ((it.mods?.res ?? 0) + (it.mods?.resBy[type] ?? 0)) / 100;
+const layerRes = (l: { item: ItemIn; layer: LayerIn }, type: string) => resOf(l.layer, type) + itemResOf(l.item, type);
 
 function runStack(items: ItemIn[], type: string, d: number, pen: number, penFlat: number, s: DcsSettings, mods: DcsMods): StackRes {
   const layers = items.flatMap((item) => item.layers.map((layer) => ({ item, layer, arCur: tidy(arOf(layer, type) * conditionFactor(layer.con, s.curve)) })));
   const arCur = tidy(layers.reduce((a, l) => a + l.arCur, 0));
   const arEff0 = tidy(Math.max(0, arCur * (1 - pen) - penFlat));
-  const arEff = tidy(arEff0 * (1 + mods.ar / 100));
+  const itemAr = tidy(arCur > 0 ? layers.reduce((a, l) => a + l.arCur * (l.item.mods?.ar ?? 0), 0) / arCur : 0);
+  const arEff = tidy(arEff0 * (1 + (mods.ar + itemAr) / 100));
   const absorbed = Math.min(d, arEff);
   const remaining = tidy(Math.max(0, d - arEff));
-  const resArmor = tidy(arCur > 0 ? layers.reduce((a, l) => a + l.arCur * resOf(l.layer, type), 0) / arCur : 0);
+  const resArmor = tidy(arCur > 0 ? layers.reduce((a, l) => a + l.arCur * layerRes(l, type), 0) / arCur : 0);
   const bonus = (mods.res + (mods.resBy[type] ?? 0)) / 100;
   const res = tidy(Math.min(s.resMax / 100, Math.max(s.resMin / 100, resArmor + bonus)));
-  return { layers, arCur, arEff0, arEff, absorbed, remaining, res, resArmor, pre: tidy(remaining * (1 - res)) };
+  const itemRes = items.some((it) => itemResOf(it, type) !== 0);
+  return { layers, arCur, arEff0, arEff, absorbed, remaining, res, resArmor, pre: tidy(remaining * (1 - res)), itemAr, itemRes };
 }
 
 /** Splits an integer total over weights; largest remainder, zero weight gets nothing. */
@@ -635,14 +665,15 @@ export function resolveHit(h: HitIn): HitOut {
       calc: `max(0, ${fmt(r.arCur)} × (1 − ${fmt(h.pen)}) − ${fmt(pf)})`,
       result: fmt(r.arEff0),
     });
-    if (h.mods.ar) steps.push({ title: "Perk bonus to effective AR", formula: "AR_effective × (1 + AR %)", calc: `${fmt(r.arEff0)} × (1 + ${fmt(h.mods.ar / 100)})`, result: fmt(r.arEff) });
+    if (h.mods.ar || r.itemAr) steps.push({ title: "Perk bonus to effective AR", formula: "AR_effective × (1 + AR %)", calc: `${fmt(r.arEff0)} × (1 + ${fmt((h.mods.ar + r.itemAr) / 100)})`, result: fmt(r.arEff), note: r.itemAr ? `AR % ${fmt(h.mods.ar)} + ${fmt(r.itemAr)} 🏷` : undefined });
     steps.push({ title: "Damage after flat absorption", formula: "D_remaining = max(0, D_raw − AR_effective)", calc: `max(0, ${fmt(d)} − ${fmt(r.arEff)})`, result: fmt(r.remaining) });
-    if (r.layers.length > 1) {
+    if (r.layers.length > 1 || r.itemRes) {
       steps.push({
         title: "Weighted resistance of the layers",
         formula: "RES = Σ(AR_layer × RES_layer) / Σ AR_layer",
-        calc: r.arCur > 0 ? `(${r.layers.map((l) => `${fmt(l.arCur)} × ${fmt(resOf(l.layer, c.type))}`).join(" + ")}) / ${fmt(r.arCur)}` : "Σ AR_layer = 0 → 0",
+        calc: r.arCur > 0 ? `(${r.layers.map((l) => `${fmt(l.arCur)} × ${fmt(layerRes(l, c.type))}`).join(" + ")}) / ${fmt(r.arCur)}` : "Σ AR_layer = 0 → 0",
         result: fmt(r.resArmor, 4),
+        note: r.itemRes ? "🏷 RES_layer includes the armour's tag bonus." : undefined,
       });
     }
     const bonus = (h.mods.res + (h.mods.resBy[c.type] ?? 0)) / 100;
@@ -672,22 +703,24 @@ export function resolveHit(h: HitIn): HitOut {
   const wear: LayerWear[] = [];
   if (covered) {
     steps.push({ title: "Absorbed damage", formula: "A = min(D_raw, AR_effective)", calc: `min(${fmt(raw)}, ${fmt(arEffAll)})`, result: fmt(absorbedAll) });
-    const wearMod = 1 + h.mods.wear / 100;
+    const wearOf = (it: ItemIn) => h.mods.wear + (it.mods?.wear ?? 0);
     if (s.wear === "simple") {
       // Per item: its share of A.
       for (const id of engaged) {
         const mine = [...absorbedByLayer.values()].filter((x) => x.item.id === id);
         const a = mine.reduce((acc, x) => acc + x.a, 0);
         const name = mine[0]?.item.name ?? id;
+        const wearPct = mine[0] ? wearOf(mine[0].item) : h.mods.wear;
+        const wearMod = 1 + wearPct / 100;
         let w = 0;
         if (a > 0) {
           const base = Math.ceil(a / 10 - 1e-9);
           const cand = base + (penetrates ? 1 : 0);
-          const modded = h.mods.wear ? Math.ceil(cand * wearMod - 1e-9) : cand;
+          const modded = wearPct ? Math.ceil(cand * wearMod - 1e-9) : cand;
           w = Math.max(0, Math.min(5, modded));
           steps.push({ title: "Base condition loss", sub: engaged.size > 1, formula: "W_base = ceil(A / 10)", calc: `${name}: ceil(${fmt(a)} / 10)`, result: String(base) });
           steps.push({ title: "Penetration bonus", sub: engaged.size > 1, formula: "+1 if the hit penetrates and D_final > 0", calc: penetrates ? `${fmt(raw)} > ${fmt(arEffAll)} and ${final} > 0` : "no", result: String(cand) });
-          if (h.mods.wear) steps.push({ title: "Perk change to condition loss", sub: true, formula: "ceil(W × (1 + CON loss %))", calc: `ceil(${cand} × ${fmt(wearMod)})`, result: String(modded) });
+          if (wearPct) steps.push({ title: "Perk change to condition loss", sub: true, formula: "ceil(W × (1 + CON loss %))", calc: `ceil(${cand} × ${fmt(wearMod)})`, result: String(modded) });
           steps.push({ title: "Condition loss (max 5)", sub: engaged.size > 1, formula: "W = min(5, W_candidate)", calc: `min(5, ${modded})`, result: String(w) });
         } else steps.push({ title: "Condition loss", calc: name, result: "0", note: "Nothing absorbed: no condition loss." });
         const parts = split(w, mine.map((x) => x.a));
@@ -697,12 +730,14 @@ export function resolveHit(h: HitIn): HitOut {
       for (const x of absorbedByLayer.values()) {
         const raw0 = tidy((x.a * x.impact * (1 + h.pen)) / Math.max(1, x.layer.durability));
         const w0 = x.a > 0 ? Math.ceil(raw0 - 1e-9) : 0;
-        const w = h.mods.wear && w0 ? Math.max(0, Math.ceil(w0 * wearMod - 1e-9)) : w0;
+        const wearPct = wearOf(x.item);
+        const wearMod = 1 + wearPct / 100;
+        const w = wearPct && w0 ? Math.max(0, Math.ceil(w0 * wearMod - 1e-9)) : w0;
         steps.push({
           title: "Condition loss",
           sub: true,
           formula: "W = ceil(A × I × (1 + P) / DUR)",
-          calc: `${x.layer.name || x.item.name}: ceil(${fmt(x.a)} × ${fmt(x.impact)} × (1 + ${fmt(h.pen)}) / ${fmt(x.layer.durability)})${h.mods.wear ? ` × ${fmt(wearMod)}` : ""}`,
+          calc: `${x.layer.name || x.item.name}: ceil(${fmt(x.a)} × ${fmt(x.impact)} × (1 + ${fmt(h.pen)}) / ${fmt(x.layer.durability)})${wearPct ? ` × ${fmt(wearMod)}` : ""}`,
           result: String(w),
         });
         wear.push({ itemId: x.item.id, itemName: x.item.name, layerId: x.layer.id, layerName: x.layer.name, before: x.layer.con, loss: w, after: Math.max(0, x.layer.con - w) });
@@ -780,10 +815,11 @@ export function armorLayers(e: EntryLike, cat: DcsCatalog, conOf: (layerId: stri
   });
 }
 
-export function coverageOf(e: EntryLike, zone: Zone, mods: DcsMods): number {
+export function coverageOf(e: EntryLike, zone: Zone, mods: DcsMods, own?: DcsMods | null): number {
   const base = Number(((e.dcs ?? {}) as ArmorDcs).coverage?.[zone]) || 0;
   if (base <= 0) return 0;
-  return Math.min(100, Math.max(0, base + mods.coverage + (mods.coverageBy[zone] ?? 0)));
+  const extra = own ? own.coverage + (own.coverageBy[zone] ?? 0) : 0;
+  return Math.min(100, Math.max(0, base + mods.coverage + (mods.coverageBy[zone] ?? 0) + extra));
 }
 
 /** A weapon's damage components, P (decimal) and P_flat. */

@@ -7,7 +7,7 @@ import type { Character } from "@/lib/types";
 import { characterBase } from "@/modules/rules/base-values";
 import { entriesForLayout, loadEntries } from "@/modules/rules/data";
 import { computeSheet, defaultPlace, GEAR_KINDS, GEAR_PLACES, type Owned } from "@/modules/rules/engine";
-import { weaponHandling, weaponSkillMin } from "@/modules/rules/weapons";
+import { handlingFor, weaponSkillMin } from "@/modules/rules/weapons";
 import { PLAYER_PICKS, PLAYER_POINTS } from "@/modules/rules/types";
 import { layoutOf, type SheetTemplate } from "./templates";
 
@@ -113,7 +113,7 @@ export async function saveCharacterRules(
       const result = computeSheet(characterBase({ ...c, sheet_data: sheetData }, layoutNow), entriesForLayout(all, layoutNow), finalOwned);
       for (const o of inHand) {
         const e = byId.get(o.entryId)!;
-        const h = weaponHandling(e, (n) => result.get(n)?.value);
+        const h = handlingFor(e, result);
         if (!h.ok) return { error: t("{name} needs {skill} {min} to be held in the hands.", { name: e.name, skill: h.skill || "?", min: h.min }) };
       }
     }

@@ -8,11 +8,11 @@ import { createClient } from "@/lib/supabase/client";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { deleteEntry, saveEntry } from "./actions";
 import { ProgressionTrack, SkillBar } from "./bars";
-import { computeSheet, isSelfEffect } from "./engine";
+import { computeSheet, GEAR_KINDS, isSelfEffect, TAG_VALUE_KINDS } from "./engine";
 import { FormulaInput, type NameOption } from "./formula-input";
 import { RuleCard } from "./rule-card";
 import { DcsFields } from "@/modules/damage/dcs-fields";
-import { DCS_KINDS, KIND_FIELDS, RULE_KINDS, newId, type RuleEffect, type RuleEntry, type RuleKind, type RuleMilestone, type RuleReq } from "./types";
+import { DCS_KINDS, hasTag, KIND_FIELDS, RULE_KINDS, newId, type RuleEffect, type RuleEntry, type RuleKind, type RuleMilestone, type RuleReq } from "./types";
 
 type Draft = Omit<RuleEntry, "campaign_id" | "created_at" | "updated_at" | "sort"> & { full_desc: string; tagsText: string };
 
@@ -74,7 +74,9 @@ export function EntryEditor({
   );
   // Entries whose bonuses change this one: tick them to try them out.
   const myKeys = new Set([refKey(d.ref || d.name), refKey(d.name)]);
-  const affecting = others.filter((o) => o.kind !== "skill" && o.effects.some((e) => myKeys.has(refKey(e.target))));
+  const draftTags = { tags: d.tagsText.split(",").map((s) => s.trim()).filter(Boolean) };
+  const reaches = (x: RuleEffect) => (x.on === "values" ? TAG_VALUE_KINDS.has(d.kind) && hasTag(draftTags, x.tag) : !x.on && myKeys.has(refKey(x.target)));
+  const affecting = others.filter((o) => o.kind !== "skill" && o.effects.some(reaches));
   const me = result.get(d.ref || d.name);
   const calcOf = (src: string) => {
     if (!src.trim()) return null;
@@ -178,6 +180,19 @@ export function EntryEditor({
               <div>
                 <label className="label" htmlFor={`${uid}-tags`}>{t("Tags (comma between)")}</label>
                 <input id={`${uid}-tags`} className="input" value={d.tagsText} maxLength={600} placeholder={t("e.g. Combat, Europunk")} onChange={(e) => set({ tagsText: e.target.value })} />
+                {(() => {
+                  const have = new Set(draftTags.tags.map((x) => x.toLocaleLowerCase("de")));
+                  const rest = [...new Set(others.flatMap((o) => o.tags))].filter((x) => !have.has(x.toLocaleLowerCase("de"))).sort((a, b) => a.localeCompare(b, "de"));
+                  return rest.length ? (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1" data-testid="tag-suggestions">
+                      <span className="text-[0.85rem] text-muted">{t("Add a tag:")}</span>
+                      {rest.slice(0, 30).map((tg) => (
+                        <button key={tg} type="button" className="chip cursor-pointer font-sc text-[0.8rem] hover:border-crimson" onClick={() => set({ tagsText: [...draftTags.tags, tg].join(", ") })}>+ {tg}</button>
+                      ))}
+                    </div>
+                  ) : null;
+                })()}
+                <p className="mt-1 text-[0.85rem] text-muted">{t("Tags work like classes: perks can boost every attribute and skill, or every equipped weapon, armour and item, with a tag.")}</p>
               </div>
               <p className="text-sm text-muted">{t(kindInfo.hint)}</p>
             </div>
@@ -357,10 +372,35 @@ export function EntryEditor({
           {d.effects.map((e, i) => (
             <div key={e.id} className="space-y-2 border border-line/15 bg-shade/20 p-3" data-testid="effect-row">
               <div className="flex flex-wrap items-end gap-2">
-                <div className="min-w-40 flex-1">
-                  <label className="label" htmlFor={`${uid}-et-${e.id}`}>{t("Changes")}</label>
-                  <input id={`${uid}-et-${e.id}`} list={`${uid}-names`} className="input py-1.5" value={e.target} placeholder={"Revolver"} onChange={(x) => setEffect(i, { target: x.target.value })} />
+                <div>
+                  <label className="label" htmlFor={`${uid}-ew-${e.id}`}>{t("Applies to")}</label>
+                  <select
+                    id={`${uid}-ew-${e.id}`}
+                    className="input w-auto py-1.5"
+                    value={e.on ?? ""}
+                    data-testid="effect-scope"
+                    onChange={(x) => {
+                      const on = (x.target.value || undefined) as RuleEffect["on"];
+                      setEffect(i, { on, tag: on ? e.tag ?? "" : undefined, target: on === "values" ? "" : e.target });
+                    }}
+                  >
+                    <option value="">{t("One value")}</option>
+                    <option value="values">{t("Every attribute and skill with a tag")}</option>
+                    <option value="gear">{t("Equipped gear with a tag")}</option>
+                  </select>
                 </div>
+                {e.on && (
+                  <div className="min-w-40 flex-1">
+                    <label className="label" htmlFor={`${uid}-eg-${e.id}`}>{t("Tag")}</label>
+                    <input id={`${uid}-eg-${e.id}`} list={`${uid}-taglist`} className="input py-1.5" value={e.tag ?? ""} maxLength={40} placeholder={e.on === "gear" ? "Sowjetische Waffe" : "Fernkampf"} onChange={(x) => setEffect(i, { tag: x.target.value })} data-testid="effect-tag" />
+                  </div>
+                )}
+                {e.on !== "values" && (
+                  <div className="min-w-40 flex-1">
+                    <label className="label" htmlFor={`${uid}-et-${e.id}`}>{t("Changes")}</label>
+                    <input id={`${uid}-et-${e.id}`} list={`${uid}-names`} className="input py-1.5" value={e.target} placeholder={e.on === "gear" ? "Treffsicherheit" : "Revolver"} onChange={(x) => setEffect(i, { target: x.target.value })} />
+                  </div>
+                )}
                 <div>
                   <label className="label" htmlFor={`${uid}-eo-${e.id}`}>{t("How")}</label>
                   <select id={`${uid}-eo-${e.id}`} className="input w-auto py-1.5" value={e.op} onChange={(x) => setEffect(i, { op: x.target.value as RuleEffect["op"] })}>
@@ -374,8 +414,24 @@ export function EntryEditor({
                 <button type="button" className="btn-ghost btn-danger px-2 py-1 text-sm" onClick={() => set({ effects: d.effects.filter((_, j) => j !== i) })} aria-label={t("Remove")}>×</button>
               </div>
               <FormulaInput value={e.formula} onChange={(v) => setEffect(i, { formula: v })} names={names} placeholder="5" compact />
+              {e.on === "values" && (
+                <p className="text-sm text-muted" data-testid="effect-tag-hint">
+                  {e.tag?.trim()
+                    ? t("Reaches now: {list}", { list: [...others, asEntry].filter((o) => TAG_VALUE_KINDS.has(o.kind) && hasTag(o, e.tag)).map((o) => o.name).join(", ") || "—" })
+                    : t("Give attributes or skills a tag, then pick it here. Every one with that tag changes.")}
+                </p>
+              )}
+              {e.on === "gear" && (
+                <p className="text-sm text-muted" data-testid="effect-tag-hint">
+                  {t("Only for the character's weapons, armour and items with this tag that are not in the backpack. For weapons: Treffsicherheit (attack), the weapon's Fertigkeit, or Schaden (added to the damage roll). For armour: AR %, RES %, <Schadensart>resistenz (e.g. Schnittresistenz), Abdeckung %, Zustandsverlust %.")}
+                  {e.tag?.trim() && <> {t("Tagged now: {list}", { list: [...others, asEntry].filter((o) => GEAR_KINDS.has(o.kind) && hasTag(o, e.tag)).map((o) => o.name).join(", ") || "—" })}</>}
+                </p>
+              )}
             </div>
           ))}
+          <datalist id={`${uid}-taglist`}>
+            {[...new Set([...others, asEntry].flatMap((o) => o.tags))].sort((a, b) => a.localeCompare(b, "de")).map((tg) => <option key={tg} value={tg} />)}
+          </datalist>
           <button type="button" className="btn-ghost text-sm" onClick={() => set({ effects: [...d.effects, { id: newId(), target: "", op: "+", formula: "" }] })}>
             {t("+ Bonus or penalty")}
           </button>
@@ -491,7 +547,7 @@ export function EntryEditor({
                     />
                     {o.name}
                     <span className="font-mono text-[0.8rem] text-muted">
-                      {o.effects.filter((x) => myKeys.has(refKey(x.target))).map((x) => `${x.op}${x.formula}`).join(" ")}
+                      {o.effects.filter(reaches).map((x) => `${x.op}${x.formula}${x.on ? ` 🏷 ${x.tag}` : ""}`).join(" ")}
                     </span>
                   </label>
                 ))}

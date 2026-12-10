@@ -7,7 +7,8 @@ import { formulaRefs, parseFormula, refKey } from "@/lib/formula";
 import { loadCampaign } from "@/lib/campaign";
 import { ProgressionTrack } from "../bars";
 import { iconLinks, loadEntries } from "../data";
-import { RULE_KINDS, KIND_FIELDS, type RuleEntry } from "../types";
+import { hasTag, RULE_KINDS, KIND_FIELDS, type RuleEntry } from "../types";
+import { GEAR_KINDS, TAG_VALUE_KINDS } from "../engine";
 
 export const metadata: Metadata = { title: "Rules entry · Greedy World Archive" };
 
@@ -28,6 +29,8 @@ function usedBy(entry: RuleEntry, all: RuleEntry[]): RuleEntry[] {
     if (e.id === entry.id) return false;
     if ([e.formula, e.requires].some(hit)) return true;
     if (e.effects.some((x) => keys.has(refKey(x.target)) || hit(x.formula))) return true;
+    // Tag bonuses: "every value with tag X" reaches attributes/skills, "equipped gear with tag X" reaches gear.
+    if (e.effects.some((x) => x.on && hasTag(entry, x.tag) && (x.on === "gear" ? GEAR_KINDS.has(entry.kind) : TAG_VALUE_KINDS.has(entry.kind)))) return true;
     if (e.milestones.some((m) => m.unlock === entry.id || (m.effect && (keys.has(refKey(m.effect.target)) || hit(m.effect.formula))))) return true;
     return Object.values(e.data ?? {}).some((v) => typeof v === "string" && keys.has(refKey(v)));
   });
@@ -127,7 +130,12 @@ async function EntryView({ params }: PageProps<"/campaigns/[id]/rules/[entryId]"
                   {entry.effects.map((e) => (
                     <tr key={e.id} className="border-b border-line/10 last:border-0">
                       <td className="w-24 whitespace-nowrap px-3 py-2 font-mono text-accent">{opWord[e.op]} {e.formula}</td>
-                      <td className="px-3 py-2">{entryLink(e.target)}{e.label && <span className="text-muted"> · {e.label}</span>}</td>
+                      <td className="px-3 py-2">
+                        {e.on === "values" ? t("Every attribute and skill with tag") : e.target ? entryLink(e.target) : null}
+                        {e.on === "gear" && <> {t("of equipped gear with tag")}</>}
+                        {e.on && e.tag && <> <Link href={`${base}?tag=${encodeURIComponent(e.tag)}`} className="chip font-sc hover:border-crimson">🏷 {e.tag}</Link></>}
+                        {e.label && <span className="text-muted"> · {e.label}</span>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

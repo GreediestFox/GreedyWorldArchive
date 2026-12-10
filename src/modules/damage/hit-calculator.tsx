@@ -142,8 +142,8 @@ export function HitCalculator({
 
   // The armour that counts: the character's equipped armour, or what was typed in.
   const worn = (() => {
-    if (ch) return ch.armor.filter((a) => ch.state.armor[a.id]?.equipped !== false).map((a) => ({ entry: a, conOf: (z: Zone, lid: string) => ch.state.armor[a.id]?.con[z]?.[lid] ?? 100 }));
-    return cat.armor.filter((a) => manualArmor[a.id] !== undefined).map((a) => ({ entry: a, conOf: () => manualArmor[a.id] ?? 100 }));
+    if (ch) return ch.armor.filter((a) => ch.state.armor[a.id]?.equipped !== false).map((a) => ({ entry: a, own: ch.armorMods?.[a.id] ?? null, conOf: (z: Zone, lid: string) => ch.state.armor[a.id]?.con[z]?.[lid] ?? 100 }));
+    return cat.armor.filter((a) => manualArmor[a.id] !== undefined).map((a) => ({ entry: a, own: null, conOf: () => manualArmor[a.id] ?? 100 }));
   })();
   const mods = ch?.mods ?? NO_MODS;
   const hpMax = ch ? ch.hpMax : Number(manualMax) || settings.hp;
@@ -163,10 +163,10 @@ export function HitCalculator({
     if (!zone) return [];
     return worn
       .map((w) => {
-        const pct = coverageOf(w.entry, zone, mods);
+        const pct = coverageOf(w.entry, zone, mods, w.own);
         const roll = covRolls[w.entry.id];
         const covered = pct >= 100 ? true : pct <= 0 ? false : roll ? Number(roll) <= pct : false;
-        return { id: w.entry.id, name: w.entry.name, coverage: pct, covered, layers: armorLayers(w.entry, cat, (lid) => w.conOf(zone, lid)) };
+        return { id: w.entry.id, name: w.entry.name, coverage: pct, covered, layers: armorLayers(w.entry, cat, (lid) => w.conOf(zone, lid)), mods: w.own };
       })
       .filter((i) => i.coverage > 0);
   })();
@@ -187,10 +187,10 @@ export function HitCalculator({
     setMsg(null);
     if (useAttack) setD20(String(rollDie(20)));
     if (!zonePick) setD100(String(rollDie(100)));
-    if (dice) { const r = rollDice(dice); setRaw(String(r.total)); setRolls(r.rolls); }
+    if (dice) { const r = rollDice(dice); setRaw(String(r.total + (handling?.damage ?? 0))); setRolls(r.rolls); }
     const z = zonePick || zoneForRoll(rollDie(100));
     const cr: Record<string, string> = {};
-    for (const w of worn) if (coverageOf(w.entry, z, mods) > 0) cr[w.entry.id] = String(rollDie(100));
+    for (const w of worn) if (coverageOf(w.entry, z, mods, w.own) > 0) cr[w.entry.id] = String(rollDie(100));
     setCovRolls(cr);
     setCritRoll("");
   }
@@ -298,6 +298,12 @@ export function HitCalculator({
             <p className="text-sm" data-testid="hit-handling">
               {t("Accuracy for {name}", { name: attacker.name })}: <b className="text-accent">{handling.bonus >= 0 ? "+" : "−"}{fmt(Math.abs(handling.bonus))}</b>
               <span className="text-muted" data-no-i18n> = {t("Accuracy")} {fmt(handling.accuracy)}{handling.skill ? ` + ${handling.skill} ${fmt(handling.skillValue)}` : ""}</span>
+              {handling.tagged.length > 0 && (
+                <span className="block text-good" data-testid="hit-tag-bonus" data-no-i18n>
+                  {handling.tagged.map((b) => `🏷 ${b.label}: ${b.op === "-" ? "−" : b.op}${fmt(b.amount)} ${b.target} (${b.tag})`).join(" · ")}
+                </span>
+              )}
+              {handling.damage !== 0 && <span className="block">{t("Perk damage bonus {n}: added to the rolled damage.", { n: `${handling.damage > 0 ? "+" : "−"}${fmt(Math.abs(handling.damage))}` })}</span>}
               {!handling.ok && <span className="block text-bad">{t("Needs {skill} {min} to be held in the hands (has {have}).", { skill: handling.skill, min: fmt(handling.min), have: fmt(handling.skillValue) })}</span>}
             </p>
           )}
@@ -399,8 +405,8 @@ export function HitCalculator({
         {/* raw damage */}
         <section className="card space-y-3">
           <h2 className="text-xl font-bold"><span className="num mr-2 inline">{stepNo()}</span>{t("Raw damage")}</h2>
-          <RollInput id={`${uid}-raw`} label={t("Damage roll D_raw")} value={raw} onChange={(v) => { setRaw(v); setRolls([]); }} onRoll={() => { if (dice) { const r = rollDice(dice); setRaw(String(r.total)); setRolls(r.rolls); } }} sides={dice && dice.n ? `${dice.n}d${dice.s}` : "—"} testId="hit-raw" />
-          {rolls.length > 0 && <p className="font-mono text-sm text-muted">{rolls.join(" + ")}{dice?.plus ? ` ${dice.plus > 0 ? "+" : "−"} ${Math.abs(dice.plus)}` : ""} = {raw}</p>}
+          <RollInput id={`${uid}-raw`} label={t("Damage roll D_raw")} value={raw} onChange={(v) => { setRaw(v); setRolls([]); }} onRoll={() => { if (dice) { const r = rollDice(dice); setRaw(String(r.total + (handling?.damage ?? 0))); setRolls(r.rolls); } }} sides={dice && dice.n ? `${dice.n}d${dice.s}` : "—"} testId="hit-raw" />
+          {rolls.length > 0 && <p className="font-mono text-sm text-muted">{rolls.join(" + ")}{dice?.plus ? ` ${dice.plus > 0 ? "+" : "−"} ${Math.abs(dice.plus)}` : ""}{handling?.damage ? ` ${handling.damage > 0 ? "+" : "−"} ${fmt(Math.abs(handling.damage))} 🏷` : ""} = {raw}</p>}
           {critMult !== 1 && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={useCrit} onChange={(e) => setUseCrit(e.target.checked)} />

@@ -90,3 +90,40 @@ eq(ck(7).check?.amount, -1, "check: Anfänger −1, not −4");
 eq(ck(32).check, undefined, "check: step without effect gives none");
 eq(ck(50).check?.amount, 6, "check: Legende +6");
 eq(ck(50).value, 50, "check bonus leaves the value alone");
+
+// Tags like classes: a perk boosts every skill with a tag, or equipped gear with a tag.
+import { handlingFor } from "@/modules/rules/weapons";
+import { cleanEntryInput } from "@/modules/rules/types";
+const T = [
+  E({ id: "gw", name: "Gewehre", formula: "10", tags: ["Fernkampf"] }),
+  E({ id: "pi", name: "Pistolen", formula: "8", tags: ["fernkampf"] }),
+  E({ id: "ni", name: "Nahkampf", formula: "6", tags: ["Nahkampf"] }),
+  E({ id: "ts", name: "Treffsicherheit", formula: "2", tags: [] }),
+  E({ id: "ak", kind: "weapon", name: "AK-47", data: { skill: "Gewehre", skill_min: 14 }, tags: ["Sowjetische Waffe"] }),
+  E({ id: "m1", kind: "weapon", name: "M1 Garand", data: { skill: "Gewehre" }, tags: ["Amerikanische Waffe"] }),
+  E({ id: "sch", kind: "perk", name: "Schütze", effects: [{ id: "v", target: "", op: "+", formula: "2", on: "values", tag: "Fernkampf" }] }),
+  E({ id: "sov", kind: "perk", name: "Rote Armee", effects: [
+    { id: "a", target: "Treffersicherheit", op: "+", formula: "3", on: "gear", tag: "Sowjetische Waffe" },
+    { id: "b", target: "Gewehre", op: "+", formula: "2", on: "gear", tag: "sowjetische waffe" },
+    { id: "c", target: "Schaden", op: "+", formula: "1", on: "gear", tag: "Sowjetische Waffe" },
+  ] }),
+];
+let tg = computeSheet({}, T as any, [{ entryId: "sch" }]);
+eq(tg.get("Gewehre")!.value, 12, "tag values: Gewehre +2");
+eq(tg.get("Pistolen")!.value, 10, "tag values: any case");
+eq(tg.get("Nahkampf")!.value, 6, "tag values: other tag untouched");
+tg = computeSheet({}, T as any, [{ entryId: "sov" }, { entryId: "ak" }, { entryId: "m1" }]);
+const ak = handlingFor(T[4] as any, tg);
+eq(ak.accuracy, 5, "gear tag: Treffsicherheit 2 + 3 on the AK");
+eq(ak.skillValue, 12, "gear tag: Gewehre +2 only for the AK");
+eq(ak.bonus, 17, "gear tag: attack bonus");
+eq(ak.damage, 1, "gear tag: flat damage");
+eq(ak.ok, false, "gear tag: still below skill_min 14");
+eq(tg.get("Gewehre")!.value, 10, "gear tag doesn't change the skill itself");
+eq(handlingFor(T[5] as any, tg).bonus, 12, "untagged weapon: no boost");
+tg = computeSheet({}, T as any, [{ entryId: "sov" }, { entryId: "ak", where: "pack" }]);
+eq(handlingFor(T[4] as any, tg).bonus, 12, "gear tag: not in the backpack");
+tg = computeSheet({}, T as any, [{ entryId: "ak" }]);
+eq(handlingFor(T[4] as any, tg).bonus, 12, "gear tag: needs the perk");
+const ce = cleanEntryInput({ kind: "perk", name: "x", effects: [{ target: "Foo", op: "+", formula: "1", on: "values", tag: "Fernkampf" }, { target: "Foo", on: "gear", tag: "" }] }) as any;
+eq(JSON.stringify(ce.effects.map((x: any) => [x.target, x.on, x.tag])), '[["","values","Fernkampf"],["Foo",null,null]]', "clean: values drops target, empty tag drops scope");
