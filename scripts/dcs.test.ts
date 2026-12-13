@@ -130,5 +130,5 @@ import { hitChance, makeZones, rangeOf, zoneAt, cleanDcs as cleanW, cleanSetting
   eq(rangeOf("30 m"), 30, "range text"); eq(rangeOf(""), null, "no range");
   const w = cleanW("weapon", { zones: [{ to: 12, chance: 50 }, { to: 6, chance: 90 }, { to: 0, chance: 5 }] }) as { zones: { to: number }[] };
   eq(w.zones.map((x) => x.to).join(","), "6,12", "zones sorted, empty dropped");
-  eq(cleanS({}).attack, "d20", "default attack stays d20"); eq(cleanS({ attack: "range" }).attack, "range", "range mode kept");
+  eq(cleanS({}).attack, "range", "default attack is the d100 by range"); eq(cleanS({ attack: "d20" }).attack, "d20", "old d20 mode kept");
 }

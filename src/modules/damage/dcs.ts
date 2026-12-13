@@ -153,10 +153,10 @@ export type DcsSettings = {
   /** Resistance limits in percent (DCS 5.1). */
   resMin: number;
   resMax: number;
-  /** Attack: d20 + Accuracy against Evade (EP01), or a d100 against the weapon's range zone chance less the target's dodge %. */
+  /** Attack (default "range"; the d20 is for skill checks): the weapon's range zone chance less the target's dodge %, or the old d20 + Accuracy against Evade (EP01). */
   attack: "d20" | "range";
 };
-export const DEFAULT_SETTINGS: DcsSettings = { hp: 50, multi: "best", curve: "linear", wear: "simple", resMin: -50, resMax: 80, attack: "d20" };
+export const DEFAULT_SETTINGS: DcsSettings = { hp: 50, multi: "best", curve: "linear", wear: "simple", resMin: -50, resMax: 80, attack: "range" };
 
 export function cleanSettings(v: unknown): DcsSettings {
   const s = (v ?? {}) as Partial<DcsSettings>;
@@ -171,7 +171,7 @@ export function cleanSettings(v: unknown): DcsSettings {
     wear: s.wear === "durability" ? "durability" : "simple",
     resMin: n(s.resMin, -50, -100, 0),
     resMax: n(s.resMax, 80, 0, 100),
-    attack: s.attack === "range" ? "range" : "d20",
+    attack: s.attack === "d20" ? "d20" : "range",
   };
 }
 

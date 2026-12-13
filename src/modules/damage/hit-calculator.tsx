@@ -108,7 +108,7 @@ export function HitCalculator({
     setRaw("");
     setRolls([]);
     const h = handlingFor(who, wid);
-    if (h) setAccuracy(String(h.bonus));
+    if (h) { setAccuracy(String(h.bonus)); setChanceBonus(String(h.bonus)); }
   }
   function pickAttacker(id: string) {
     setAttackerId(id);
