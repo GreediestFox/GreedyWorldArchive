@@ -155,8 +155,12 @@ export type DcsSettings = {
   resMax: number;
   /** Attack (default "range"; the d20 is for skill checks): the weapon's range zone chance less the target's dodge %, or the old d20 + Accuracy against Evade (EP01). */
   attack: "d20" | "range";
+  /** Ballistics: most hits one burst or full-auto attack can make (each one worked out on its own). */
+  maxHits: number;
+  /** Ballistics: guns can jam (reliability and the piece's condition). */
+  jam: boolean;
 };
-export const DEFAULT_SETTINGS: DcsSettings = { hp: 50, multi: "best", curve: "linear", wear: "simple", resMin: -50, resMax: 80, attack: "range" };
+export const DEFAULT_SETTINGS: DcsSettings = { hp: 50, multi: "best", curve: "linear", wear: "simple", resMin: -50, resMax: 80, attack: "range", maxHits: 5, jam: true };
 
 export function cleanSettings(v: unknown): DcsSettings {
   const s = (v ?? {}) as Partial<DcsSettings>;
@@ -172,6 +176,8 @@ export function cleanSettings(v: unknown): DcsSettings {
     resMin: n(s.resMin, -50, -100, 0),
     resMax: n(s.resMax, 80, 0, 100),
     attack: s.attack === "d20" ? "d20" : "range",
+    maxHits: n(s.maxHits, 5, 1, 30),
+    jam: s.jam === undefined ? true : s.jam === true || (s.jam as unknown) === "true",
   };
 }
 
@@ -220,6 +226,31 @@ export type WeaponDcs = {
   accuracy?: number;
   /** Treffersicherheit zones: the hit chance in percent up to each distance, nearest first. */
   zones?: RangeZone[];
+  /** Guns (EP01 ballistics): fire modes. single defaults to on; the others give the rounds they use (0 / missing = not possible). */
+  modes?: FireModes;
+  /** Recoil: hit chance lost per follow-up shot of a burst, in % points (default 10). */
+  recoil?: number;
+  /** Reliability 0–100 (default 100): 100 − reliability = jam chance in %, plus the piece's wear. */
+  reliability?: number;
+};
+export type FireModes = { single?: boolean; burst?: number; auto?: number; suppress?: number };
+
+/** EP01 ballistics: ammunition effect tags with a rule behind them. */
+export const AMMO_EFFECTS = ["bleeding", "fragmentation", "incendiary", "armour_piercing", "subsonic", "payload"] as const;
+export type AmmoEffect = (typeof AMMO_EFFECTS)[number];
+/** Ammunition: damage by distance, e.g. buckshot 4d8 up to 10, 3d8 up to 25, 1d8 beyond. */
+export type AmmoBand = { to: number; dice: string };
+export type AmmoDcs = {
+  /** Percentage penetration 0–100 and flat penetration in AR points. */
+  pen?: number;
+  penFlat?: number;
+  /** Mixed damage shares, like a weapon's (incendiary: part thermal). */
+  parts?: WeaponPart[];
+  impact?: number;
+  bands?: AmmoBand[];
+  effects?: AmmoEffect[];
+  /** Special payload: what it does, for the GM. */
+  payload?: string;
 };
 
 // ---------------------------------------------------------------------------
@@ -326,6 +357,38 @@ export function cleanDcs(kind: string, v: unknown): Record<string, unknown> {
       .map((p: Record<string, unknown>) => ({ type: s80(p?.type), share: clampN(p?.share, 0, 100) }))
       .filter((p) => p.type && p.share > 0);
     if (parts.length) out.parts = parts;
+    const m = (d.modes ?? {}) as Record<string, unknown>;
+    if (d.modes && typeof d.modes === "object") {
+      const modes: FireModes = {};
+      if (m.single === false || m.single === "false") modes.single = false;
+      for (const k of ["burst", "auto", "suppress"] as const) {
+        const v = Math.round(clampN(m[k], 0, 200));
+        if (v > 0) modes[k] = v;
+      }
+      if (Object.keys(modes).length) out.modes = modes;
+    }
+    if (d.recoil !== undefined && d.recoil !== "") out.recoil = clampN(d.recoil, 0, 100);
+    if (d.reliability !== undefined && d.reliability !== "") out.reliability = clampN(d.reliability, 0, 100);
+    return out;
+  }
+  if (kind === "ammo") {
+    const out: AmmoDcs = {};
+    if (d.pen !== undefined && d.pen !== "") out.pen = clampN(d.pen, 0, 100);
+    if (d.penFlat !== undefined && d.penFlat !== "") out.penFlat = clampN(d.penFlat, 0, 10000);
+    if (d.impact !== undefined && d.impact !== "") out.impact = clampN(d.impact, 0, 10);
+    const parts = (Array.isArray(d.parts) ? d.parts.slice(0, 6) : [])
+      .map((p: Record<string, unknown>) => ({ type: s80(p?.type), share: clampN(p?.share, 0, 100) }))
+      .filter((p) => p.type && p.share > 0);
+    if (parts.length) out.parts = parts;
+    const bands = (Array.isArray(d.bands) ? d.bands.slice(0, 8) : [])
+      .map((b: Record<string, unknown>) => ({ to: Math.round(clampN(b?.to, 0, 100000) * 10) / 10, dice: String(b?.dice ?? "").replace(/\s+/g, "").slice(0, 20) }))
+      .filter((b) => b.to > 0 && parseDice(b.dice))
+      .sort((a, b) => a.to - b.to);
+    if (bands.length) out.bands = bands;
+    const fx = [...new Set((Array.isArray(d.effects) ? d.effects : []).map(String))].filter((x): x is AmmoEffect => (AMMO_EFFECTS as readonly string[]).includes(x));
+    if (fx.length) out.effects = fx;
+    const payload = String(d.payload ?? "").trim().slice(0, 300);
+    if (payload) out.payload = payload;
     return out;
   }
   return {};
@@ -829,6 +892,8 @@ export type DcsCatalog = {
   materials: Map<string, { name: string; res: Record<string, number>; durability: number }>;
   armor: EntryLike[];
   weapons: EntryLike[];
+  /** EP01 ballistics: ammunition entries. */
+  ammo: EntryLike[];
 };
 
 /** Impact factors from the DCS spec 10.2, for types without their own. */
@@ -852,7 +917,7 @@ export function catalog(entries: EntryLike[]): DcsCatalog {
     materials.set(refKey(e.ref || e.name), m);
     materials.set(refKey(e.name), m);
   }
-  return { types, materials, armor: entries.filter((e) => e.kind === "armor"), weapons: entries.filter((e) => e.kind === "weapon") };
+  return { types, materials, armor: entries.filter((e) => e.kind === "armor"), weapons: entries.filter((e) => e.kind === "weapon"), ammo: entries.filter((e) => e.kind === "ammo") };
 }
 
 /** An armour entry's layers for the calculation (a plain old "Armor value" becomes one layer). */
@@ -879,13 +944,38 @@ export function coverageOf(e: EntryLike, zone: Zone, mods: DcsMods, own?: DcsMod
 /** A weapon's damage components, P (decimal) and P_flat. */
 export function weaponProfile(e: EntryLike, cat: DcsCatalog) {
   const d = (e.dcs ?? {}) as WeaponDcs;
-  const typeOf = (name: string) => {
-    const k = refKey(name || "");
-    const ty = cat.types.find((x) => x.key === k);
-    return { type: k || "*", name: ty?.name ?? name ?? "—", impact: d.impact ?? ty?.impact ?? DEFAULT_IMPACT[k] ?? 1 };
-  };
+  const typeOf = typeIn(cat, d.impact);
   const parts = d.parts?.length
     ? d.parts.map((p) => ({ ...typeOf(p.type), share: p.share / 100 }))
     : [{ ...typeOf(String(e.data?.damage_type ?? "")), share: 1 }];
   return { dice: String(e.data?.damage ?? ""), parts, pen: (d.pen ?? 0) / 100, penFlat: d.penFlat ?? 0, crit: d.crit ?? 1, accuracy: d.accuracy ?? 0, zones: d.zones ?? [] };
+}
+
+function typeIn(cat: DcsCatalog, impact?: number) {
+  return (name: string) => {
+    const k = refKey(name || "");
+    const ty = cat.types.find((x) => x.key === k);
+    return { type: k || "*", name: ty?.name ?? name ?? "—", impact: impact ?? ty?.impact ?? DEFAULT_IMPACT[k] ?? 1 };
+  };
+}
+
+/**
+ * EP01 ballistics: the damage profile of an ammunition (dice, damage parts,
+ * P, P_flat, effects). With a distance and range bands the dice of the band
+ * the target stands in count; beyond the last band its dice.
+ */
+export function ammoProfile(e: EntryLike, cat: DcsCatalog, distance: number | null = null) {
+  const d = (e.dcs ?? {}) as AmmoDcs;
+  const typeOf = typeIn(cat, d.impact);
+  const parts = d.parts?.length
+    ? d.parts.map((p) => ({ ...typeOf(p.type), share: p.share / 100 }))
+    : [{ ...typeOf(String(e.data?.damage_type ?? "")), share: 1 }];
+  const bands = d.bands ?? [];
+  let dice = String(e.data?.damage ?? "");
+  let band: AmmoBand | null = null;
+  if (bands.length && distance !== null && Number.isFinite(distance)) {
+    band = bands.find((b) => distance <= b.to) ?? bands.at(-1)!;
+    dice = band.dice;
+  }
+  return { dice, baseDice: String(e.data?.damage ?? ""), band, bands, parts, pen: (d.pen ?? 0) / 100, penFlat: d.penFlat ?? 0, effects: d.effects ?? [], payload: d.payload ?? "" };
 }

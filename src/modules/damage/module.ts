@@ -14,5 +14,5 @@ export const damage: CampaignModule = {
     { label: "Formula sheet", path: "damage/formulas" },
   ],
   Panel: DamagePanel,
-  migrations: ["0015_damage_system.sql"],
+  migrations: ["0015_damage_system.sql", "0017_ammunition.sql"],
 };

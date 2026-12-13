@@ -4,10 +4,10 @@
 // All values are the documents' "initial balancing values"; the GM changes
 // them in the rules database. German names, like the campaign.
 
-import type { ArmorDcs, WeaponDcs } from "./dcs";
+import type { AmmoDcs, ArmorDcs, WeaponDcs } from "./dcs";
 
 export type DcsDefault = {
-  kind: "damage" | "material" | "armor" | "weapon" | "perk";
+  kind: "damage" | "material" | "armor" | "weapon" | "ammo" | "perk";
   name: string;
   short_desc: string;
   data?: Record<string, string | number>;
@@ -33,6 +33,15 @@ const weapon = (name: string, dice: string, type: string, d: WeaponDcs, desc: st
 });
 
 const torso = { chest: 90, abdomen: 90 };
+
+// EP01 ballistics (Ballistic Weapon & Ammunition System 4.3): the ammunition
+// carries the damage; the guns only deliver it. Illustrative values.
+const ammo = (name: string, caliber: string, dice: string, d: AmmoDcs, desc: string, weight = 0.01): DcsDefault => ({
+  kind: "ammo", name, short_desc: desc, data: { damage: dice, damage_type: T.ba, caliber, weight }, dcs: d,
+});
+const gun = (name: string, caliber: string, magazine: number, d: WeaponDcs, desc: string, extra: Record<string, string | number> = {}): DcsDefault => ({
+  kind: "weapon", name, short_desc: desc, data: { caliber, magazine, ...extra }, dcs: d,
+});
 
 export const DCS_DEFAULTS: DcsDefault[] = [
   { kind: "damage", name: T.sl, short_desc: "Klingen, Schwerter, Äxte: Schnitte, Gewebeschaden, Blutung.", dcs: { impact: 0.5 } },
@@ -84,6 +93,19 @@ export const DCS_DEFAULTS: DcsDefault[] = [
   weapon("Kriegshammer", "2W8", T.bl, { pen: 15, penFlat: 1 }, "Zerschmettert, was Klingen abhält."),
   weapon("Lasergewehr", "3W8", T.en, { pen: 25 }, "Gerichtete Energie."),
   weapon("Handgranate", "4W10", T.ex, { parts: [{ type: T.ex, share: 60 }, { type: T.ba, share: 40 }] }, "60% Explosiv, 40% Ballistisch (Splitter)."),
+
+  ammo("Leichte Pistolenpatrone", "Pistole", "2W6", {}, "Niedrige Durchschlagskraft, Grundprofil."),
+  ammo("Schwere Pistolenpatrone", "Pistole", "2W8", { pen: 5 }, "Mehr Schaden (P 5%)."),
+  ammo("Standard-Gewehrpatrone", "Gewehr", "3W8", { pen: 25, penFlat: 1 }, "Allzweckprofil (P 25%, P_flat 1)."),
+  ammo("Panzerbrechende Gewehrpatrone", "Gewehr", "2W10", { pen: 45, penFlat: 3, effects: ["armour_piercing"] }, "Weniger Rohschaden, schlägt Rüstung (P 45%, P_flat 3)."),
+  ammo("Schwere Gewehrpatrone", "Schweres Gewehr", "3W10", { pen: 30, penFlat: 2 }, "Höherer Aufprall (P 30%, P_flat 2).", 0.03),
+  ammo("Schrot (Posten)", "Schrot", "4W8", { bands: [{ to: 10, dice: "4W8" }, { to: 25, dice: "3W8" }, { to: 50, dice: "1W8" }] }, "Nah 4W8, mittel 3W8, weit 1W8.", 0.04),
+  ammo("Flintenlaufgeschoss", "Schrot", "3W10", { pen: 15, penFlat: 1 }, "Alternative für die Flinte (P 15%, P_flat 1).", 0.04),
+  gun("EP01 Dienstpistole", "Pistole", 15, { zones: [{ to: 10, chance: 85 }, { to: 25, chance: 65 }, { to: 50, chance: 35 }], recoil: 10, reliability: 98 }, "Halbautomatische Pistole, lädt Pistolenpatronen.", { range: "50 m", weight: 1, hands: "1" }),
+  gun("EP01 Sturmgewehr", "Gewehr", 30, { accuracy: 2, zones: [{ to: 25, chance: 90 }, { to: 50, chance: 75 }, { to: 100, chance: 55 }, { to: 200, chance: 25 }], modes: { burst: 3, auto: 10 }, recoil: 10, reliability: 97 }, "Einzelfeuer, Feuerstoß (3) und Dauerfeuer; lädt Gewehrpatronen.", { range: "100 m", weight: 3.5, hands: "2" }),
+  gun("EP01 Karabiner", "Gewehr", 30, { accuracy: 1, zones: [{ to: 20, chance: 90 }, { to: 40, chance: 70 }, { to: 60, chance: 45 }, { to: 120, chance: 20 }], modes: { auto: 10 }, recoil: 12, reliability: 95 }, "Kürzer als das Sturmgewehr: gleiche Munition, andere Handhabung.", { range: "60 m", weight: 3, hands: "2" }),
+  gun("EP01 Repetierflinte", "Schrot", 6, { zones: [{ to: 10, chance: 90 }, { to: 25, chance: 60 }, { to: 50, chance: 25 }], recoil: 20, reliability: 99 }, "Lädt Schrot oder Flintenlaufgeschosse.", { range: "50 m", weight: 3.5, hands: "2" }),
+  gun("EP01 Schweres Gewehr", "Schweres Gewehr", 10, { accuracy: 2, zones: [{ to: 100, chance: 85 }, { to: 300, chance: 60 }, { to: 600, chance: 30 }], recoil: 25, reliability: 97 }, "Präzisionsgewehr für schwere Patronen.", { range: "600 m", weight: 7, hands: "2" }),
 
   { kind: "perk", name: "Rüstungstraining I", short_desc: "+5% effektive AR.", effects: [["AR %", "+", "5"]] },
   { kind: "perk", name: "Rüstungstraining II", short_desc: "+10% effektive AR.", effects: [["AR %", "+", "10"]] },

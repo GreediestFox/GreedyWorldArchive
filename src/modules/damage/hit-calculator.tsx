@@ -6,15 +6,20 @@ import { useId, useMemo, useState, useTransition } from "react";
 import { useT } from "@/i18n/client";
 import { refKey } from "@/lib/formula";
 import type { RuleEntry } from "@/modules/rules/types";
-import { applyHit } from "./actions";
+import { applyHit, recordShots, type Spend } from "./actions";
+import { ammoFits, isBallistic, magazineSize } from "@/modules/rules/ammo";
+import { FIRE_MODE_LABELS, fireModes, jamChance, recoilOf, resolveBullets, type FireMode } from "./ballistics";
+import { AMMO_EFFECT_INFO } from "./dcs-fields";
 import type { DcsCharacter } from "./data";
 import {
-  armorLayers, BLEEDING, catalog, COVER, coverageOf, critEffect, diceStats, fmt, hitChance, hpBand, NO_MODS, parseDice, resolveHit, zoneAt,
+  ammoProfile, armorLayers, BLEEDING, catalog, COVER, coverageOf, critEffect, diceStats, fmt, hitChance, hpBand, NO_MODS, parseDice, resolveHit, zoneAt,
   rollDice, rollDie, SEVERITIES, weaponProfile, ZONE_INFO, ZONES, zoneForRoll,
-  type ArmorDcs, type DcsSettings, type ItemIn, type Zone,
+  type ArmorDcs, type DcsSettings, type ItemIn, type WeaponDcs, type Zone,
 } from "./dcs";
 
 const MANUAL = "__manual";
+/** Groups the hits of one burst in the hit log. */
+const newAttackId = () => Math.random().toString(36).slice(2, 10);
 
 /** Injury name suggested by damage type (English and German type names). */
 const INJURY_BY_TYPE: Record<string, string> = {
@@ -39,6 +44,36 @@ function RollInput({ id, label, value, onChange, onRoll, sides, testId }: {
         <button type="button" className="btn-ghost shrink-0 px-3" onClick={onRoll} title={sides}>🎲 {sides}</button>
       </div>
     </div>
+  );
+}
+
+/** One line per follow-up bullet: its roll, its chance after recoil, hit or miss. */
+function BulletList({ shots, extra, setExtra, sides, byRange }: {
+  shots: ReturnType<typeof resolveBullets>; extra: string[]; setExtra: (v: string[]) => void; sides: number; byRange: boolean;
+}) {
+  const t = useT();
+  const set = (i: number, v: string) => { const x = extra.slice(); while (x.length < i) x.push(""); x[i] = v; setExtra(x); };
+  return (
+    <ol className="space-y-1 text-sm" data-testid="hit-bullets">
+      {shots.bullets.map((b) => (
+        <li key={b.i} className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2" data-testid="hit-bullet">
+          <span className="font-sc text-muted">{t("Bullet {n}", { n: b.i + 1 })}</span>
+          {b.i === 0 ? (
+            <span className="font-mono" data-no-i18n>{b.roll ?? "—"}</span>
+          ) : (
+            <span className="flex gap-1">
+              <input aria-label={t("Bullet {n}", { n: b.i + 1 })} type="number" className="input min-w-0 py-0.5" value={extra[b.i - 1] ?? ""} onChange={(e) => set(b.i - 1, e.target.value)} />
+              <button type="button" className="btn-ghost px-2 py-0.5" onClick={() => set(b.i - 1, String(rollDie(sides)))}>🎲</button>
+            </span>
+          )}
+          <span className="font-mono text-[0.8rem]" data-no-i18n>
+            {byRange ? `≤ ${fmt(b.chance)} %` : `${b.total ?? "—"} / ${b.chance}`}
+            {b.recoil ? ` (−${fmt(b.recoil)})` : ""}{" "}
+            {b.roll !== null && <b className={b.hit ? "text-good" : "text-bad"}>{b.hit ? "✓" : b.capped ? t("max") : "✗"}</b>}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -107,8 +142,15 @@ export function HitCalculator({
     setWeaponId(wid);
     setRaw("");
     setRolls([]);
+    setAmmoChoice("");
+    setFireMode("single");
+    setRoundsOverride("");
+    resetAttack();
     const h = handlingFor(who, wid);
-    if (h) { setAccuracy(String(h.bonus)); setChanceBonus(String(h.bonus)); }
+    // The weapon's own Accuracy (rules entry) counts too: % points by range, points on the d20.
+    const own = Number(((cat.weapons.find((w) => w.id === wid)?.dcs ?? {}) as WeaponDcs).accuracy) || 0;
+    const b = (h?.bonus ?? 0) + own;
+    if (h || own) { setAccuracy(String(b)); setChanceBonus(String(b)); }
   }
   function pickAttacker(id: string) {
     setAttackerId(id);
@@ -117,6 +159,37 @@ export function HitCalculator({
     pickWeapon(theirs && !who.weapons.some((w) => w.id === weaponId) ? theirs : weaponId, who);
   }
   const weapon = cat.weapons.find((w) => w.id === weaponId) ?? null;
+
+  // EP01 ballistics: a gun (weapon with a calibre) takes its damage from the ammunition.
+  const gun = isBallistic(weapon ?? undefined);
+  const gunInfo = gun && attacker ? attacker.guns?.[weaponId] ?? null : null;
+  const fitting = gun ? cat.ammo.filter((a) => ammoFits(weapon!, a)) : [];
+  const [ammoChoice, setAmmoChoice] = useState("");
+  /** "" = what is loaded in the attacker's gun (counted), else that ammunition (not counted). */
+  const fromMag = gun && !!gunInfo && ammoChoice === "";
+  const ammoEntry = !gun ? null : fromMag ? cat.ammo.find((a) => a.id === gunInfo!.mag?.entryId) ?? null : fitting.find((a) => a.id === ammoChoice) ?? (gunInfo ? null : fitting[0] ?? null);
+  const magLeft = fromMag ? gunInfo!.mag?.n ?? 0 : Infinity;
+  const modes = fireModes(gun ? weapon : null);
+  const [fireMode, setFireMode] = useState<FireMode>("single");
+  const mode = modes.find((m) => m.mode === fireMode) ?? modes[0]!;
+  const [roundsOverride, setRoundsOverride] = useState("");
+  const rounds = Math.max(1, Math.min(200, Math.floor(Number(roundsOverride) || mode.rounds)));
+  const suppress = mode.mode === "suppress";
+  const noAmmo = gun && (!ammoEntry || magLeft < rounds);
+  const jamPct = gun && settings.jam ? jamChance(weapon, gunInfo?.cond ?? null) : 0;
+  const [jamRoll, setJamRoll] = useState("");
+  const jammed = jamPct > 0 && jamRoll !== "" && Number(jamRoll) <= jamPct;
+  const [extraRolls, setExtraRolls] = useState<string[]>([]);
+  const [skipHits, setSkipHits] = useState("1");
+  const [hitNo, setHitNo] = useState(0);
+  const [spent, setSpent] = useState(false);
+  const [attackId, setAttackId] = useState(newAttackId);
+  const [ignite, setIgnite] = useState("");
+  function resetAttack() {
+    setJamRoll(""); setExtraRolls([]); setHitNo(0); setSpent(false); setAtk100(""); setD20(""); setSkipHits("1");
+    setAttackId(newAttackId());
+  }
+
   const prof = weapon ? weaponProfile(weapon, cat) : null;
   const [mDice, setMDice] = useState("3d8");
   const [mType, setMType] = useState(cat.types[0]?.name ?? "");
@@ -139,12 +212,17 @@ export function HitCalculator({
   const [msg, setMsg] = useState<{ ok?: boolean; error?: string } | null>(null);
   const [saving, startSaving] = useTransition();
 
-  const dice = parseDice(weapon ? prof!.dice : mDice);
-  const parts = weapon
-    ? prof!.parts
-    : [{ type: refKey(mType) || "*", name: mType || "—", share: 1, impact: cat.types.find((x) => x.key === refKey(mType))?.impact ?? 1 }];
-  const pen = weapon ? prof!.pen : (Number(mPen) || 0) / 100;
-  const penFlat = weapon ? prof!.penFlat : Number(mFlat) || 0;
+  const distNum = distance === "" ? null : Number(distance.replace(",", "."));
+  const aprof = gun && ammoEntry ? ammoProfile(ammoEntry, cat, distNum) : null;
+  const dice = parseDice(gun ? aprof?.dice ?? "" : weapon ? prof!.dice : mDice);
+  const parts = gun
+    ? aprof?.parts ?? []
+    : weapon
+      ? prof!.parts
+      : [{ type: refKey(mType) || "*", name: mType || "—", share: 1, impact: cat.types.find((x) => x.key === refKey(mType))?.impact ?? 1 }];
+  const pen = gun ? aprof?.pen ?? 0 : weapon ? prof!.pen : (Number(mPen) || 0) / 100;
+  const penFlat = gun ? aprof?.penFlat ?? 0 : weapon ? prof!.penFlat : Number(mFlat) || 0;
+  const fx = aprof?.effects ?? [];
   const critMult = weapon ? prof!.crit : 1;
 
   // The armour that counts: the character's equipped armour, or what was typed in.
@@ -166,17 +244,25 @@ export function HitCalculator({
   const blocked = cover === "full";
   // Range: cover counts like d20 Evade points, 5 % each.
   const rangeZones = weapon ? prof!.zones : [];
-  const dist = distance === "" ? null : Number(distance.replace(",", "."));
+  const dist = distNum;
   const inZone = rangeZones.length && dist !== null ? zoneAt(rangeZones, dist) : null;
   const outOfRange = rangeZones.length > 0 && dist !== null && !inZone;
   const zoneChance = rangeZones.length ? (inZone?.zone.chance ?? 0) : Number(zoneManual) || 0;
   const dodgeTotal = Math.min(100, Math.max(0, (Number(dodge) || 0) + coverEvade * 5 + (Number(evadeExtra) || 0)));
   const chance = hitChance(zoneChance, dodgeTotal, Number(chanceBonus) || 0);
   const rangeReady = rangeZones.length ? dist !== null : true;
-  const hits = !useAttack || (byRange
-    ? (!!atk100 && rangeReady && !blocked && !outOfRange && Number(atk100) <= chance)
-    : (!!d20 && !blocked && attackTotal >= effEvade));
-  const attackRolled = byRange ? !!atk100 : !!d20;
+  // One roll per bullet: the first is the old attack roll, the rest follow with recoil.
+  const firstRoll = byRange ? atk100 : d20;
+  const bulletRolls = suppress ? [] : [firstRoll, ...Array.from({ length: rounds - 1 }, (_, i) => extraRolls[i] ?? "")].map((r) => (r === "" ? null : Number(r)));
+  const shots = resolveBullets({
+    attack: byRange ? "range" : "d20", rolls: bulletRolls, maxHits: settings.maxHits, recoil: gun ? recoilOf(weapon) : 0,
+    zoneChance, dodge: dodgeTotal, bonus: Number(chanceBonus) || 0, accuracy: Number(accuracy) || 0, evade: effEvade,
+  });
+  const canFire = !noAmmo && !jammed && !blocked && !(byRange && (outOfRange || !rangeReady));
+  const hitsCount = suppress || !canFire ? 0 : !useAttack ? Math.max(0, Math.min(settings.maxHits, rounds, Math.floor(Number(skipHits) || 0))) : shots.hits;
+  const hits = hitNo < hitsCount;
+  const attackRolled = suppress ? true : !useAttack ? true : shots.rolled || (rounds === 1 && !!firstRoll);
+  const multi = rounds > 1 && !suppress;
 
   const items: ItemIn[] = (() => {
     if (!zone) return [];
@@ -204,7 +290,11 @@ export function HitCalculator({
 
   function rollAll() {
     setMsg(null);
-    if (useAttack) { if (byRange) setAtk100(String(rollDie(100))); else setD20(String(rollDie(20))); }
+    if (jamPct > 0 && hitNo === 0) setJamRoll(String(rollDie(100)));
+    if (useAttack && hitNo === 0) {
+      if (byRange) setAtk100(String(rollDie(100))); else setD20(String(rollDie(20)));
+      setExtraRolls(Array.from({ length: Math.max(0, rounds - 1) }, () => String(rollDie(byRange ? 100 : 20))));
+    }
     if (!zonePick) setD100(String(rollDie(100)));
     if (dice) { const r = rollDice(dice); setRaw(String(r.total + (handling?.damage ?? 0))); setRolls(r.rolls); }
     const z = zonePick || zoneForRoll(rollDie(100));
@@ -212,6 +302,7 @@ export function HitCalculator({
     for (const w of worn) if (coverageOf(w.entry, z, mods, w.own) > 0) cr[w.entry.id] = String(rollDie(100));
     setCovRolls(cr);
     setCritRoll("");
+    setIgnite("");
   }
 
   function prefillInjury() {
@@ -219,16 +310,22 @@ export function HitCalculator({
     setAddInjury(true);
     setInjType(t(INJURY_BY_TYPE[parts[0]?.type ?? ""] ?? "Injury"));
     const byGrade: Record<string, string> = { I: "Minor", II: "Moderate", III: "Severe", IV: "Critical", V: "Critical" };
-    setInjSev(result.ipSeverity ?? byGrade[result.grade?.grade.split(" ")[0] ?? "I"] ?? "Minor");
+    const sev = result.ipSeverity ?? byGrade[result.grade?.grade.split(" ")[0] ?? "I"] ?? "Minor";
+    setInjSev(sev);
     setInjEffect(t(ZONE_INFO[zone].hint));
+    // Bleeding ammunition: one bleeding step more than the wound alone, at least moderate.
+    if (fx.includes("bleeding")) setInjBleed(({ Minor: 2, Moderate: 4, Severe: 6, Critical: 6 } as Record<string, number>)[sev] ?? 2);
   }
 
   function apply() {
     if (!result || !zone) return;
     const who = ch?.name ?? (manualName.trim() || t("Someone else"));
-    const summary = `${who}: ${t(ZONE_INFO[zone].label)}, ${weapon?.name ?? (mDice + " " + mType)} · ${result.raw} → ${result.final} ${t("damage")} · HP ${hpBefore} → ${result.hpAfter}`;
+    const hitTag = hitsCount > 1 ? ` (${t("hit {n} of {m}", { n: hitNo + 1, m: hitsCount })})` : "";
+    const summary = `${who}: ${t(ZONE_INFO[zone].label)}, ${weapon?.name ?? (mDice + " " + mType)}${ammoEntry ? ` · ${ammoEntry.name}` : ""}${hitTag} · ${result.raw} → ${result.final} ${t("damage")} · HP ${hpBefore} → ${result.hpAfter}`;
+    const spendNow: Spend | null = fromMag && !spent && attacker && gunInfo ? { characterId: attacker.id, uid: gunInfo.uid, n: rounds } : null;
     startSaving(async () => {
       const res = await applyHit(campaignId, {
+        spend: spendNow,
         characterId: ch?.id ?? null,
         targetName: who,
         damage: result.final,
@@ -241,12 +338,49 @@ export function HitCalculator({
           zone, raw: result.raw, final: result.final, hpBefore, hpAfter: result.hpAfter, weapon: weapon?.name ?? null,
           d20: useAttack && !byRange ? Number(d20) || null : null, d100: Number(d100) || null, critical: !byRange && nat20,
           ...(useAttack && byRange ? { range: { distance: dist, zone: zoneChance, dodge: dodgeTotal, bonus: Number(chanceBonus) || 0, chance, roll: Number(atk100) || null } } : {}),
+          ...ballisticDetail(),
+          bullet: hitNo + 1,
           steps: result.steps,
         },
       });
       if (res.error) return setMsg({ error: res.error });
       setMsg({ ok: true });
-      setD20(""); setAtk100(""); setD100(""); setZonePick(""); setRaw(""); setRolls([]); setCovRolls({}); setCritRoll(""); setAddInjury(false); setUseCrit(false);
+      if (spendNow) setSpent(true);
+      setD100(""); setZonePick(""); setRaw(""); setRolls([]); setCovRolls({}); setCritRoll(""); setAddInjury(false); setUseCrit(false); setIgnite("");
+      // A burst: the next hit, against the armour as this hit left it.
+      if (hitNo + 1 < hitsCount) setHitNo(hitNo + 1);
+      else resetAttack();
+      router.refresh();
+    });
+  }
+
+  /** What the hit log keeps of a gun's attack: the ammunition as it was then, fire mode, rounds, the attack it belongs to. */
+  function ballisticDetail() {
+    if (!gun) return {};
+    return {
+      attack: attackId, fireMode: mode.mode, rounds, hits: hitsCount,
+      ammo: ammoEntry ? { name: ammoEntry.name, dice: aprof?.dice, type: parts.map((p) => p.name).join(" + "), pen: Math.round(pen * 1000) / 10, penFlat, effects: fx, counted: fromMag } : null,
+      bullets: shots.bullets.map((b) => ({ roll: b.roll, chance: b.chance, hit: b.hit })),
+      ...(jamPct ? { jam: { chance: jamPct, roll: Number(jamRoll) || null, jammed } } : {}),
+    };
+  }
+
+  /** An attack that did no damage: rounds out of the gun, a line in the hit log. */
+  function recordNoHit() {
+    const who = ch?.name ?? (manualName.trim() || t("Someone else"));
+    const why = noAmmo ? t("no ammunition") : jammed ? t("jammed") : suppress ? t("suppressive fire") : t("missed");
+    const n = jammed || noAmmo ? 0 : rounds;
+    startSaving(async () => {
+      const res = await recordShots(campaignId, {
+        targetId: ch?.id ?? null,
+        targetName: who,
+        summary: `${who}: ${weapon?.name ?? "?"}${ammoEntry ? ` · ${ammoEntry.name}` : ""} · ${why}${n ? ` · ${t("{n} rounds", { n })}` : ""}`,
+        detail: { weapon: weapon?.name ?? null, ...ballisticDetail(), miss: true },
+        spend: fromMag && !spent && n && attacker && gunInfo ? { characterId: attacker.id, uid: gunInfo.uid, n } : null,
+      });
+      if (res.error) return setMsg({ error: res.error });
+      setMsg({ ok: true });
+      resetAttack();
       router.refresh();
     });
   }
@@ -306,11 +440,11 @@ export function HitCalculator({
           <select aria-label={t("Weapon")} className="input" value={weaponId} onChange={(e) => pickWeapon(e.target.value)} data-testid="hit-weapon">
             {attacker && attacker.weapons.length > 0 && (
               <optgroup label={t("Weapons of {name}", { name: attacker.name })}>
-                {attacker.weapons.map((w) => <option key={w.id} value={w.id}>{w.name} ({String(w.data?.damage ?? "?")})</option>)}
+                {attacker.weapons.map((w) => <option key={w.id} value={w.id}>{w.name} ({isBallistic(w) ? String(w.data?.caliber ?? "") : String(w.data?.damage ?? "?")})</option>)}
               </optgroup>
             )}
             <optgroup label={t("All weapons")}>
-              {cat.weapons.filter((w) => !attacker?.weapons.some((x) => x.id === w.id)).map((w) => <option key={w.id} value={w.id}>{w.name} ({String(w.data?.damage ?? "?")})</option>)}
+              {cat.weapons.filter((w) => !attacker?.weapons.some((x) => x.id === w.id)).map((w) => <option key={w.id} value={w.id}>{w.name} ({isBallistic(w) ? String(w.data?.caliber ?? "") : String(w.data?.damage ?? "?")})</option>)}
             </optgroup>
             <option value={MANUAL}>{t("Type in a weapon")}</option>
           </select>
@@ -327,7 +461,38 @@ export function HitCalculator({
               {!handling.ok && <span className="block text-bad">{t("Needs {skill} {min} to be held in the hands (has {have}).", { skill: handling.skill, min: fmt(handling.min), have: fmt(handling.skillValue) })}</span>}
             </p>
           )}
-          {weapon ? (
+          {gun && (
+            <div className="space-y-2 border-l-2 border-crimson/60 pl-3" data-testid="hit-gun">
+              <div>
+                <label className="label" htmlFor={`${uid}-ammo`}>{t("Ammunition")}</label>
+                <select id={`${uid}-ammo`} className="input" value={gunInfo ? ammoChoice : ammoChoice || fitting[0]?.id || ""} onChange={(e) => { setAmmoChoice(e.target.value); setRaw(""); setRolls([]); }} data-testid="hit-ammo">
+                  {gunInfo ? (
+                    <option value="">{gunInfo.mag ? t("Loaded: {name} ({n} rounds)", { name: cat.ammo.find((a) => a.id === gunInfo.mag!.entryId)?.name ?? "?", n: gunInfo.mag.n }) : t("Loaded: nothing")}</option>
+                  ) : null}
+                  {fitting.map((a) => <option key={a.id} value={a.id}>{a.name} ({String(a.data?.damage ?? "?")}){gunInfo ? ` · ${t("not counted")}` : ""}</option>)}
+                </select>
+              </div>
+              {fromMag && gunInfo?.mag && (
+                <p className="text-sm" data-testid="hit-magazine" data-no-i18n>{t("Magazine")}: <b className={magLeft < rounds ? "text-bad" : "text-accent"}>{magLeft}{magazineSize(weapon!) ? ` / ${magazineSize(weapon!)}` : ""}</b></p>
+              )}
+              {!gunInfo && attacker && <p className="text-[0.8rem] text-muted">{t("{name} has no piece of this gun: rounds are not counted.", { name: attacker.name })}</p>}
+              {noAmmo && <p className="text-sm font-bold text-bad" data-testid="hit-no-ammo">{!ammoEntry ? t("No ammunition loaded: the gun can't fire. Load it on the character's weapon page.") : t("Not enough rounds in the magazine for this fire mode ({n} needed).", { n: rounds })}</p>}
+              {!fitting.length && <p className="text-sm text-bad">{t("No ammunition with this calibre in the rules yet ({cal}).", { cal: String(weapon!.data?.caliber ?? "") })}</p>}
+              {aprof && (
+                <p className="text-sm text-muted" data-no-i18n data-testid="hit-ammo-profile">
+                  {aprof.dice}{aprof.band ? ` (${t("up to {n}", { n: fmt(aprof.band.to) })})` : ""} · {parts.map((p) => `${p.name}${parts.length > 1 ? ` ${fmt(p.share * 100)}%` : ""}`).join(" + ")} · P {fmt(pen * 100)}% · P_flat {fmt(penFlat)}
+                  {fx.length > 0 && <> · {fx.map((k) => t(AMMO_EFFECT_INFO[k].label)).join(", ")}</>}
+                </p>
+              )}
+              {aprof && aprof.bands.length > 0 && !byRange && (
+                <div className="max-w-xs"><label className="label" htmlFor={`${uid}-dist2`}>{t("Distance to the target")}</label><input id={`${uid}-dist2`} type="number" min={0} className="input" value={distance} onChange={(e) => setDistance(e.target.value)} /></div>
+              )}
+              {aprof && aprof.bands.length > 0 && (
+                <p className="text-[0.8rem] text-muted" data-no-i18n>{aprof.bands.map((b) => `≤ ${fmt(b.to)}: ${b.dice}`).join(" · ")}</p>
+              )}
+            </div>
+          )}
+          {weapon && gun ? null : weapon ? (
             <p className="text-sm text-muted" data-no-i18n>
               {String(weapon.data?.damage ?? "")} · {parts.map((p) => `${p.name}${parts.length > 1 ? ` ${fmt(p.share * 100)}%` : ""}`).join(" + ")} · P {fmt(pen * 100)}% · P_flat {fmt(penFlat)}
               {critMult !== 1 && <> · {t("critical")} ×{fmt(critMult)}</>}
@@ -359,6 +524,35 @@ export function HitCalculator({
               {t("It hit, skip")}
             </label>
           </div>
+          {!useAttack && multi && (
+            <div className="max-w-xs"><label className="label" htmlFor={`${uid}-sh`}>{t("How many bullets hit?")}</label><input id={`${uid}-sh`} type="number" min={0} className="input" value={skipHits} onChange={(e) => setSkipHits(e.target.value)} /></div>
+          )}
+          {gun && (
+            <div className="space-y-2" data-testid="hit-fire">
+              {hitNo > 0 && <p className="text-sm text-accent">{t("This attack is being worked out hit by hit; its rolls stay until the last hit is applied.")}</p>}
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="label" htmlFor={`${uid}-mode`}>{t("Fire mode")}</label>
+                  <select id={`${uid}-mode`} className="input" value={mode.mode} disabled={hitNo > 0 || spent} onChange={(e) => { setFireMode(e.target.value as FireMode); setRoundsOverride(""); resetAttack(); }} data-testid="hit-mode">
+                    {modes.map((m) => <option key={m.mode} value={m.mode}>{t(FIRE_MODE_LABELS[m.mode])} ({t("{n} rounds", { n: m.rounds })})</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="label" htmlFor={`${uid}-rounds`}>{t("Rounds fired")}</label>
+                  <input id={`${uid}-rounds`} type="number" min={1} className="input" value={roundsOverride === "" ? String(mode.rounds) : roundsOverride} disabled={mode.mode === "single" || mode.mode === "burst" || hitNo > 0} onChange={(e) => { setRoundsOverride(e.target.value); setExtraRolls([]); }} data-testid="hit-rounds" />
+                </div>
+              </div>
+              {suppress && <p className="text-sm">{t("Suppressive fire: no damage roll. The targets in the area must take cover or test their nerve; the GM decides.")}</p>}
+              {multi && <p className="text-[0.8rem] text-muted">{t("Each bullet rolls on its own; every follow-up shot loses {n} % hit chance (recoil). At most {m} hits count.", { n: fmt(recoilOf(weapon)), m: settings.maxHits })}</p>}
+              {jamPct > 0 && (
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+                  <RollInput id={`${uid}-jam`} label={t("Jam check d100 (jams at {n} or less)", { n: jamPct })} value={jamRoll} onChange={setJamRoll} onRoll={() => setJamRoll(String(rollDie(100)))} sides="d100" testId="hit-jam" />
+                  {jamRoll !== "" && <p className={`pb-2 font-bold ${jammed ? "text-bad" : "text-good"}`} data-testid="hit-jam-verdict">{jammed ? t("Jammed!") : t("Fires")}</p>}
+                </div>
+              )}
+              {jammed && <p className="text-sm text-bad">{t("Ladehemmung: the gun does not fire this turn. Clearing it takes an action; the round stays in the magazine.")}</p>}
+            </div>
+          )}
           {useAttack && byRange && (
             <div className="space-y-3" data-testid="hit-range">
               <div className="grid grid-cols-2 gap-2">
@@ -391,7 +585,8 @@ export function HitCalculator({
                   </select>
                 </div>
               </div>
-              <RollInput id={`${uid}-a100`} label={t("Attack roll d100")} value={atk100} onChange={setAtk100} onRoll={() => setAtk100(String(rollDie(100)))} sides="d100" testId="hit-atk100" />
+              {!suppress && <RollInput id={`${uid}-a100`} label={multi ? t("Bullet 1: attack roll d100") : t("Attack roll d100")} value={atk100} onChange={setAtk100} onRoll={() => setAtk100(String(rollDie(100)))} sides="d100" testId="hit-atk100" />}
+              {multi && <BulletList shots={shots} extra={extraRolls} setExtra={setExtraRolls} sides={100} byRange />}
               <div className="border-l-2 border-accent/60 pl-3 text-sm">
                 {outOfRange ? (
                   <p className="text-bad">{t("Out of range: the weapon reaches {n}.", { n: fmt(rangeZones.at(-1)!.to) })}</p>
@@ -403,14 +598,15 @@ export function HitCalculator({
                   </>
                 )}
                 {blocked && <p className="text-bad">{t("Full hard cover: a direct attack can't hit. The attacker has to move, break the cover or attack indirectly.")}</p>}
-                {atk100 && rangeReady && <p className={hits ? "font-bold text-good" : "font-bold text-bad"} data-testid="hit-verdict">{hits ? t("Hit") : t("Miss")}</p>}
+                {atk100 && rangeReady && !multi && <p className={hits ? "font-bold text-good" : "font-bold text-bad"} data-testid="hit-verdict">{hits ? t("Hit") : t("Miss")}</p>}
+                {multi && shots.rolled && <p className={hitsCount ? "font-bold text-good" : "font-bold text-bad"} data-testid="hit-verdict">{t("{n} of {m} bullets hit", { n: hitsCount, m: rounds })}</p>}
               </div>
             </div>
           )}
           {useAttack && !byRange && (
             <>
               <div className="grid grid-cols-2 gap-2">
-                <RollInput id={`${uid}-d20`} label={t("Attack roll d20")} value={d20} onChange={setD20} onRoll={() => setD20(String(rollDie(20)))} sides="d20" testId="hit-d20" />
+                <RollInput id={`${uid}-d20`} label={multi ? t("Bullet 1: attack roll d20") : t("Attack roll d20")} value={d20} onChange={setD20} onRoll={() => setD20(String(rollDie(20)))} sides="d20" testId="hit-d20" />
                 <div><label className="label" htmlFor={`${uid}-acc`}>{t("Accuracy")}</label><input id={`${uid}-acc`} type="number" className="input" value={accuracy} onChange={(e) => setAccuracy(e.target.value)} /></div>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -428,7 +624,8 @@ export function HitCalculator({
                 <p className="font-mono" data-no-i18n>Effective Evade = {baseEvade} {coverEvade ? `+ ${coverEvade} ` : ""}{Number(evadeExtra) ? `${Number(evadeExtra) > 0 ? "+" : "−"} ${Math.abs(Number(evadeExtra))} ` : ""}= {effEvade}</p>
                 {d20 && <p className="font-mono" data-no-i18n>Attack Total = {d20} + {Number(accuracy) || 0} = {attackTotal} {attackTotal >= effEvade ? "≥" : "<"} {effEvade}</p>}
                 {blocked && <p className="text-bad">{t("Full hard cover: a direct attack can't hit. The attacker has to move, break the cover or attack indirectly.")}</p>}
-                {d20 && !blocked && <p className={hits ? "font-bold text-good" : "font-bold text-bad"} data-testid="hit-verdict">{hits ? t("Hit") : t("Miss")}{nat20 && ` · ${t("natural 20: critical candidate")}`}{nat1 && ` · ${t("natural 1: critical failure candidate")}`}</p>}
+                {multi && <BulletList shots={shots} extra={extraRolls} setExtra={setExtraRolls} sides={20} byRange={false} />}
+                {d20 && !blocked && !multi && <p className={hits ? "font-bold text-good" : "font-bold text-bad"} data-testid="hit-verdict">{hits ? t("Hit") : t("Miss")}{nat20 && ` · ${t("natural 20: critical candidate")}`}{nat1 && ` · ${t("natural 1: critical failure candidate")}`}</p>}
               </div>
             </>
           )}
@@ -437,6 +634,7 @@ export function HitCalculator({
         {/* zone */}
         <section className="card space-y-3">
           <h2 className="text-xl font-bold"><span className="num mr-2 inline">{stepNo()}</span>{t("Hit zone")}</h2>
+          {hitsCount > 1 && hits && <p className="font-head text-lg text-accent" data-testid="hit-of">{t("Hit {n} of {m}", { n: hitNo + 1, m: hitsCount })}</p>}
           <div className="grid grid-cols-2 gap-2">
             <RollInput id={`${uid}-d100`} label={t("Hit location d100")} value={d100} onChange={(v) => { setD100(v); setZonePick(""); setCovRolls({}); }} onRoll={() => { setD100(String(rollDie(100))); setZonePick(""); setCovRolls({}); }} sides="d100" testId="hit-d100" />
             <div>
@@ -493,8 +691,15 @@ export function HitCalculator({
           </div>
           {!result && (
             <p className="text-muted">
-              {useAttack && attackRolled && !hits ? t("The attack missed: no damage.") : t("Fill in the hit zone and the raw damage (or press Roll everything) to see the steps.")}
+              {noAmmo ? t("The gun can't fire.") : jammed ? t("The gun jammed: no damage.") : suppress ? t("Suppressive fire: no damage roll.") : useAttack && attackRolled && !hits ? t("The attack missed: no damage.") : t("Fill in the hit zone and the raw damage (or press Roll everything) to see the steps.")}
             </p>
+          )}
+          {!result && gun && hitNo === 0 && (jammed || suppress || (useAttack && attackRolled && hitsCount === 0 && !noAmmo)) && (
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" className="btn" onClick={recordNoHit} disabled={saving} data-testid="record-shots">
+                {saving ? t("Saving…") : fromMag && !jammed ? t("Record it (−{n} rounds)", { n: rounds }) : t("Record it in the hit log")}
+              </button>
+            </div>
           )}
           {result && (
             <ol className="space-y-1.5">
@@ -538,6 +743,26 @@ export function HitCalculator({
                   {crit && <p className="mt-1">{critRoll}: {t(crit.text)}</p>}
                 </div>
               )}
+              {fx.length > 0 && (
+                <div className="mt-2 space-y-1 border border-crimson/40 p-3" data-testid="hit-ammo-effects">
+                  <p className="font-bold">{t("Ammunition effects")}: {ammoEntry?.name}</p>
+                  {fx.includes("fragmentation") && (
+                    <p>{t("Fragmentation: local injury check from {n} damage", { n: Math.ceil(ZONE_INFO[zone].threshold / 2) })} → <b className={result.final >= Math.ceil(ZONE_INFO[zone].threshold / 2) ? "text-bad" : "text-good"}>{result.final >= Math.ceil(ZONE_INFO[zone].threshold / 2) ? t("Yes: {hint}", { hint: t(ZONE_INFO[zone].hint) }) : t("No")}</b></p>
+                  )}
+                  {fx.includes("bleeding") && result.final > 0 && <p>{t("Bleeding: the wound bleeds one step more (filled in when you record the injury).")}</p>}
+                  {fx.includes("incendiary") && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>{t("Incendiary: ignition check d100, 25 or less sets the target on fire.")}</span>
+                      <input aria-label={t("Ignition check d100")} type="number" className="input w-20 py-1" value={ignite} onChange={(e) => setIgnite(e.target.value)} />
+                      <button type="button" className="btn-ghost px-2" onClick={() => setIgnite(String(rollDie(100)))}>🎲</button>
+                      {ignite !== "" && <b className={Number(ignite) <= 25 ? "text-bad" : "text-good"}>{Number(ignite) <= 25 ? t("Burning!") : t("No fire")}</b>}
+                    </div>
+                  )}
+                  {fx.includes("subsonic") && <p className="text-muted">{t(AMMO_EFFECT_INFO.subsonic.text)}</p>}
+                  {fx.includes("armour_piercing") && <p className="text-muted">{t(AMMO_EFFECT_INFO.armour_piercing.text)}</p>}
+                  {fx.includes("payload") && <p>{t("Special payload")}: {aprof?.payload || "—"}</p>}
+                </div>
+              )}
               <p className="text-[0.85rem] text-muted">{t("These are prompts for the GM, not a diagnosis: the GM decides the actual injury.")}</p>
             </div>
 
@@ -570,7 +795,9 @@ export function HitCalculator({
             <div className="flex flex-wrap items-center gap-3 border-t border-line/10 pt-3">
               <button type="button" className="btn" onClick={apply} disabled={saving || needCovRoll.length > 0} data-testid="apply-hit">
                 {saving ? t("Saving…") : ch ? t("Apply to {name}", { name: ch.name }) : t("Write it in the hit log")}
+                {hitsCount > 1 ? ` (${hitNo + 1}/${hitsCount})` : ""}
               </button>
+              {fromMag && !spent && <p className="text-sm text-muted" data-testid="spend-note">{t("Takes {n} rounds out of the magazine.", { n: rounds })}</p>}
               {ch && <p className="text-sm text-muted">{t("Lowers HP and armour condition, adds the injury and logs every step.")}</p>}
             </div>
           </section>

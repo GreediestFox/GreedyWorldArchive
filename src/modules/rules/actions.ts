@@ -13,6 +13,8 @@ import { cleanEntryInput, KIND_SET, newId, type RuleKind } from "./types";
 /** The dcs column (0015) missing, or the material kind refused. */
 const needs0015 = (e: { code?: string; message?: string }, kind?: string) =>
   ((e.code === "PGRST204" || e.code === "42703") && /dcs/.test(e.message ?? "")) || (e.code === "23514" && kind === "material");
+/** The ammo kind (0017) refused. */
+const needs0017 = (e: { code?: string }, kind?: string) => e.code === "23514" && kind === "ammo";
 const needs0014 = (e: { code?: string; message?: string }) =>
   e.code === "PGRST204" || e.code === "42703" || (e.code === "23514" && /kind/.test(e.message ?? ""));
 
@@ -42,6 +44,7 @@ export async function createEntry(campaignId: string, _prev: FormState, formData
     .select("id")
     .single();
   if (error) {
+    if (needs0017(error, kind)) return { error: t("The database update 0017 has not been run yet.") };
     if (needs0015(error, kind)) return { error: t("The database update 0015 has not been run yet.") };
     if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
     return { error: error.code === "23505" ? t("That reference name is already taken.") : error.message };
@@ -68,6 +71,7 @@ export async function saveEntry(
     .eq("campaign_id", campaignId)
     .select("id");
   if (error) {
+    if (needs0017(error, clean.kind)) return { error: t("The database update 0017 has not been run yet.") };
     if (needs0015(error, clean.kind)) return { error: t("The database update 0015 has not been run yet.") };
     if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
     return { error: error.code === "23505" ? t("That reference name is already taken.") : error.message };
@@ -160,6 +164,7 @@ export async function quickCreate(campaignId: string, input: Record<string, unkn
     .select("id")
     .single();
   if (error) {
+    if (needs0017(error, kind)) return { error: t("The database update 0017 has not been run yet.") };
     if (needs0015(error, kind)) return { error: t("The database update 0015 has not been run yet.") };
     if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
     if (error.code === "42501") return { error: t("Only the GM can change the rules.") };
@@ -199,6 +204,7 @@ export async function quickCreateMany(
   if (!rows.length) return { added: 0 };
   const { error } = await supabase.from("rule_entries").insert(rows);
   if (error) {
+    if (needs0017(error, kind)) return { error: t("The database update 0017 has not been run yet.") };
     if (needs0015(error, kind)) return { error: t("The database update 0015 has not been run yet.") };
     if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
     return { error: error.code === "42501" ? t("Only the GM can change the rules.") : error.message };

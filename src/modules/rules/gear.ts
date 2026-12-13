@@ -56,10 +56,15 @@ export type Owned = {
   fx?: RuleEffect[];
   /** Weapons: fitted mods. */
   mods?: Partial<Record<ModSlot, FittedMod>>;
+  /** Guns with a calibre: the ammunition loaded and the rounds left in the magazine (EP01 ballistics). */
+  mag?: Magazine;
 };
 
+/** What a gun has loaded: an ammunition entry and the rounds left. */
+export type Magazine = { entryId: string; n: number };
+
 /** Kinds that weigh something and have a place. */
-export const GEAR_KINDS = new Set(["weapon", "armor", "item"]);
+export const GEAR_KINDS = new Set(["weapon", "armor", "item", "ammo"]);
 export const GEAR_PLACES: GearPlace[] = ["worn", "hands", "pack"];
 export const defaultPlace = (kind: string): GearPlace => (kind === "armor" ? "worn" : kind === "weapon" ? "hands" : "pack");
 
@@ -162,6 +167,7 @@ export function pieceWeight(o: Owned, byId: Map<string, E>): number {
   const qty = o.qty === undefined ? 1 : Math.max(0, num(o.qty));
   let w = weightOf(e);
   for (const m of Object.values(o.mods ?? {})) if (m) w += weightOf(byId.get(m.entryId));
+  if (o.mag && o.mag.n > 0) w += weightOf(byId.get(o.mag.entryId)) * o.mag.n;
   return Math.round(w * qty * 1000) / 1000;
 }
 

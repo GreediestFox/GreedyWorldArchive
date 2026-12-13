@@ -132,3 +132,80 @@ import { hitChance, makeZones, rangeOf, zoneAt, cleanDcs as cleanW, cleanSetting
   eq(w.zones.map((x) => x.to).join(","), "6,12", "zones sorted, empty dropped");
   eq(cleanS({}).attack, "range", "default attack is the d100 by range"); eq(cleanS({ attack: "d20" }).attack, "d20", "old d20 mode kept");
 }
+
+// ---------------------------------------------------------------------------
+// EP01 Ballistic Weapon & Ammunition System
+// ---------------------------------------------------------------------------
+import { ammoProfile, catalog, cleanDcs as cleanB } from "@/modules/damage/dcs";
+import { ammoFits, calibers, cleanMag, isBallistic, reload, spend, unload } from "@/modules/rules/ammo";
+import { fireModes, jamChance, resolveBullets, simulate } from "@/modules/damage/ballistics";
+import { pieceWeight } from "@/modules/rules/gear";
+{
+  // 10.1: same rifle, two ammunition types, vest AR 8 / CON 100 / RES 0.20
+  let b = resolveHit(hit({ raw: 18, pen: 0.25, penFlat: 1 }));
+  eq(b.effectiveAr, 5, "10.1 standard: AR_eff 8 × .75 − 1 = 5"); eq(b.final, 10, "10.1 standard: 10");
+  b = resolveHit(hit({ raw: 13, pen: 0.45, penFlat: 3 }));
+  eq(Math.round(b.effectiveAr * 100) / 100, 1.4, "10.1 AP: AR_eff 1.4"); eq(b.final, 9, "10.1 AP: 9.28 → 9");
+  // 10.3: unarmoured, 18 → HP 32
+  b = resolveHit(hit({ raw: 18, items: [] }));
+  eq(b.hpAfter, 32, "10.3 unarmoured: HP 50 → 32");
+
+  const E = (id: string, kind: string, data: Record<string, string | number>, dcs: Record<string, unknown> = {}) => ({ id, kind, name: id, ref: id, data, dcs });
+  const rifle = E("rifle", "weapon", { caliber: "Gewehr", magazine: 30, damage: "9d9" }, cleanB("weapon", { modes: { burst: 3, auto: 10 }, reliability: 97 }));
+  const pistol = E("pistol", "weapon", { caliber: "Pistole / 9 mm" });
+  const knife = E("knife", "weapon", { damage: "1d6" });
+  const std = E("std", "ammo", { caliber: "gewehr", damage: "3d8", damage_type: "Ballistisch" }, cleanB("ammo", { pen: 25, penFlat: 1, effects: ["bleeding", "nonsense"] }));
+  const buck = E("buck", "ammo", { caliber: "Schrot", damage: "4W8" }, cleanB("ammo", { bands: [{ to: 25, dice: "3W8" }, { to: 10, dice: "4W8" }, { to: 5, dice: "bad" }] }));
+  const p9 = E("p9", "ammo", { caliber: "9 mm", damage: "2d6", weight: 0.01 });
+  eq(calibers(pistol).join("|"), "Pistole|9 mm", "two calibres split on /");
+  eq(calibers({ data: { caliber: "5,56" } }).join("|"), "5,56", "decimal comma is not a split");
+  eq(isBallistic(rifle), true, "a weapon with a calibre is a gun"); eq(isBallistic(knife), false, "a knife is not");
+  eq(ammoFits(rifle, std), true, "calibre matches any case"); eq(ammoFits(rifle, p9), false, "wrong calibre refused"); eq(ammoFits(pistol, p9), true, "second calibre fits");
+  eq((cleanB("ammo", { effects: ["bleeding", "nonsense"] }) as { effects: string[] }).effects.join(), "bleeding", "unknown effects dropped");
+  const cat = catalog([rifle, std, buck, p9, E("Ballistisch", "damage", {})]);
+  eq(cat.ammo.length, 3, "catalog has the ammunition");
+  const sp = ammoProfile(std, cat);
+  eq(sp.dice, "3d8", "damage from the ammunition, not the gun's 9d9"); eq(sp.pen, 0.25, "P 25 % from the ammunition"); eq(sp.penFlat, 1, "P_flat 1");
+  eq(ammoProfile(buck, cat, 3).dice, "4W8", "buckshot close 4d8"); eq(ammoProfile(buck, cat, 20).dice, "3W8", "medium 3d8");
+  eq(ammoProfile(buck, cat, 99).dice, "3W8", "beyond the last band: its dice"); eq(ammoProfile(buck, cat, null).dice, "4W8", "no distance: base dice");
+  eq(fireModes(rifle).map((m) => `${m.mode}:${m.rounds}`).join(","), "single:1,burst:3,auto:10", "rifle fire modes");
+  eq(fireModes(knife).map((m) => m.mode).join(), "single", "melee: single only");
+
+  // Inventory: load, top up, switch, unload, fire
+  const byId = new Map([rifle, std, p9, E("std2", "ammo", { caliber: "Gewehr", damage: "2d10" })].map((e) => [e.id, e]));
+  let inv: any[] = [{ entryId: "rifle", uid: "g1", slot: "hand_r" }, { entryId: "std", uid: "a1", qty: 20 }, { entryId: "std", uid: "a2", qty: 25 }, { entryId: "std2", uid: "a3", qty: 5 }];
+  inv = reload(inv, "g1", "std", byId).owned;
+  eq(inv.find((o) => o.uid === "g1").mag.n, 30, "load fills to the magazine size");
+  eq(inv.filter((o) => o.entryId === "std").reduce((a, o) => a + (o.qty ?? 1), 0), 15, "45 − 30 = 15 left in the inventory");
+  eq(inv.some((o) => o.uid === "a1"), false, "an emptied stack goes");
+  inv = spend(inv, "g1", 3); eq(inv.find((o) => o.uid === "g1").mag.n, 27, "a burst takes 3");
+  inv = reload(inv, "g1", "std", byId).owned; eq(inv.find((o) => o.uid === "g1").mag.n, 30, "top up to 30");
+  eq(inv.filter((o) => o.entryId === "std").reduce((a, o) => a + (o.qty ?? 1), 0), 12, "top up took 3");
+  inv = reload(inv, "g1", "std2", byId).owned;
+  eq(inv.find((o) => o.uid === "g1").mag.entryId, "std2", "switching ammunition"); eq(inv.find((o) => o.uid === "g1").mag.n, 5, "only 5 of the other kind");
+  eq(inv.filter((o) => o.entryId === "std").reduce((a, o) => a + (o.qty ?? 1), 0), 42, "the old rounds went back (12 + 30)");
+  eq(reload(inv, "g1", "p9", byId).error, "fit", "incompatible ammunition is refused");
+  inv = unload(inv, "g1"); eq(inv.find((o) => o.uid === "g1").mag, undefined, "unloaded");
+  eq(inv.filter((o) => o.entryId === "std2").reduce((a, o) => a + (o.qty ?? 1), 0), 5, "unloaded rounds back in the inventory");
+  eq(spend([{ entryId: "rifle", uid: "g", mag: { entryId: "std", n: 2 } }], "g", 10)[0]!.mag!.n, 0, "never below 0");
+  eq(cleanMag(rifle, { entryId: "std", n: 99 }, byId)?.n, 30, "magazine capped at its size");
+  eq(cleanMag(rifle, { entryId: "p9", n: 5 }, byId), undefined, "wrong ammunition can't be saved");
+  eq(pieceWeight({ entryId: "pistol", uid: "x", mag: { entryId: "p9", n: 10 } }, new Map([["pistol", pistol], ["p9", p9]]) as any), 0.1, "loaded rounds weigh");
+
+  // Bullets: one d100 each, recoil 10 per follow-up shot, at most maxHits
+  let s = resolveBullets({ attack: "range", rolls: [50, 50, 50], maxHits: 5, recoil: 10, zoneChance: 90, dodge: 30 });
+  eq(s.bullets.map((x) => x.chance).join(","), "63,56,49", "chances 90/80/70 × 0.7");
+  eq(s.hits, 2, "50 hits 63 and 56, not 49");
+  s = resolveBullets({ attack: "range", rolls: [1, 1, 1, 1], maxHits: 2, recoil: 0, zoneChance: 90, dodge: 0 });
+  eq(s.hits, 2, "hits capped at the maximum"); eq(s.bullets[3]!.capped, true, "the rest marked capped");
+  s = resolveBullets({ attack: "d20", rolls: [12, 12], maxHits: 5, recoil: 10, accuracy: 2, evade: 13 });
+  eq(s.bullets.map((x) => x.total).join(","), "14,12", "d20: −2 per follow-up shot (recoil 10 / 5)"); eq(s.hits, 1, "d20 second bullet misses");
+  eq(jamChance(rifle, null), 3, "jam 100 − 97 = 3 %"); eq(jamChance(rifle, 60), 7, "60 % condition adds 4 %"); eq(jamChance(knife, 10), 0, "no jams for melee");
+  eq(cleanS({}).maxHits, 5, "default 5 hits per burst"); eq(cleanS({}).jam, true, "jamming on by default"); eq(cleanS({ jam: false }).jam, false, "jamming off");
+
+  // Simulator: no armour, always hits → final = raw, 3d8 averages 13.5
+  const out = simulate({ cat, settings: DEFAULT_SETTINGS, weapon: rifle, ammo: std, armor: [], distance: null, zoneChance: 100, dodge: 0, bonus: 0, hpMax: 50, trials: 20000 });
+  eq(out.hitPct, 100, "sim: no zones, 100 % chance");
+  eq(Math.abs(out.avgFinal - 13.5) < 0.3, true, `sim: 3d8 average ≈ 13.5 (${out.avgFinal})`);
+  eq(out.zeroPct, 0, "sim: unarmoured never 0");
+}

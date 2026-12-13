@@ -77,7 +77,7 @@ export function CharacterRulesEditor({
     if (e && GEAR_KINDS.has(e.kind)) {
       // Gear goes into the inventory as its own piece; an item already there just counts one more.
       setOwned((os) => {
-        const stack = e.kind === "item" ? os.find((o) => o.entryId === id && !o.slot && !o.name && !o.fx?.length) : undefined;
+        const stack = e.kind === "item" || e.kind === "ammo" ? os.find((o) => o.entryId === id && !o.slot && !o.name && !o.fx?.length) : undefined;
         return stack ? os.map((o) => (o === stack ? { ...o, qty: (o.qty ?? 1) + 1 } : o)) : [...os, { entryId: id, uid: newUid(), where: "pack" }];
       });
     } else setOwned((os) => (os.some((o) => o.entryId === id) ? os : [...os, { entryId: id }]));

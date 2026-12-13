@@ -30,6 +30,7 @@ async function Hub({ params }: PageProps<"/campaigns/[id]/damage">) {
         <div className="flex flex-wrap gap-2">
           {isGm && <Link href={`${base}/hit`} className="btn">{t("Register a hit")}</Link>}
           <Link href={`${base}/formulas`} className="btn-ghost">{t("Formula sheet")}</Link>
+          <Link href={`${base}/balance`} className="btn-ghost">{t("Balance tester")}</Link>
           <Link href={`/campaigns/${id}/rules?tag=EP01`} className="btn-ghost">{t("Armour and weapons in the rules")}</Link>
         </div>
       </section>

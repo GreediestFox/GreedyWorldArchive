@@ -19,6 +19,7 @@ export async function DamagePanel({ ctx, number }: { ctx: CampaignContext; numbe
       <div className="flex flex-wrap gap-2">
         <Link href={`${base}/hit`} className="btn">{t("Register a hit")}</Link>
         <Link href={`${base}/formulas`} className="btn-ghost">{t("Formula sheet")}</Link>
+        <Link href={`${base}/balance`} className="btn-ghost">{t("Balance tester")}</Link>
         <Link href={base} className="btn-ghost">{t("Everyone's condition")}</Link>
       </div>
       {characters.length > 0 && (

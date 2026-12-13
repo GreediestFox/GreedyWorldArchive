@@ -5,7 +5,8 @@ import { entriesForLayout, loadEntries } from "@/modules/rules/data";
 import { computeSheet } from "@/modules/rules/engine";
 import type { RuleEntry } from "@/modules/rules/types";
 import { handlingFor, type Handling } from "@/modules/rules/weapons";
-import { normalizeGear } from "@/modules/rules/gear";
+import { durabilityOf, normalizeGear, type Magazine } from "@/modules/rules/gear";
+import { isBallistic } from "@/modules/rules/ammo";
 import { cleanLayout, type SheetTemplate } from "@/modules/characters/templates";
 import {
   catalog, cleanSettings, cleanState, DODGE_PCT_NAMES, dodgeChance, EMPTY_STATE, gearMods, HP_MAX_NAMES, MIND_MAX_NAMES, MOD_NAMES, modBaseNames, readMods,
@@ -32,6 +33,8 @@ export type DcsCharacter = {
   mods: DcsMods;
   /** Per armour entry id: its own modifiers from tag bonuses (equipped armour with a tag a perk boosts). */
   armorMods: Record<string, DcsMods>;
+  /** Guns (weapons with a calibre), per weapon entry id: the piece used (in the hands, else the first), its magazine and condition %. */
+  guns: Record<string, { uid: string; mag: Magazine | null; cond: number | null }>;
   /** Attack bonus per weapon entry id: [Treffsicherheit] + the weapon's Fertigkeit. */
   handling: Record<string, Handling>;
   /** Suggested Evade parts from the sheet, when it has them. */
@@ -116,6 +119,11 @@ export async function loadDcs(supabase: SupabaseClient, campaignId: string, opts
           .map((e) => [e.id, gearMods(result.gearBonuses(e), typeNames)] as const)
           .filter((x): x is [string, DcsMods] => !!x[1]),
       ),
+      guns: Object.fromEntries(entries.filter((e) => isBallistic(e)).flatMap((e) => {
+        const pieces = owned.filter((o) => o.entryId === e.id && o.uid);
+        const piece = pieces.find((o) => o.slot) ?? pieces[0];
+        return piece ? [[e.id, { uid: piece.uid!, mag: piece.mag ?? null, cond: durabilityOf(piece, e)?.pct ?? null }] as const] : [];
+      })),
       handling: Object.fromEntries(entries.filter((e) => e.kind === "weapon").map((e) => {
         // The piece in the hands (else any piece) brings its mods' bonuses.
         const pieces = owned.filter((o) => o.entryId === e.id);

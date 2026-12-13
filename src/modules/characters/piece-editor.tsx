@@ -18,6 +18,7 @@ import {
 } from "@/modules/rules/gear";
 import { CHOICE_LABELS, effectText, newId, RULE_KINDS, type RuleEffect, type RuleEntry } from "@/modules/rules/types";
 import { handlingFor } from "@/modules/rules/weapons";
+import { ammoFits, ammoInPack, calibers, isBallistic, magazineSize, reload, spend, unload } from "@/modules/rules/ammo";
 import { DurabilityBar, Glyph, ItemTile } from "./gear-ui";
 import { Dialog } from "./inventory";
 import { saveCharacterRules } from "./rules-actions";
@@ -119,6 +120,20 @@ export function PieceEditor({
     }));
   }
 
+  const gun = isBallistic(e);
+  const mag = piece.mag;
+  const magAmmo = mag ? byId.get(mag.entryId) : undefined;
+  const cap = magazineSize(e);
+  /** Ammunition in the inventory this gun can load, one line per entry. */
+  const loadable = gun
+    ? [...new Set(owned.filter((o) => !o.slot && ammoFits(e, byId.get(o.entryId))).map((o) => o.entryId))].map((aid) => ({ entry: byId.get(aid)!, n: ammoInPack(owned, aid) }))
+    : [];
+  function doReload(ammoId: string) {
+    const r = reload(owned, uid, ammoId, byId);
+    if (r.error) { setMsg({ error: r.error === "fit" ? t("This ammunition does not fit this gun.") : t("No rounds of it in the inventory.") }); return; }
+    commit(r.owned);
+  }
+
   const d = durabilityOf(piece, e);
   const isWeapon = e.kind === "weapon";
   const h = isWeapon ? handlingFor(e, result, true, { o: piece, byId }) : null;
@@ -127,7 +142,29 @@ export function PieceEditor({
   const fx = pieceEffects(piece, byId);
   const packMods = (slot: ModSlot) => owned.filter((o) => !o.slot && o.uid && entrySlot(byId.get(o.entryId)) === slot);
 
+  const magButton = () => (
+    <button
+      type="button"
+      disabled={!canEdit}
+      onClick={() => setPick("ammo")}
+      className={`group flex w-28 flex-col items-center gap-1 border p-2 ${magAmmo ? "border-crimson/70 bg-panel" : "border-dashed border-line/25 bg-shade/30"} hover:border-accent`}
+      data-testid="magazine"
+    >
+      {magAmmo ? (
+        <ItemTile name={magAmmo.name} icon={iconOf(magAmmo)} pct={null} size="size-14" />
+      ) : (
+        <span className="grid size-14 place-items-center text-muted/60 group-hover:text-accent"><Glyph name="ammo" className="size-8" /></span>
+      )}
+      <span className="font-sc text-[0.75rem] tracking-wide text-muted">{t("Magazine")}</span>
+      <span className={`w-full truncate text-center font-head text-[0.95rem] ${mag && mag.n === 0 ? "text-bad" : ""}`} data-testid="magazine-count" data-no-i18n>
+        {mag ? `${mag.n}${cap ? ` / ${cap}` : ""}` : t("empty")}
+      </span>
+      <span className="w-full truncate text-center text-[0.75rem] text-muted">{magAmmo ? magAmmo.name : calibers(e).join(" / ")}</span>
+    </button>
+  );
+
   const modButton = (slot: ModSlot) => {
+    if (slot === "ammo" && gun) return magButton();
     const m = piece.mods?.[slot];
     const me = m ? byId.get(m.entryId) : undefined;
     return (
@@ -192,8 +229,8 @@ export function PieceEditor({
               <dd className="text-muted" data-no-i18n>{signed(bare.bonus)}</dd>
               <dd className={h.bonus !== bare.bonus ? "font-bold text-accent" : ""} data-no-i18n>{signed(h.bonus)}</dd>
               <dt className="text-muted">{t("Damage")}</dt>
-              <dd className="text-muted" data-no-i18n>{String(e.data?.damage ?? "—")}{bare.damage ? ` ${signed(bare.damage)}` : ""}</dd>
-              <dd className={h.damage !== bare.damage ? "font-bold text-accent" : ""} data-no-i18n>{String(e.data?.damage ?? "—")}{h.damage ? ` ${signed(h.damage)}` : ""}</dd>
+              <dd className="text-muted" data-no-i18n>{gun ? String(magAmmo?.data?.damage ?? "—") : String(e.data?.damage ?? "—")}{bare.damage ? ` ${signed(bare.damage)}` : ""}</dd>
+              <dd className={h.damage !== bare.damage ? "font-bold text-accent" : ""} data-no-i18n>{gun ? String(magAmmo?.data?.damage ?? "—") : String(e.data?.damage ?? "—")}{h.damage ? ` ${signed(h.damage)}` : ""}</dd>
               <dt className="text-muted">{t("Weight")}</dt>
               <dd className="text-muted" data-no-i18n>{fmt(Number(e.data?.weight ?? 0) || 0)} kg</dd>
               <dd data-no-i18n>{fmt(pieceWeight({ ...piece, qty: 1 }, byId))} kg</dd>
@@ -262,7 +299,48 @@ export function PieceEditor({
         {msg?.error && <span className="text-sm text-bad">{msg.error}</span>}
       </div>
 
-      {pick && (
+      {pick === "ammo" && gun && (
+        <Dialog onClose={() => setPick(null)} title={t("Magazine")}>
+          <div className="space-y-3" data-testid="magazine-panel">
+            <p className="text-sm text-muted">{t("Calibre")}: <b data-no-i18n>{calibers(e).join(" / ")}</b>{cap ? <> · {t("Magazine size")} <b data-no-i18n>{cap}</b></> : null}</p>
+            {mag && magAmmo ? (
+              <div className="flex flex-wrap items-center gap-2 border-b border-line/10 pb-2">
+                <span className="w-full"><b className="font-head">{magAmmo.name}</b> <span data-no-i18n>· {mag.n}{cap ? ` / ${cap}` : ""}</span></span>
+                <button type="button" className="btn-ghost" disabled={mag.n <= 0} onClick={() => commit(spend(owned, uid, 1))} data-testid="mag-shoot">{t("Fire one (−1)")}</button>
+                <button type="button" className="btn-ghost" onClick={() => { commit(unload(owned, uid)); setPick(null); }} data-testid="mag-unload">{t("Unload")}</button>
+              </div>
+            ) : (
+              <p className="text-sm text-bad">{t("Nothing loaded: this gun can't fire.")}</p>
+            )}
+            {loadable.length === 0 ? (
+              <p className="text-sm text-muted">{t("No fitting ammunition in the inventory ({cal}).", { cal: calibers(e).join(" / ") })}</p>
+            ) : (
+              <ul className="space-y-1">
+                {loadable.map(({ entry: a, n }) => (
+                  <li key={a.id}>
+                    <button type="button" className="flex w-full items-center gap-2 border border-transparent p-1 text-left hover:border-crimson" onClick={() => doReload(a.id)} data-testid="mag-load">
+                      <ItemTile name={a.name} icon={iconOf(a)} pct={null} qty={n} size="size-10" />
+                      <span className="min-w-0 flex-1">
+                        <b className="font-head">{a.name}</b>
+                        <span className="block font-mono text-[0.8rem] text-muted" data-no-i18n>{String(a.data?.damage ?? "")}{a.data?.caliber ? ` · ${a.data.caliber}` : ""}</span>
+                      </span>
+                      <span className="btn-ghost px-2 py-0.5 text-sm">{mag?.entryId === a.id ? t("Reload") : mag ? t("Switch to this") : t("Load")}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {piece.mods?.ammo && (
+              <div className="flex items-center gap-2 border-t border-line/10 pt-2 text-sm">
+                <span className="min-w-0 flex-1">{t("Old ammo mod")}: {byId.get(piece.mods.ammo.entryId)?.name}</span>
+                <button type="button" className="btn-ghost" onClick={() => takeOff("ammo")}>{t("Take off")}</button>
+              </div>
+            )}
+          </div>
+        </Dialog>
+      )}
+
+      {pick && !(pick === "ammo" && gun) && (
         <Dialog onClose={() => setPick(null)} title={t(MOD_LABELS[pick])}>
           {piece.mods?.[pick] && (
             <div className="flex items-center gap-2 border-b border-line/10 pb-2">
