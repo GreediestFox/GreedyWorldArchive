@@ -14,6 +14,8 @@ import { RuleCard } from "./rule-card";
 import { DcsFields } from "@/modules/damage/dcs-fields";
 import { CHOICE_LABELS, DCS_KINDS, hasTag, KIND_FIELDS, RULE_KINDS, newId, type RuleEffect, type RuleEntry, type RuleKind, type RuleMilestone, type RuleReq } from "./types";
 
+type BlockId = "effects" | "progression" | "reqs" | "unlocks" | "dcs" | "formula" | "requires" | "desc";
+
 type Draft = Omit<RuleEntry, "campaign_id" | "created_at" | "updated_at" | "sort"> & { full_desc: string; tagsText: string };
 
 /**
@@ -51,6 +53,9 @@ export function EntryEditor({
   const [uploading, setUploading] = useState(false);
   const [tryValue, setTryValue] = useState<number | null>(null);
   const [testOwned, setTestOwned] = useState<string[]>([]);
+  const [opened, setOpened] = useState<BlockId[]>([]);
+  const [dropOver, setDropOver] = useState(false);
+  const [refOpen, setRefOpen] = useState(false);
 
   const set = (patch: Partial<Draft>) => { setD((x) => ({ ...x, ...patch })); setMsg(null); };
   const kindInfo = RULE_KINDS.find((k) => k.kind === d.kind)!;
@@ -125,6 +130,44 @@ export function EntryEditor({
   const shownValue = tryValue ?? me?.value ?? 0;
   const unlockName = (id: string) => others.find((o) => o.id === id)?.name ?? null;
 
+  // --- building blocks: only the parts an entry uses are shown ------------
+  const valueKind = d.kind === "skill" || d.kind === "attribute";
+  const BLOCKS: { id: BlockId; title: string; hint: string; can: boolean; has: boolean; clear: Partial<Draft> }[] = [
+    { id: "effects", title: t("Bonuses and penalties"), hint: t("+5 Revolver, +2 for weapons with a tag…"), can: true, has: d.effects.length > 0, clear: { effects: [] } },
+    { id: "progression", title: t("Progression"), hint: t("Steps on the skill's bar"), can: d.kind === "skill", has: d.milestones.length > 0, clear: { milestones: [] } },
+    { id: "reqs", title: t("Requirements"), hint: t("e.g. Revolver 15 before it can be picked"), can: d.kind === "perk", has: d.reqs.length > 0, clear: { reqs: [] } },
+    { id: "unlocks", title: t("Unlocks"), hint: t("Entries a character gets with it"), can: !valueKind, has: d.unlocks.length > 0, clear: { unlocks: [] } },
+    { id: "dcs", title: t("Armour and damage values (EP01)"), hint: t("Layers, coverage, penetration, resistances"), can: DCS_KINDS.has(d.kind), has: Object.keys(d.dcs ?? {}).length > 0, clear: { dcs: {} } },
+    { id: "formula", title: t("Value (formula)"), hint: t("A number or formula for this entry"), can: !valueKind, has: !!d.formula, clear: { formula: "" } },
+    { id: "requires", title: t("Condition"), hint: t("Only works while…"), can: true, has: !!d.requires, clear: { requires: "" } },
+    { id: "desc", title: t("Full description"), hint: t("Long text, GM-only unless shared"), can: true, has: !!d.full_desc, clear: { full_desc: "", full_public: false } },
+  ];
+  const isOpen = (id: BlockId) => { const b = BLOCKS.find((x) => x.id === id)!; return b.can && (b.has || opened.includes(id)); };
+  const addBlock = (id: BlockId) => {
+    setOpened((xs) => (xs.includes(id) ? xs : [...xs, id]));
+    // Scroll the new block into view once it is drawn.
+    setTimeout(() => document.querySelector(`[data-block="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  };
+  const removeBlock = (id: BlockId) => {
+    const b = BLOCKS.find((x) => x.id === id)!;
+    if (b.has && !window.confirm(t("Remove {name} and what is in it?", { name: b.title }))) return;
+    setOpened((xs) => xs.filter((x) => x !== id));
+    if (b.has) set(b.clear);
+  };
+  const free = BLOCKS.filter((b) => b.can && !isOpen(b.id));
+  const shell = (id: BlockId, children: React.ReactNode, testId?: string) => {
+    const b = BLOCKS.find((x) => x.id === id)!;
+    return (
+      <section className="card space-y-3" data-block={id} data-testid={testId}>
+        <div className="flex items-start gap-2">
+          <h2 className="min-w-0 flex-1 text-2xl font-bold">{b.title}</h2>
+          <button type="button" className="btn-ghost btn-danger px-2 py-0.5 text-sm" onClick={() => removeBlock(id)} aria-label={t("Remove {name}", { name: b.title })} title={t("Remove {name}", { name: b.title })}>×</button>
+        </div>
+        {children}
+      </section>
+    );
+  };
+
   const OPS: { op: RuleEffect["op"]; label: string }[] = [
     { op: "+", label: "+ add" },
     { op: "-", label: "− take away" },
@@ -170,12 +213,23 @@ export function EntryEditor({
                   </select>
                 </div>
               </div>
-              <div>
-                <label className="label" htmlFor={`${uid}-ref`}>{t("Reference name")}</label>
-                <input id={`${uid}-ref`} className="input font-mono" value={d.ref} maxLength={80} onChange={(e) => set({ ref: e.target.value })} data-testid="ref-input" />
-                <p className="mt-1 text-[0.85rem] text-muted">
-                  {t("Formulas use it as")} <code className="font-mono text-accent">[{d.ref || d.name}]</code>. {t("Renaming it breaks formulas that use the old name.")}
+              {refOpen || d.ref !== d.name ? (
+                <div>
+                  <label className="label" htmlFor={`${uid}-ref`}>{t("Reference name")}</label>
+                  <input id={`${uid}-ref`} className="input font-mono" value={d.ref} maxLength={80} onChange={(e) => set({ ref: e.target.value })} data-testid="ref-input" />
+                  <p className="mt-1 text-[0.85rem] text-muted">
+                    {t("Formulas use it as")} <code className="font-mono text-accent">[{d.ref || d.name}]</code>. {t("Renaming it breaks formulas that use the old name.")}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-[0.85rem] text-muted">
+                  {t("Formulas use it as")} <code className="font-mono text-accent">[{d.ref || d.name}]</code>{" "}
+                  <button type="button" className="text-accent hover:underline" onClick={() => setRefOpen(true)} data-testid="ref-edit">{t("Change")}</button>
                 </p>
+              )}
+              <div>
+                <label className="label" htmlFor={`${uid}-short`}>{t("Short description (players see it)")}</label>
+                <textarea id={`${uid}-short`} className="input min-h-16" value={d.short_desc} maxLength={500} onChange={(e) => set({ short_desc: e.target.value })} />
               </div>
               <div>
                 <label className="label" htmlFor={`${uid}-tags`}>{t("Tags (comma between)")}</label>
@@ -194,82 +248,61 @@ export function EntryEditor({
                 })()}
                 <p className="mt-1 text-[0.85rem] text-muted">{t("Tags work like classes: perks can boost every attribute and skill, or every equipped weapon, armour and item, with a tag.")}</p>
               </div>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={d.hidden} onChange={(e) => set({ hidden: e.target.checked })} />
+                {t("Leave it off the players' list")}
+              </label>
               <p className="text-sm text-muted">{t(kindInfo.hint)}</p>
             </div>
           </div>
         </section>
 
-        {/* --- descriptions ---------------------------------------------- */}
-        <section className="card space-y-4">
-          <div>
-            <label className="label" htmlFor={`${uid}-short`}>{t("Short description (players see it)")}</label>
-            <textarea id={`${uid}-short`} className="input min-h-20" value={d.short_desc} maxLength={500} onChange={(e) => set({ short_desc: e.target.value })} />
-            <p className="text-right text-[0.8rem] text-muted">{d.short_desc.length} / 500</p>
-          </div>
-          <div>
-            <label className="label" htmlFor={`${uid}-full`}>{t("Full description")}</label>
-            <textarea id={`${uid}-full`} className="input min-h-48" value={d.full_desc} maxLength={20000} onChange={(e) => set({ full_desc: e.target.value })} />
-          </div>
-          <div className="flex flex-wrap gap-x-6 gap-y-2">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={d.full_public} onChange={(e) => set({ full_public: e.target.checked })} />
-              {t("Players can read the full description too")}
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={d.hidden} onChange={(e) => set({ hidden: e.target.checked })} />
-              {t("Leave it off the players' list")}
-            </label>
-          </div>
-        </section>
-
         {/* --- values ---------------------------------------------------- */}
-        <section className="card space-y-4">
-          <h2 className="text-2xl font-bold">{t("Values")}</h2>
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_9rem]">
-            <FormulaInput
-              label={d.kind === "skill" || d.kind === "attribute" ? t("Starting value (formula)") : t("Value (formula, optional)")}
-              value={d.formula}
-              onChange={(v) => set({ formula: v })}
-              names={names}
-              placeholder={"rounddown(([Dexterity] + [Strength Mod] - 10) / 2)"}
-              result={calcOf(d.formula)}
-              testId="formula-input"
-            />
-            {(d.kind === "skill" || d.kind === "attribute") && (
-              <div>
-                <label className="label" htmlFor={`${uid}-max`}>{t("Bar maximum")}</label>
-                <input id={`${uid}-max`} type="number" className="input" value={d.max_value ?? ""} onChange={(e) => set({ max_value: e.target.value === "" ? null : Number(e.target.value) })} />
+        {(valueKind || KIND_FIELDS[d.kind].length > 0) && (
+          <section className="card space-y-4" data-testid="values">
+            <h2 className="text-2xl font-bold">{t("Values")}</h2>
+            {valueKind && (
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_9rem]">
+                <FormulaInput
+                  label={t("Starting value (formula)")}
+                  value={d.formula}
+                  onChange={(v) => set({ formula: v })}
+                  names={names}
+                  placeholder={"rounddown(([Dexterity] + [Strength Mod] - 10) / 2)"}
+                  result={calcOf(d.formula)}
+                  testId="formula-input"
+                />
+                <div>
+                  <label className="label" htmlFor={`${uid}-max`}>{t("Bar maximum")}</label>
+                  <input id={`${uid}-max`} type="number" className="input" value={d.max_value ?? ""} onChange={(e) => set({ max_value: e.target.value === "" ? null : Number(e.target.value) })} />
+                </div>
               </div>
             )}
-          </div>
-          {KIND_FIELDS[d.kind].length > 0 && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {KIND_FIELDS[d.kind].map((f) => (
-                <div key={f.key}>
-                  <label className="label" htmlFor={`${uid}-k-${f.key}`}>{t(f.label)}</label>
-                  {f.type === "ref" ? (
-                    <select id={`${uid}-k-${f.key}`} className="input" value={String(d.data[f.key] ?? "")} onChange={(e) => set({ data: { ...d.data, [f.key]: e.target.value } })}>
-                      <option value="">—</option>
-                      {others.filter((o) => o.kind === f.refKind).map((o) => <option key={o.id} value={o.ref || o.name}>{o.name}</option>)}
-                    </select>
-                  ) : f.type === "choice" ? (
-                    <select id={`${uid}-k-${f.key}`} className="input" value={String(d.data[f.key] ?? "")} onChange={(e) => set({ data: { ...d.data, [f.key]: e.target.value } })}>
-                      {!f.options?.includes("") && <option value="">—</option>}
-                      {f.options?.map((o) => <option key={o} value={o}>{t(CHOICE_LABELS[o] ?? o)}</option>)}
-                    </select>
-                  ) : (
-                    <input
-                      id={`${uid}-k-${f.key}`}
-                      className="input"
-                      inputMode={f.type === "number" ? "decimal" : undefined}
-                      value={String(d.data[f.key] ?? "")}
-                      onChange={(e) => set({ data: { ...d.data, [f.key]: e.target.value } })}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+            {KIND_FIELDS[d.kind].length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {KIND_FIELDS[d.kind].map((f) => (
+                  <div key={f.key}>
+                    <label className="label" htmlFor={`${uid}-k-${f.key}`}>{t(f.label)}</label>
+                    {f.type === "ref" || f.type === "choice" ? (
+                      <select id={`${uid}-k-${f.key}`} className="input" value={String(d.data[f.key] ?? "")} onChange={(e) => set({ data: { ...d.data, [f.key]: e.target.value } })}>
+                        <option value="">—</option>
+                        {f.type === "ref"
+                          ? others.filter((o) => o.kind === f.refKind).map((o) => <option key={o.id} value={o.ref || o.name}>{o.name}</option>)
+                          : (f.options ?? []).filter(Boolean).map((o) => <option key={o} value={o}>{t(CHOICE_LABELS[o] ?? o)}</option>)}
+                      </select>
+                    ) : (
+                      <input
+                        id={`${uid}-k-${f.key}`}
+                        className="input"
+                        inputMode={f.type === "number" ? "decimal" : undefined}
+                        value={String(d.data[f.key] ?? "")}
+                        onChange={(e) => set({ data: { ...d.data, [f.key]: e.target.value } })}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           {d.kind === "attribute" && (
             <div className="space-y-1" data-testid="modifier">
               <FormulaInput
@@ -284,24 +317,53 @@ export function EntryEditor({
               <p className="text-[0.8rem] text-muted">{t("[Value] stands for the attribute. Formulas then use [{name} Mod].", { name: d.ref || d.name || "…" })}</p>
             </div>
           )}
+          </section>
+        )}
+
+        {/* --- full description, value, condition (blocks) --------------- */}
+        {isOpen("desc") && shell("desc", (
+          <>
+            <textarea id={`${uid}-full`} aria-label={t("Full description")} className="input min-h-48" value={d.full_desc} maxLength={20000} onChange={(e) => set({ full_desc: e.target.value })} />
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={d.full_public} onChange={(e) => set({ full_public: e.target.checked })} />
+              {t("Players can read the full description too")}
+            </label>
+          </>
+        ))}
+        {isOpen("formula") && shell("formula", (
           <FormulaInput
-            label={t("Only works while (condition, optional)")}
-            value={d.requires}
-            onChange={(v) => set({ requires: v })}
+            label={t("Value (formula, optional)")}
+            value={d.formula}
+            onChange={(v) => set({ formula: v })}
             names={names}
+            placeholder={"rounddown(([Dexterity] + [Strength Mod] - 10) / 2)"}
+            result={calcOf(d.formula)}
+            testId="formula-input"
+          />
+        ))}
+        {isOpen("requires") && shell("requires", (
+            <FormulaInput
+              label={t("Only works while (condition, optional)")}
+              value={d.requires}
+              onChange={(v) => set({ requires: v })}
+              names={names}
             placeholder={'[Revolver] >= 10 and has("Cowboy")'}
             compact
           />
-        </section>
+        ))}
 
-        {/* --- requirements (perks) -------------------------------------- */}
-        {DCS_KINDS.has(d.kind) && (
-          <DcsFields kind={d.kind} name={d.ref || d.name} value={d.dcs ?? {}} data={d.data} others={others} onChange={(dcs) => set({ dcs })} />
+        {/* --- EP01 values (block; the damage module draws its own card) - */}
+        {isOpen("dcs") && (
+          <div className="relative" data-block="dcs">
+            <button type="button" className="btn-ghost btn-danger absolute right-4 top-4 z-[1] px-2 py-0.5 text-sm" onClick={() => removeBlock("dcs")} aria-label={t("Remove {name}", { name: t("Armour and damage values (EP01)") })}>×</button>
+            <DcsFields kind={d.kind} name={d.ref || d.name} value={d.dcs ?? {}} data={d.data} others={others} onChange={(dcs) => set({ dcs })} />
+          </div>
         )}
 
-        {d.kind === "perk" && (
-          <section className="card space-y-3" data-testid="reqs">
-            <h2 className="text-2xl font-bold">{t("Requirements")}</h2>
+        {/* --- requirements (perks) -------------------------------------- */}
+
+        {isOpen("reqs") && shell("reqs", (
+          <>
             <p className="text-sm text-muted">{t("A player can only pick this perk once every value here is reached, e.g. Revolver 15 and Dexterity 13. The GM can always give it.")}</p>
             {d.reqs.map((r, i) => (
               <div key={r.id} className="flex flex-wrap items-end gap-2 border border-line/15 bg-shade/20 p-2" data-testid="req-row">
@@ -333,13 +395,12 @@ export function EntryEditor({
             <button type="button" className="btn-ghost text-sm" onClick={() => set({ reqs: [...d.reqs, { id: newId(), ref: "", min: 10 }] })} data-testid="req-add">
               {t("+ Requirement")}
             </button>
-          </section>
-        )}
+          </>
+        ), "reqs")}
 
         {/* --- unlocks ---------------------------------------------------- */}
-        {d.kind !== "attribute" && d.kind !== "skill" && (
-          <section className="card space-y-3" data-testid="unlocks">
-            <h2 className="text-2xl font-bold">{t("Unlocks")}</h2>
+        {isOpen("unlocks") && shell("unlocks", (
+          <>
             <p className="text-sm text-muted">{t("Entries a character gets while it has this one, e.g. a perk that unlocks an ability. Skills unlock things through their progression steps.")}</p>
             <div className="flex flex-wrap gap-1.5">
               {d.unlocks.map((id) => (
@@ -367,12 +428,12 @@ export function EntryEditor({
                 ) : null;
               })}
             </select>
-          </section>
-        )}
+          </>
+        ), "unlocks")}
 
         {/* --- bonuses --------------------------------------------------- */}
-        <section className="card space-y-3">
-          <h2 className="text-2xl font-bold">{t("Bonuses and penalties")}</h2>
+        {isOpen("effects") && shell("effects", (
+          <>
           <p className="text-sm text-muted">{t("While a character has this entry, it changes other values. The amount can be a formula, e.g. if([Revolver] >= 10, 5, 2).")}</p>
           {d.effects.map((e, i) => (
             <div key={e.id} className="space-y-2 border border-line/15 bg-shade/20 p-3" data-testid="effect-row">
@@ -440,12 +501,12 @@ export function EntryEditor({
           <button type="button" className="btn-ghost text-sm" onClick={() => set({ effects: [...d.effects, { id: newId(), target: "", op: "+", formula: "" }] })}>
             {t("+ Bonus or penalty")}
           </button>
-        </section>
+          </>
+        ))}
 
         {/* --- progression ----------------------------------------------- */}
-        {d.kind === "skill" && (
-          <section className="card space-y-3">
-            <h2 className="text-2xl font-bold">{t("Progression")}</h2>
+        {isOpen("progression") && shell("progression", (
+          <>
             <p className="text-sm text-muted">{t("Steps on the skill's bar. When the value reaches a step, its text shows as reached, and it can unlock another entry or an extra calculation.")}</p>
             {d.milestones.map((m, i) => (
               <div key={m.id} className="space-y-2 border border-line/15 bg-shade/20 p-3" data-testid="milestone-row">
@@ -509,7 +570,23 @@ export function EntryEditor({
             >
               {t("+ Step")}
             </button>
-          </section>
+          </>
+        ))}
+
+        {/* --- drop zone: drag a building block here (or click it) -------- */}
+        {free.length > 0 && (
+          <div
+            className={`border-2 border-dashed p-4 text-center transition ${dropOver ? "border-crimson bg-crimson/10" : "border-line/25"}`}
+            onDragOver={(e) => { const ty = [...e.dataTransfer.types]; if (ty.includes("application/x-gwa-block") || ty.includes("text/plain")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setDropOver(true); } }}
+            onDragLeave={() => setDropOver(false)}
+            onDrop={(e) => { e.preventDefault(); setDropOver(false); const id = (e.dataTransfer.getData("application/x-gwa-block") || e.dataTransfer.getData("text/plain").replace(/^gwa-block:/, "")) as BlockId; if (BLOCKS.some((b) => b.id === id)) addBlock(id); }}
+            data-testid="block-drop"
+          >
+            <p className="font-sc text-muted">{t("Drag a building block here to add it")}</p>
+            <div className="mt-2 flex flex-wrap justify-center gap-1.5 xl:hidden">
+              {free.map((b) => <button key={b.id} type="button" className="chip cursor-pointer font-sc hover:border-crimson" onClick={() => addBlock(b.id)}>+ {b.title}</button>)}
+            </div>
+          </div>
         )}
 
         <datalist id={`${uid}-names`}>
@@ -532,6 +609,32 @@ export function EntryEditor({
 
       {/* --- preview -------------------------------------------------- */}
       <aside className="space-y-4 xl:sticky xl:top-20 xl:self-start">
+        {free.length > 0 && (
+          <div className="hidden border border-border bg-panel-2 p-3 xl:block" data-testid="block-palette">
+            <h2 className="font-sc text-lg tracking-wider text-muted">{t("Building blocks")}</h2>
+            <p className="mb-2 text-[0.8rem] text-muted">{t("Drag into the entry, or click. Only what you add is shown.")}</p>
+            <ul className="space-y-1.5">
+              {free.map((b) => (
+                <li key={b.id}>
+                  <button
+                    type="button"
+                    draggable
+                    onDragStart={(e) => { e.dataTransfer.setData("application/x-gwa-block", b.id); e.dataTransfer.setData("text/plain", `gwa-block:${b.id}`); e.dataTransfer.effectAllowed = "copy"; }}
+                    onClick={() => addBlock(b.id)}
+                    className="flex w-full cursor-grab items-start gap-2 border border-line/15 bg-panel px-2 py-1.5 text-left transition hover:border-crimson active:cursor-grabbing"
+                    data-testid={`block-${b.id}`}
+                  >
+                    <span className="text-muted" aria-hidden>⠿</span>
+                    <span className="min-w-0">
+                      <b className="block font-head leading-tight">{b.title}</b>
+                      <small className="block text-[0.8rem] text-muted">{b.hint}</small>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <h2 className="text-2xl font-bold">{t("Preview")}</h2>
         <div className="max-w-56">
           <RuleCard entry={asEntry} iconUrl={icon.url} kindLabel={t(kindInfo.title)} />

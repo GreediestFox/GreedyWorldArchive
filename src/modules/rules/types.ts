@@ -164,6 +164,8 @@ export const CHOICE_LABELS: Record<string, string> = {
   "2": "Two-handed (both hands)",
 };
 
+export type KindField = (typeof KIND_FIELDS)[RuleKind][number];
+
 /** Kinds with EP01 DCS values (rule_entries.dcs). */
 export const DCS_KINDS = new Set<RuleKind>(["damage", "material", "armor", "weapon"]);
 
