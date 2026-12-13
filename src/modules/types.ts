@@ -35,6 +35,12 @@ export type CampaignModule = {
   tile?: { icon: IconName; label?: string; highlight?: boolean };
   /** Has a page but no tile or link on the home page (search lives in the header). */
   hidden?: boolean;
+  /**
+   * Quick buttons in the "At the table" row at the top of the GM side, for
+   * the module's pages a GM reaches for mid-session. `path` is under
+   * /campaigns/[id]/ ("" for the module's own page).
+   */
+  gmTools?: { label: string; path: string; icon?: IconName; primary?: boolean }[];
   /** A section on the GM side's campaign page. Fetches its own data. */
   Panel?: (props: { ctx: CampaignContext; number: string }) => Promise<ReactNode> | ReactNode;
   /** Only these roles get the module's button and panel. Default: everyone. */

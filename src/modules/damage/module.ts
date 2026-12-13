@@ -8,6 +8,11 @@ export const damage: CampaignModule = {
   path: "damage",
   tile: { icon: "shield" },
   roles: ["gm", "observer"],
+  gmTools: [
+    { label: "Damage & armor", path: "damage", icon: "shield", primary: true },
+    { label: "Register a hit", path: "damage/hit" },
+    { label: "Formula sheet", path: "damage/formulas" },
+  ],
   Panel: DamagePanel,
   migrations: ["0015_damage_system.sql", "0017_ammunition.sql"],
 };

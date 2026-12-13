@@ -12,6 +12,7 @@ import { CampaignDetailsForm, MemberControls } from "../gm-forms";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { GmGate } from "../gm-gate";
+import { Icon } from "@/components/icons";
 
 export const metadata: Metadata = { title: "GM side · Greedy World Archive" };
 
@@ -45,6 +46,7 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
   );
   const links = MODULES.filter((m) => m.path && !m.hidden);
   const panels = MODULES.filter((m) => m.Panel);
+  const tools = MODULES.flatMap((m) => (m.gmTools ?? []).map((tool) => ({ ...tool, key: `${m.id}:${tool.path}` })));
   const ROMAN = ["IV", "V", "VI", "VII", "VIII", "IX"];
 
   return (
@@ -62,6 +64,23 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
           ))}
           <Link href={`/campaigns/${id}`} className="btn-ghost border-accent text-accent">{t("Player side")}</Link>
         </nav>
+        {tools.length > 0 && (
+          <nav className="card mt-4 space-y-2 border-accent" aria-label={t("At the table")} data-testid="gm-table-tools">
+            <p className="eyebrow">{t("At the table")}</p>
+            <div className="flex flex-wrap gap-3">
+              {tools.map((tool) => (
+                <Link
+                  key={tool.key}
+                  href={`/campaigns/${id}/${tool.path}`}
+                  className={`${tool.primary ? "btn" : "btn-ghost"} inline-flex items-center gap-2`}
+                >
+                  {tool.icon && <Icon name={tool.icon} className="h-5 w-5" />}
+                  {t(tool.label)}
+                </Link>
+              ))}
+            </div>
+          </nav>
+        )}
       </section>
 
       <section className="space-y-4">
