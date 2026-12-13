@@ -76,7 +76,7 @@ export async function saveEntry(
     if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
     return { error: error.code === "23505" ? t("That reference name is already taken.") : error.message };
   }
-  if (!data?.length) return { error: t("Only the GM can change the rules.") };
+  if (!data?.length) return { error: t("Only the GM can change the rules. If you are the GM, unlock the GM side with your GM password and reload the page.") };
   const { error: e2 } = await supabase
     .from("rule_entry_details")
     .upsert({ entry_id: entryId, campaign_id: campaignId, full_desc: String(input.full_desc ?? "").slice(0, 20000) });
@@ -132,7 +132,7 @@ export async function addPlaceholders(campaignId: string, _prev: FormState): Pro
   const { error } = await supabase.from("rule_entries").insert(rows);
   if (error) {
     if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
-    return { error: error.code === "42501" ? t("Only the GM can change the rules.") : error.message };
+    return { error: error.code === "42501" ? t("Only the GM can change the rules. If you are the GM, unlock the GM side with your GM password and reload the page.") : error.message };
   }
   paths(campaignId);
   return { ok: true, added: rows.length };
@@ -167,7 +167,7 @@ export async function quickCreate(campaignId: string, input: Record<string, unkn
     if (needs0017(error, kind)) return { error: t("The database update 0017 has not been run yet.") };
     if (needs0015(error, kind)) return { error: t("The database update 0015 has not been run yet.") };
     if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
-    if (error.code === "42501") return { error: t("Only the GM can change the rules.") };
+    if (error.code === "42501") return { error: t("Only the GM can change the rules. If you are the GM, unlock the GM side with your GM password and reload the page.") };
     return { error: error.code === "23505" ? t("That reference name is already taken.") : error.message };
   }
   paths(campaignId);
@@ -207,7 +207,7 @@ export async function quickCreateMany(
     if (needs0017(error, kind)) return { error: t("The database update 0017 has not been run yet.") };
     if (needs0015(error, kind)) return { error: t("The database update 0015 has not been run yet.") };
     if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
-    return { error: error.code === "42501" ? t("Only the GM can change the rules.") : error.message };
+    return { error: error.code === "42501" ? t("Only the GM can change the rules. If you are the GM, unlock the GM side with your GM password and reload the page.") : error.message };
   }
   paths(campaignId);
   return { added: rows.length };

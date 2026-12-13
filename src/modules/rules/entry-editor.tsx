@@ -105,7 +105,7 @@ export function EntryEditor({
     const supabase = createClient();
     const { error } = await supabase.storage.from(STORAGE_BUCKET).upload(path, file, { contentType: file.type });
     setUploading(false);
-    if (error) return setMsg({ error: error.message });
+    if (error) return setMsg({ error: /row-level security/i.test(error.message) ? t("Only the GM can change the rules. If you are the GM, unlock the GM side with your GM password and reload the page.") : error.message });
     setIcon({ path, url: URL.createObjectURL(file) });
   }
 
