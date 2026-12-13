@@ -113,7 +113,7 @@ export type RuleEntry = {
 export type RuleEntryDetails = { entry_id: string; full_desc: string };
 
 /** Kind-specific fields shown in the editor and on the entry page. */
-export const KIND_FIELDS: Record<RuleKind, { key: string; label: string; type: "text" | "number" | "ref"; refKind?: RuleKind }[]> = {
+export const KIND_FIELDS: Record<RuleKind, { key: string; label: string; type: "text" | "number" | "ref" | "choice"; refKind?: RuleKind; options?: string[] }[]> = {
   attribute: [{ key: "short", label: "Short name", type: "text" }],
   perk: [{ key: "cost", label: "Cost", type: "text" }],
   skill: [{ key: "dice", label: "Roll on use", type: "text" }],
@@ -139,6 +139,8 @@ export const KIND_FIELDS: Record<RuleKind, { key: string; label: string; type: "
     { key: "rarity", label: "Rarity", type: "text" },
   ],
 };
+
+export type KindField = (typeof KIND_FIELDS)[RuleKind][number];
 
 /** Kinds with EP01 DCS values (rule_entries.dcs). */
 export const DCS_KINDS = new Set<RuleKind>(["damage", "material", "armor", "weapon"]);

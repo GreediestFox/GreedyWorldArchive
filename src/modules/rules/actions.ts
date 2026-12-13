@@ -133,3 +133,76 @@ export async function addPlaceholders(campaignId: string, _prev: FormState): Pro
   paths(campaignId);
   return { ok: true, added: rows.length };
 }
+
+/** Starting values a new entry of this kind gets. */
+function kindDefaults(kind: RuleKind) {
+  return {
+    max_value: kind === "skill" ? 20 : kind === "attribute" ? 30 : null,
+    ...(kind === "attribute" ? { formula: "10", modifier: "rounddown(([Value] - 10) / 2)" } : {}),
+  };
+}
+
+/**
+ * GM, quick creator on the rules page: a whole entry in one go (name, icon,
+ * the kind's own values, short description, tags). Returns the new id.
+ */
+export async function quickCreate(campaignId: string, input: Record<string, unknown>): Promise<{ id?: string; error?: string }> {
+  const t = await getT();
+  const { supabase } = await requireUser();
+  const kind = (KIND_SET.has(input.kind as RuleKind) ? input.kind : "skill") as RuleKind;
+  const clean = cleanEntryInput({ ...kindDefaults(kind), ...input, kind });
+  if (!clean.name) return { error: t("Give the entry a name.") };
+  const icon = input.icon_path ? String(input.icon_path) : null;
+  if (icon && !icon.startsWith(`${campaignId}/rules/`)) return { error: t("That picture can't be used.") };
+  const { data, error } = await supabase
+    .from("rule_entries")
+    .insert({ campaign_id: campaignId, ...clean, icon_path: icon })
+    .select("id")
+    .single();
+  if (error) {
+    if (needs0015(error, kind)) return { error: t("The database update 0015 has not been run yet.") };
+    if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
+    if (error.code === "42501") return { error: t("Only the GM can change the rules.") };
+    return { error: error.code === "23505" ? t("That reference name is already taken.") : error.message };
+  }
+  paths(campaignId);
+  return { id: data.id };
+}
+
+/**
+ * GM: one entry per dropped picture, named after the file. Names the
+ * campaign already has get a number ("Revolver 2").
+ */
+export async function quickCreateMany(
+  campaignId: string,
+  kind: RuleKind,
+  items: { name: string; icon_path: string }[],
+  tags: string[] = [],
+): Promise<{ added?: number; error?: string }> {
+  const t = await getT();
+  const { supabase } = await requireUser();
+  if (!KIND_SET.has(kind)) return { error: t("Pick a kind.") };
+  const { data: have, error: e1 } = await supabase
+    .from("rule_entries").select("ref, name").eq("campaign_id", campaignId).returns<{ ref: string; name: string }[]>();
+  if (e1) return { error: e1.message };
+  const taken = new Set((have ?? []).flatMap((e) => [refKey(e.ref), refKey(e.name)]));
+  const rows = [];
+  for (const it of items.slice(0, 60)) {
+    const icon = String(it.icon_path ?? "");
+    if (!icon.startsWith(`${campaignId}/rules/`)) continue;
+    const stem = String(it.name ?? "").trim().slice(0, 74) || t("New entry");
+    let name = stem;
+    for (let n = 2; taken.has(refKey(name)); n++) name = `${stem} ${n}`;
+    taken.add(refKey(name));
+    rows.push({ campaign_id: campaignId, ...cleanEntryInput({ ...kindDefaults(kind), kind, name, ref: name, tags }), icon_path: icon });
+  }
+  if (!rows.length) return { added: 0 };
+  const { error } = await supabase.from("rule_entries").insert(rows);
+  if (error) {
+    if (needs0015(error, kind)) return { error: t("The database update 0015 has not been run yet.") };
+    if (needs0014(error)) return { error: t("The database update 0014 has not been run yet.") };
+    return { error: error.code === "42501" ? t("Only the GM can change the rules.") : error.message };
+  }
+  paths(campaignId);
+  return { added: rows.length };
+}

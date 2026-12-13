@@ -63,6 +63,7 @@ export function CookieBanner() {
                 <li>{t("Login (sb-…-auth-token): keeps you logged in. Without Remember me it is deleted when you close the browser, with it it stays on this device until you log out.")}</li>
                 <li>{t("gwa-remember: whether you ticked Remember me.")}</li>
                 <li>{t("lang: English or German, if you picked one.")}</li>
+                <li>{t("gwa-rules-view: how the rules book shows its entries (cards, pictures, list…), if you picked a view.")}</li>
                 <li>{t("Your theme and this notice are saved in the browser's local storage, not in a cookie.")}</li>
               </ul>
             </details>
