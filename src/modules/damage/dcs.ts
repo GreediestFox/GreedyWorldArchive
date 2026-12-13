@@ -224,7 +224,9 @@ export type WeaponDcs = {
   /** Critical multiplier (open decision; only used when the GM ticks it). */
   crit?: number;
   accuracy?: number;
-  /** Treffersicherheit zones: the hit chance in percent up to each distance, nearest first. */
+  /** Range in tiles: the hit chance in percent on each tile, tile 1 (next to the attacker) first. The count is the range. */
+  tiles?: number[];
+  /** Old (before tiles): Treffersicherheit zones by distance. Read as one tile per zone until the weapon is saved again. */
   zones?: RangeZone[];
   /** Guns (EP01 ballistics): fire modes. single defaults to on; the others give the rounds they use (0 / missing = not possible). */
   modes?: FireModes;
@@ -256,17 +258,40 @@ export type AmmoDcs = {
 // ---------------------------------------------------------------------------
 // Range zones and dodge (attack mode "range")
 // ---------------------------------------------------------------------------
-/** Up to `to` (metres or squares, as the GM measures) the weapon hits with `chance` %. */
+/** Up to `to` (tiles) the weapon hits with `chance` %. Built from a weapon's tiles: tile n = { to: n }. */
 export type RangeZone = { to: number; chance: number };
 
-/** The first number in a weapon's Range text ("30 m", "12/24" → 30, 12). */
+/** Most tiles a weapon's range can have. */
+export const MAX_TILES = 40;
+
+/** The first number in a weapon's Range text ("3 Felder", "12/24" → 3, 12). */
 export function rangeOf(text: unknown): number | null {
   const m = String(text ?? "").replace(",", ".").match(/\d+(?:\.\d+)?/);
   const n = m ? Number(m[0]) : NaN;
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-/** `count` equal zones up to `max`, the chance falling evenly from `near` to `far` %. */
+/**
+ * Hit % per tile for a range of `range` tiles, falling from `near` on tile 1
+ * to `far` on the last, a little faster towards the end:
+ * range 3 → 90, 75, 50.
+ */
+export function makeTiles(range: number, near = 90, far = 50): number[] {
+  const n = Math.max(1, Math.min(MAX_TILES, Math.round(range)));
+  return Array.from({ length: n }, (_, i) => Math.round(n === 1 ? near : near - (near - far) * Math.pow(i / (n - 1), 1.4)));
+}
+
+/** A weapon's hit % per tile: its tiles, or its old zones read as one tile each. */
+export function weaponTiles(d: WeaponDcs | null | undefined): { tiles: number[]; legacy: boolean } {
+  if (d?.tiles?.length) return { tiles: d.tiles, legacy: false };
+  if (d?.zones?.length) return { tiles: d.zones.slice(0, MAX_TILES).map((z) => z.chance), legacy: true };
+  return { tiles: [], legacy: false };
+}
+
+/** Tiles as zones: tile n reaches up to n. */
+export const tilesToZones = (tiles: number[]): RangeZone[] => tiles.map((chance, i) => ({ to: i + 1, chance }));
+
+/** The old metre zones (kept for the editor's "fill" helper and old data). */
 export function makeZones(max: number, count = 5, near = 90, far = 10): RangeZone[] {
   const n = Math.max(1, Math.min(12, Math.round(count)));
   return Array.from({ length: n }, (_, i) => ({
@@ -275,9 +300,13 @@ export function makeZones(max: number, count = 5, near = 90, far = 10): RangeZon
   }));
 }
 
-/** The zone a target at `distance` stands in (index + chance), or null when it is out of range. */
+/**
+ * The tile a target `distance` tiles away stands on (index + chance), or null
+ * when it is out of range. 0 (same tile) counts as tile 1; 2.5 as tile 3.
+ */
 export function zoneAt(zones: RangeZone[] | undefined, distance: number): { index: number; zone: RangeZone } | null {
   const list = zones ?? [];
+  if (!Number.isFinite(distance) || distance < 0) return null;
   for (let i = 0; i < list.length; i++) if (distance <= list[i]!.to) return { index: i, zone: list[i]! };
   return null;
 }
@@ -348,11 +377,16 @@ export function cleanDcs(kind: string, v: unknown): Record<string, unknown> {
     if (d.impact !== undefined && d.impact !== "") out.impact = clampN(d.impact, 0, 10);
     if (d.crit !== undefined && d.crit !== "") out.crit = clampN(d.crit, 0, 10);
     if (d.accuracy !== undefined && d.accuracy !== "") out.accuracy = clampN(d.accuracy, -100, 100);
-    const zones = (Array.isArray(d.zones) ? d.zones.slice(0, 12) : [])
-      .map((z: Record<string, unknown>) => ({ to: Math.round(clampN(z?.to, 0, 100000) * 10) / 10, chance: Math.round(clampN(z?.chance, 0, 100)) }))
-      .filter((z) => z.to > 0)
-      .sort((a, b) => a.to - b.to);
-    if (zones.length) out.zones = zones;
+    const tiles = (Array.isArray(d.tiles) ? d.tiles.slice(0, MAX_TILES) : []).map((x: unknown) => Math.round(clampN(x, 0, 100)));
+    if (tiles.length) out.tiles = tiles;
+    else {
+      // Old weapons not yet switched to tiles keep their zones.
+      const zones = (Array.isArray(d.zones) ? d.zones.slice(0, 12) : [])
+        .map((z: Record<string, unknown>) => ({ to: Math.round(clampN(z?.to, 0, 100000) * 10) / 10, chance: Math.round(clampN(z?.chance, 0, 100)) }))
+        .filter((z) => z.to > 0)
+        .sort((a, b) => a.to - b.to);
+      if (zones.length) out.zones = zones;
+    }
     const parts = (Array.isArray(d.parts) ? d.parts.slice(0, 6) : [])
       .map((p: Record<string, unknown>) => ({ type: s80(p?.type), share: clampN(p?.share, 0, 100) }))
       .filter((p) => p.type && p.share > 0);
@@ -948,7 +982,7 @@ export function weaponProfile(e: EntryLike, cat: DcsCatalog) {
   const parts = d.parts?.length
     ? d.parts.map((p) => ({ ...typeOf(p.type), share: p.share / 100 }))
     : [{ ...typeOf(String(e.data?.damage_type ?? "")), share: 1 }];
-  return { dice: String(e.data?.damage ?? ""), parts, pen: (d.pen ?? 0) / 100, penFlat: d.penFlat ?? 0, crit: d.crit ?? 1, accuracy: d.accuracy ?? 0, zones: d.zones ?? [] };
+  return { dice: String(e.data?.damage ?? ""), parts, pen: (d.pen ?? 0) / 100, penFlat: d.penFlat ?? 0, crit: d.crit ?? 1, accuracy: d.accuracy ?? 0, zones: tilesToZones(weaponTiles(d).tiles) };
 }
 
 function typeIn(cat: DcsCatalog, impact?: number) {

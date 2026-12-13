@@ -480,15 +480,15 @@ export function HitCalculator({
               {!fitting.length && <p className="text-sm text-bad">{t("No ammunition with this calibre in the rules yet ({cal}).", { cal: String(weapon!.data?.caliber ?? "") })}</p>}
               {aprof && (
                 <p className="text-sm text-muted" data-no-i18n data-testid="hit-ammo-profile">
-                  {aprof.dice}{aprof.band ? ` (${t("up to {n}", { n: fmt(aprof.band.to) })})` : ""} · {parts.map((p) => `${p.name}${parts.length > 1 ? ` ${fmt(p.share * 100)}%` : ""}`).join(" + ")} · P {fmt(pen * 100)}% · P_flat {fmt(penFlat)}
+                  {aprof.dice}{aprof.band ? ` (${t("up to tile {n}", { n: fmt(aprof.band.to) })})` : ""} · {parts.map((p) => `${p.name}${parts.length > 1 ? ` ${fmt(p.share * 100)}%` : ""}`).join(" + ")} · P {fmt(pen * 100)}% · P_flat {fmt(penFlat)}
                   {fx.length > 0 && <> · {fx.map((k) => t(AMMO_EFFECT_INFO[k].label)).join(", ")}</>}
                 </p>
               )}
               {aprof && aprof.bands.length > 0 && !byRange && (
-                <div className="max-w-xs"><label className="label" htmlFor={`${uid}-dist2`}>{t("Distance to the target")}</label><input id={`${uid}-dist2`} type="number" min={0} className="input" value={distance} onChange={(e) => setDistance(e.target.value)} /></div>
+                <div className="max-w-xs"><label className="label" htmlFor={`${uid}-dist2`}>{t("Distance in tiles")}</label><input id={`${uid}-dist2`} type="number" min={0} step={1} className="input" value={distance} onChange={(e) => setDistance(e.target.value)} /></div>
               )}
               {aprof && aprof.bands.length > 0 && (
-                <p className="text-[0.8rem] text-muted" data-no-i18n>{aprof.bands.map((b) => `≤ ${fmt(b.to)}: ${b.dice}`).join(" · ")}</p>
+                <p className="text-[0.8rem] text-muted" data-no-i18n>{aprof.bands.map((b) => `${t("Tile")} ≤ ${fmt(b.to)}: ${b.dice}`).join(" · ")}</p>
               )}
             </div>
           )}
@@ -556,23 +556,23 @@ export function HitCalculator({
           {useAttack && byRange && (
             <div className="space-y-3" data-testid="hit-range">
               <div className="grid grid-cols-2 gap-2">
-                <div><label className="label" htmlFor={`${uid}-dist`}>{t("Distance to the target")}</label><input id={`${uid}-dist`} type="number" min={0} className="input" value={distance} onChange={(e) => setDistance(e.target.value)} data-testid="hit-distance" /></div>
+                <div><label className="label" htmlFor={`${uid}-dist`}>{t("Distance in tiles")}</label><input id={`${uid}-dist`} type="number" min={0} step={1} className="input" value={distance} onChange={(e) => setDistance(e.target.value)} data-testid="hit-distance" /></div>
                 {rangeZones.length ? (
-                  <div><p className="label">{t("Zone hit chance")}</p><p className="font-head text-2xl font-bold" data-no-i18n>{dist === null ? "—" : outOfRange ? "0 %" : `${zoneChance} %`}</p></div>
+                  <div><p className="label">{t("Tile hit chance")}</p><p className="font-head text-2xl font-bold" data-no-i18n>{dist === null ? "—" : outOfRange ? "0 %" : `${zoneChance} %`}</p></div>
                 ) : (
-                  <div><label className="label" htmlFor={`${uid}-zc`}>{t("Zone hit chance %")}</label><input id={`${uid}-zc`} type="number" className="input" value={zoneManual} onChange={(e) => setZoneManual(e.target.value)} /></div>
+                  <div><label className="label" htmlFor={`${uid}-zc`}>{t("Tile hit chance %")}</label><input id={`${uid}-zc`} type="number" className="input" value={zoneManual} onChange={(e) => setZoneManual(e.target.value)} /></div>
                 )}
               </div>
               {rangeZones.length > 0 ? (
                 <ol className="flex flex-wrap gap-1 text-[0.8rem]" data-testid="hit-range-zones">
                   {rangeZones.map((z, i) => (
                     <li key={i} className={`border px-2 py-0.5 ${inZone?.index === i ? "border-crimson bg-crimson/20 font-bold" : "border-border text-muted"}`} data-no-i18n>
-                      ≤ {fmt(z.to)}: {z.chance} %
+                      {t("Tile {n}", { n: z.to })}: {z.chance} %
                     </li>
                   ))}
                 </ol>
               ) : (
-                <p className="text-sm text-muted">{t("This weapon has no range zones yet: type in the zone chance, or add zones to the weapon in the rules.")}</p>
+                <p className="text-sm text-muted">{t("This weapon has no range in tiles yet: type in the hit chance, or set its range in the rules.")}</p>
               )}
               <div className="grid grid-cols-2 gap-2">
                 <div><label className="label" htmlFor={`${uid}-dodge`}>{t("Dodge % of the target")}</label><input id={`${uid}-dodge`} type="number" className="input" value={dodge} onChange={(e) => setDodge(e.target.value)} data-testid="hit-dodge" /></div>
@@ -589,7 +589,7 @@ export function HitCalculator({
               {multi && <BulletList shots={shots} extra={extraRolls} setExtra={setExtraRolls} sides={100} byRange />}
               <div className="border-l-2 border-accent/60 pl-3 text-sm">
                 {outOfRange ? (
-                  <p className="text-bad">{t("Out of range: the weapon reaches {n}.", { n: fmt(rangeZones.at(-1)!.to) })}</p>
+                  <p className="text-bad">{t("Out of range: the weapon reaches {n} tiles.", { n: fmt(rangeZones.at(-1)!.to) })}</p>
                 ) : (
                   <>
                     <p className="font-mono" data-no-i18n>{t("Dodge")} = {Number(dodge) || 0}{coverEvade ? ` + ${coverEvade * 5}` : ""}{Number(evadeExtra) ? ` ${Number(evadeExtra) > 0 ? "+" : "−"} ${Math.abs(Number(evadeExtra))}` : ""} = {fmt(dodgeTotal)} %</p>

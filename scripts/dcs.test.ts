@@ -114,7 +114,7 @@ eq(gearMods([{ target: "Treffsicherheit", op: "+", amount: 3 }], ["Schnitt"]), n
 eq(coverageOf({ dcs: { coverage: { chest: 80 } } } as any, "chest", NO_MODS, tagMods({ coverage: 10 })), 90, "tagged coverage +10");
 
 // Attack by range: Treffersicherheit zones and dodge %.
-import { hitChance, makeZones, rangeOf, zoneAt, cleanDcs as cleanW, cleanSettings as cleanS } from "@/modules/damage/dcs";
+import { catalog as catalogT, hitChance, makeTiles, makeZones, rangeOf, weaponProfile, weaponTiles, zoneAt, cleanDcs as cleanW, cleanSettings as cleanS } from "@/modules/damage/dcs";
 {
   eq(hitChance(90, 30), 63, "90 % zone, 30 % dodge → 90 × (1 − 0.3) = 63");
   eq(hitChance(10, 30), 7, "10 % zone, 30 % dodge → 7");
@@ -130,6 +130,19 @@ import { hitChance, makeZones, rangeOf, zoneAt, cleanDcs as cleanW, cleanSetting
   eq(rangeOf("30 m"), 30, "range text"); eq(rangeOf(""), null, "no range");
   const w = cleanW("weapon", { zones: [{ to: 12, chance: 50 }, { to: 6, chance: 90 }, { to: 0, chance: 5 }] }) as { zones: { to: number }[] };
   eq(w.zones.map((x) => x.to).join(","), "6,12", "zones sorted, empty dropped");
+  // Range in tiles: pistol range 3 → 90 / 75 / 50.
+  eq(makeTiles(3).join(","), "90,75,50", "range 3 tiles: 90, 75, 50");
+  eq(makeTiles(1).join(","), "90", "range 1 tile: 90");
+  const pistol = { dcs: { tiles: [90, 75, 50] } } as any;
+  const pz = weaponProfile(pistol, catalogT([])).zones;
+  eq(zoneAt(pz, 1)?.zone.chance, 90, "tile 1: 90"); eq(zoneAt(pz, 2)?.zone.chance, 75, "tile 2: 75");
+  eq(zoneAt(pz, 3)?.zone.chance, 50, "tile 3: 50"); eq(zoneAt(pz, 4), null, "tile 4: out of range");
+  eq(zoneAt(pz, 0)?.zone.chance, 90, "same tile counts as tile 1");
+  eq(hitChance(zoneAt(pz, 2)!.zone.chance, 20), 60, "tile 2 (75 %), dodge 20 % → 60");
+  const old = weaponTiles({ zones: [{ to: 10, chance: 85 }, { to: 25, chance: 65 }, { to: 50, chance: 35 }] });
+  eq(old.tiles.join(",") + (old.legacy ? " legacy" : ""), "85,65,35 legacy", "old metre zones: one tile each");
+  const wt = cleanW("weapon", { tiles: [90, "75", 150, -5], zones: [{ to: 12, chance: 50 }] }) as { tiles: number[]; zones?: unknown };
+  eq(wt.tiles.join(",") + (wt.zones ? " +zones" : ""), "90,75,100,0", "tiles clamped, old zones dropped");
   eq(cleanS({}).attack, "range", "default attack is the d100 by range"); eq(cleanS({ attack: "d20" }).attack, "d20", "old d20 mode kept");
 }
 
