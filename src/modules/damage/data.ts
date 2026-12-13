@@ -7,7 +7,7 @@ import type { RuleEntry } from "@/modules/rules/types";
 import { handlingFor, type Handling } from "@/modules/rules/weapons";
 import { cleanLayout, type SheetTemplate } from "@/modules/characters/templates";
 import {
-  catalog, cleanSettings, cleanState, EMPTY_STATE, gearMods, HP_MAX_NAMES, MIND_MAX_NAMES, MOD_NAMES, modBaseNames, readMods,
+  catalog, cleanSettings, cleanState, DODGE_PCT_NAMES, dodgeChance, EMPTY_STATE, gearMods, HP_MAX_NAMES, MIND_MAX_NAMES, MOD_NAMES, modBaseNames, readMods,
   type CharacterDcs, type DcsCatalog, type DcsMods, type DcsSettings,
 } from "./dcs";
 
@@ -36,6 +36,8 @@ export type DcsCharacter = {
   /** Suggested Evade parts from the sheet, when it has them. */
   agility: number | null;
   evade: number | null;
+  /** Dodge chance in percent: a value "Ausweichen %" on the sheet, else worked out from Ausweichen. */
+  dodge: number | null;
   accuracy: number | null;
 };
 
@@ -114,6 +116,12 @@ export async function loadDcs(supabase: SupabaseClient, campaignId: string, opts
       handling: Object.fromEntries(entries.filter((e) => e.kind === "weapon").map((e) => [e.id, handlingFor(e, result, result.owned.has(e.id))])),
       agility: firstOf(MOD_NAMES.agility),
       evade: layout ? firstOf(MOD_NAMES.evade) : null,
+      dodge: (() => {
+        const own = firstOf(DODGE_PCT_NAMES);
+        if (own !== null) return Math.round(Math.min(100, Math.max(0, own)));
+        const ev = layout ? firstOf(MOD_NAMES.evade) : null;
+        return ev !== null ? dodgeChance(ev) : null;
+      })(),
       accuracy: firstOf(MOD_NAMES.accuracy),
     };
   });

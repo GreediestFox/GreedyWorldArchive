@@ -112,3 +112,23 @@ eq(readMods((n) => (n === "Schnittresistenz" ? 25 : undefined), ["Schnitt"]).res
 eq(gearMods([{ target: "Schnittresistenz", op: "+", amount: 25 }, { target: "Treffsicherheit", op: "+", amount: 3 }], ["Schnitt"])?.resBy["schnitt"], 25, "gearMods picks resistance");
 eq(gearMods([{ target: "Treffsicherheit", op: "+", amount: 3 }], ["Schnitt"]), null, "gearMods: nothing for armour");
 eq(coverageOf({ dcs: { coverage: { chest: 80 } } } as any, "chest", NO_MODS, tagMods({ coverage: 10 })), 90, "tagged coverage +10");
+
+// Attack by range: Treffersicherheit zones and dodge %.
+import { hitChance, makeZones, rangeOf, zoneAt, cleanDcs as cleanW, cleanSettings as cleanS } from "@/modules/damage/dcs";
+{
+  eq(hitChance(90, 30), 63, "90 % zone, 30 % dodge → 90 × (1 − 0.3) = 63");
+  eq(hitChance(10, 30), 7, "10 % zone, 30 % dodge → 7");
+  eq(hitChance(90, 0, 20), 100, "bonus capped at 100");
+  eq(hitChance(50, 150), 0, "dodge capped at 100");
+  const z = makeZones(30, 5, 90, 10);
+  eq(z.map((x) => x.chance).join(","), "90,70,50,30,10", "5 zones from 90 to 10");
+  eq(z.map((x) => x.to).join(","), "6,12,18,24,30", "evenly up to the range");
+  eq(zoneAt(z, 0)?.zone.chance, 90, "right in front: 90");
+  eq(zoneAt(z, 13)?.zone.chance, 50, "13 m: third zone");
+  eq(zoneAt(z, 30)?.zone.chance, 10, "at the edge: 10");
+  eq(zoneAt(z, 31), null, "beyond the range: out");
+  eq(rangeOf("30 m"), 30, "range text"); eq(rangeOf(""), null, "no range");
+  const w = cleanW("weapon", { zones: [{ to: 12, chance: 50 }, { to: 6, chance: 90 }, { to: 0, chance: 5 }] }) as { zones: { to: number }[] };
+  eq(w.zones.map((x) => x.to).join(","), "6,12", "zones sorted, empty dropped");
+  eq(cleanS({}).attack, "d20", "default attack stays d20"); eq(cleanS({ attack: "range" }).attack, "range", "range mode kept");
+}

@@ -11,7 +11,7 @@ import { DrainBar, ProgressionTrack, SkillBar } from "@/modules/rules/bars";
 import { refKey } from "@/lib/formula";
 import { characterBase } from "@/modules/rules/base-values";
 import { computeSheet, type Computed, type Owned, type SheetResult } from "@/modules/rules/engine";
-import { HP_MAX_NAMES, MIND_MAX_NAMES, MOD_NAMES, type ArmorDcs } from "@/modules/damage/dcs";
+import { DODGE_PCT_NAMES, dodgeChance, HP_MAX_NAMES, MIND_MAX_NAMES, MOD_NAMES, type ArmorDcs } from "@/modules/damage/dcs";
 import type { RuleEntry } from "@/modules/rules/types";
 import type { SheetBlock, SheetLayout } from "./templates";
 
@@ -315,8 +315,7 @@ export function ValuesBlock({ block }: { block: SheetBlock }) {
   );
 }
 
-/** Chance that an attack with no Accuracy bonus misses: hit when d20 ≥ Evade (DCS: Attack Total ≥ Evade). */
-export const dodgeChance = (evade: number) => Math.round(Math.min(1, Math.max(0, (Math.floor(evade) - 1) / 20)) * 100);
+export { dodgeChance };
 
 /** The armour the character wears and the chance to dodge, from the value Ausweichen. */
 export function DefenseBlock() {
@@ -326,6 +325,8 @@ export function DefenseBlock() {
   const where = new Map((data.owned ?? []).map((o) => [o.entryId, o.where]));
   const worn = data.entries.filter((e) => e.kind === "armor" && result.owned.has(e.id) && !off.has(e.id) && (where.get(e.id) ?? "worn") === "worn");
   const evade = (() => { for (const n of MOD_NAMES.evade) { const v = result.get(n); if (v) return v.value; } return null; })();
+  const dodgeOwn = (() => { for (const n of DODGE_PCT_NAMES) { const v = result.get(n); if (v) return v.value; } return null; })();
+  const dodge = dodgeOwn !== null ? Math.round(Math.min(100, Math.max(0, dodgeOwn))) : evade !== null ? dodgeChance(evade) : null;
   const arOf = (e: (typeof worn)[number]) => {
     const d = (e.dcs ?? {}) as ArmorDcs;
     return d.layers?.length ? d.layers.reduce((a, l) => a + (Number(l.ar) || 0), 0) : Number(e.data?.armor) || 0;
@@ -347,9 +348,9 @@ export function DefenseBlock() {
           <p className="text-sm italic text-muted">{t("No armour worn.")}</p>
         )}
       </div>
-      {evade !== null && (
-        <div className="flex flex-col items-center border border-border px-3 py-1 text-center" data-testid="sheet-dodge" title={t("Chance to dodge an attack without an Accuracy bonus (Ausweichen {n}).", { n: fmt(evade) })}>
-          <span className="font-head text-3xl font-bold leading-tight">{dodgeChance(evade)}<span className="text-lg" data-no-i18n> %</span></span>
+      {dodge !== null && (
+        <div className="flex flex-col items-center border border-border px-3 py-1 text-center" data-testid="sheet-dodge" title={dodgeOwn !== null ? undefined : t("Chance to dodge an attack without an Accuracy bonus (Ausweichen {n}).", { n: fmt(evade ?? 0) })}>
+          <span className="font-head text-3xl font-bold leading-tight">{dodge}<span className="text-lg" data-no-i18n> %</span></span>
           <span className="font-sc text-[0.7rem] uppercase tracking-[0.1em] text-muted">{t("Dodge")}</span>
         </div>
       )}
