@@ -73,6 +73,7 @@ export const site: Dictionary = {
     "Anmeldung (sb-…-auth-token): hält dich angemeldet. Ohne „Angemeldet bleiben“ wird es beim Schließen des Browsers gelöscht, mit bleibt es auf diesem Gerät, bis du dich abmeldest.",
   "gwa-remember: whether you ticked Remember me.": "gwa-remember: ob du „Angemeldet bleiben“ angehakt hast.",
   "lang: English or German, if you picked one.": "lang: Englisch oder Deutsch, falls du eine Sprache gewählt hast.",
+  "gwa-rules-view: how the rules book shows its entries (cards, pictures, list…), if you picked a view.": "gwa-rules-view: wie das Regelbuch seine Einträge zeigt (Karten, Bilder, Liste …), falls du eine Ansicht gewählt hast.",
   "Your theme and this notice are saved in the browser's local storage, not in a cookie.":
     "Dein Design und dieser Hinweis werden im lokalen Speicher des Browsers gespeichert, nicht in einem Cookie.",
   "Got it": "Verstanden",

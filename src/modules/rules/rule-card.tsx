@@ -35,7 +35,7 @@ export function RuleCard({
             {entry.max_value}
           </span>
         )}
-        <span className="absolute right-1.5 top-1.5 bg-crimson px-1.5 font-sc text-[0.75rem] tracking-wider text-on-accent">{kindLabel}</span>
+        {kindLabel && <span className="absolute right-1.5 top-1.5 bg-crimson px-1.5 font-sc text-[0.75rem] tracking-wider text-on-accent">{kindLabel}</span>}
         {entry.hidden && <span className="absolute bottom-1.5 left-1.5 chip bg-shade/80 text-[0.7rem] text-muted">⊘</span>}
       </span>
       <span className="grid gap-0.5 px-3 pb-3 pt-2">
