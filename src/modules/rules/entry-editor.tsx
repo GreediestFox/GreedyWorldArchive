@@ -12,7 +12,7 @@ import { computeSheet, GEAR_KINDS, isSelfEffect, TAG_VALUE_KINDS } from "./engin
 import { FormulaInput, type NameOption } from "./formula-input";
 import { RuleCard } from "./rule-card";
 import { DcsFields } from "@/modules/damage/dcs-fields";
-import { DCS_KINDS, hasTag, KIND_FIELDS, RULE_KINDS, newId, type RuleEffect, type RuleEntry, type RuleKind, type RuleMilestone, type RuleReq } from "./types";
+import { CHOICE_LABELS, DCS_KINDS, hasTag, KIND_FIELDS, RULE_KINDS, newId, type RuleEffect, type RuleEntry, type RuleKind, type RuleMilestone, type RuleReq } from "./types";
 
 type BlockId = "effects" | "progression" | "reqs" | "unlocks" | "dcs" | "formula" | "requires" | "desc";
 
@@ -288,7 +288,7 @@ export function EntryEditor({
                         <option value="">—</option>
                         {f.type === "ref"
                           ? others.filter((o) => o.kind === f.refKind).map((o) => <option key={o.id} value={o.ref || o.name}>{o.name}</option>)
-                          : (f.options ?? []).filter(Boolean).map((o) => <option key={o} value={o}>{t(o)}</option>)}
+                          : (f.options ?? []).filter(Boolean).map((o) => <option key={o} value={o}>{t(CHOICE_LABELS[o] ?? o)}</option>)}
                       </select>
                     ) : (
                       <input

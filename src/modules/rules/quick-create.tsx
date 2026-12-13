@@ -7,7 +7,7 @@ import { useT } from "@/i18n/client";
 import { createClient } from "@/lib/supabase/client";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { quickCreate, quickCreateMany } from "./actions";
-import { KIND_FIELDS, RULE_KINDS, type RuleKind } from "./types";
+import { CHOICE_LABELS, KIND_FIELDS, RULE_KINDS, type RuleKind } from "./types";
 
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
 
@@ -162,7 +162,7 @@ export function QuickCreate({
               {f.type === "ref" || f.type === "choice" ? (
                 <select id={`${uid}-f-${f.key}`} className="input py-1.5" value={data[f.key] ?? ""} onChange={(e) => setData({ ...data, [f.key]: e.target.value })}>
                   <option value="">—</option>
-                  {(f.type === "ref" ? refOptions[f.refKind!] ?? [] : f.options ?? []).filter(Boolean).map((o) => <option key={o} value={o}>{f.type === "choice" ? t(o) : o}</option>)}
+                  {(f.type === "ref" ? refOptions[f.refKind!] ?? [] : f.options ?? []).filter(Boolean).map((o) => <option key={o} value={o}>{f.type === "choice" ? t(CHOICE_LABELS[o] ?? o) : o}</option>)}
                 </select>
               ) : (
                 <input id={`${uid}-f-${f.key}`} className="input py-1.5" inputMode={f.type === "number" ? "decimal" : undefined} value={data[f.key] ?? ""} onChange={(e) => setData({ ...data, [f.key]: e.target.value })} />

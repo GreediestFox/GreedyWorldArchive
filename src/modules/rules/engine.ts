@@ -4,21 +4,8 @@
 import { evalFormula, parseFormula, refKey, type FormulaNode } from "@/lib/formula";
 import { ALWAYS_PRESENT, hasTag, modFormula, type RuleEffect, type RuleEntry, type RuleMilestone } from "./types";
 
-export type GearPlace = "worn" | "hands" | "pack";
-export type Owned = {
-  entryId: string;
-  /** Points the character put into a skill. */
-  points?: number;
-  /** Weapons, armour, items: how many (default 1). */
-  qty?: number;
-  /** Weapons, armour, items: where it is (default by kind: armour worn, weapon in hand, item in the pack). */
-  where?: GearPlace;
-};
-
-/** Kinds that weigh something and have a place. */
-export const GEAR_KINDS = new Set(["weapon", "armor", "item"]);
-export const GEAR_PLACES: GearPlace[] = ["worn", "hands", "pack"];
-export const defaultPlace = (kind: string): GearPlace => (kind === "armor" ? "worn" : kind === "weapon" ? "hands" : "pack");
+import { entrySlot, GEAR_KINDS, gearWeight, isModEntry, isEquippedPiece, isWeaponLocal, pieceEffects, type GearPlace, type Owned } from "./gear";
+export { defaultPlace, GEAR_KINDS, GEAR_PLACES, gearWeight, isEquipped, type GearPlace, type Owned } from "./gear";
 
 /**
  * The weight values formulas can use: [Weight] / [Gewicht] for everything,
@@ -30,26 +17,6 @@ export const WEIGHT_NAMES: { key: "all" | GearPlace; names: string[] }[] = [
   { key: "hands", names: ["Weight in hands", "Gewicht Hände"] },
   { key: "pack", names: ["Weight in backpack", "Gewicht Rucksack"] },
 ];
-
-/** Weight of a character's gear (data.weight × qty), in total and per place. */
-export function gearWeight(entries: Pick<RuleEntry, "id" | "kind" | "data">[], owned: Owned[]): Record<"all" | GearPlace, number> {
-  const byId = new Map(entries.map((e) => [e.id, e]));
-  const out = { all: 0, worn: 0, hands: 0, pack: 0 };
-  for (const o of owned) {
-    const e = byId.get(o.entryId);
-    if (!e || !GEAR_KINDS.has(e.kind)) continue;
-    const w = Number(String(e.data?.weight ?? 0).replace(",", ".")) || 0;
-    const qty = o.qty === undefined ? 1 : Math.max(0, Number(o.qty) || 0);
-    const where = o.where && GEAR_PLACES.includes(o.where) ? o.where : defaultPlace(e.kind);
-    const sum = Math.round(w * qty * 1000) / 1000;
-    out[where] = Math.round((out[where] + sum) * 1000) / 1000;
-    out.all = Math.round((out.all + sum) * 1000) / 1000;
-  }
-  return out;
-}
-
-/** Gear counts as equipped unless it is in the backpack. */
-export const isEquipped = (kind: string, where: GearPlace | undefined) => (where && GEAR_PLACES.includes(where) ? where : defaultPlace(kind)) !== "pack";
 
 /** Kinds a "values" tag bonus reaches (every attribute and skill with the tag). */
 export const TAG_VALUE_KINDS = new Set(["attribute", "skill"]);
@@ -146,16 +113,25 @@ export function computeSheet(base: Base, entries: RuleEntry[], ownedIn: Owned[])
   const points = new Map<string, number>();
   const owned = new Set<string>();
   const places = new Map<string, boolean>();
+  // Effects of equipped pieces: the GM's own per piece and those of fitted mods.
+  // On a weapon, accuracy / damage / its skill only count for that weapon (see weapons.ts).
+  const pieceFx: RuleEntry[] = [];
   for (const o of ownedIn) {
-    if (!byId.has(o.entryId)) continue;
+    const e = byId.get(o.entryId);
+    if (!e) continue;
     owned.add(o.entryId);
-    if (GEAR_KINDS.has(byId.get(o.entryId)!.kind)) places.set(o.entryId, isEquipped(byId.get(o.entryId)!.kind, o.where));
+    if (GEAR_KINDS.has(e.kind)) {
+      const on = isEquippedPiece(e.kind, o);
+      places.set(o.entryId, (places.get(o.entryId) ?? false) || on);
+      const fx = on ? pieceEffects(o, byId).filter((x) => e.kind !== "weapon" || !isWeaponLocal(x.effect.target, String(e.data?.skill ?? ""))) : [];
+      if (fx.length) pieceFx.push({ ...e, id: `piece:${o.uid ?? e.id}`, name: fx[0]!.from, requires: "", milestones: [], unlocks: [], effects: fx.map((x) => ({ ...x.effect, label: x.effect.label || x.from })) });
+    }
     if (o.points) points.set(o.entryId, (points.get(o.entryId) ?? 0) + o.points);
   }
 
   let result!: SheetResult;
   for (let pass = 0; pass < 8; pass++) {
-    result = runPass(baseMap, byName, entries, owned, points, places);
+    result = runPass(baseMap, byName, entries, owned, points, places, pieceFx);
     let grew = false;
     for (const ms of result.reached.values())
       for (const m of ms) if (m.unlock && byId.has(m.unlock) && !owned.has(m.unlock)) { owned.add(m.unlock); grew = true; }
@@ -177,6 +153,7 @@ function runPass(
   owned: Set<string>,
   points: Map<string, number>,
   places: Map<string, boolean>,
+  pieceFx: RuleEntry[] = [],
 ): SheetResult {
   const problems = new Set<string>();
   const values = new Map<string, Computed>();
@@ -212,9 +189,14 @@ function runPass(
   };
   for (const e of entries) {
     if (!present(e)) continue;
-    for (const effect of e.effects ?? []) route({ effect, entry: e });
+    // Gear that goes on the body (or into a weapon as a mod) only works while equipped;
+    // a mod's effects come with the weapon it is fitted to.
+    const slotted = GEAR_KINDS.has(e.kind) && entrySlot(e) !== "";
+    if (!slotted || (places.get(e.id) && !isModEntry(e)))
+      for (const effect of e.effects ?? []) route({ effect, entry: e });
     for (const m of e.milestones ?? []) if (m.effect) route({ effect: m.effect, entry: e, milestone: m });
   }
+  for (const e of pieceFx) for (const effect of e.effects) route({ effect, entry: e });
 
   const scope = {
     get: (name: string) => value(name)?.value,

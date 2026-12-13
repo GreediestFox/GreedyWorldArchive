@@ -10,7 +10,10 @@ import type { Character } from "@/lib/types";
 import { DrainBar, ProgressionTrack, SkillBar } from "@/modules/rules/bars";
 import { refKey } from "@/lib/formula";
 import { characterBase } from "@/modules/rules/base-values";
-import { computeSheet, type Computed, type Owned, type SheetResult } from "@/modules/rules/engine";
+import { computeSheet, WEIGHT_NAMES, type Computed, type Owned, type SheetResult } from "@/modules/rules/engine";
+import { CARRY_NAMES, GEAR_KINDS, gearWeight, inventoryBoxes, loadOf, OVERLOAD_NAMES } from "@/modules/rules/gear";
+import { StatusIcons } from "./gear-ui";
+import { gearStatuses } from "./statuses";
 import { DODGE_PCT_NAMES, dodgeChance, HP_MAX_NAMES, MIND_MAX_NAMES, MOD_NAMES, type ArmorDcs } from "@/modules/damage/dcs";
 import type { RuleEntry } from "@/modules/rules/types";
 import type { SheetBlock, SheetLayout } from "./templates";
@@ -284,10 +287,11 @@ export function EntriesBlock({ block }: { block: SheetBlock }) {
  * Skills or attributes as plain numbers with a unit, picked by tag:
  * resistances in %, carrying capacity in kg, or (warn) how many kg too much.
  */
-export function ValuesBlock({ block }: { block: SheetBlock }) {
+export function ValuesBlock({ block, mode = "full" }: { block: SheetBlock; mode?: "overview" | "full" }) {
   const t = useT();
   const { result, data } = useRules();
-  const list = data.entries.filter((e) => (e.kind === "skill" || e.kind === "attribute") && (!block.tag || e.tags.includes(block.tag)));
+  // On the overview, weight values give way to the weight bar (inventory) and the status icons.
+  const list = data.entries.filter((e) => (e.kind === "skill" || e.kind === "attribute") && (!block.tag || e.tags.includes(block.tag)) && (mode === "full" || !isWeightName(e.ref || e.name)));
   if (!list.length) return <p className="text-sm italic text-muted">{t("No values with this tag in the rules database yet.")}</p>;
   const unit = block.unit ? ` ${block.unit}` : "";
   // The Kurzname if set; "Thermisch Widerstand %" shows as "Thermisch Widerstand" when the unit is already %.
@@ -317,13 +321,45 @@ export function ValuesBlock({ block }: { block: SheetBlock }) {
 
 export { dodgeChance };
 
+/** Carrying capacity, overload and weight values (shown as a bar and icons, not as numbers on the overview). */
+export function isWeightName(name: string): boolean {
+  const k = refKey(name);
+  return [...CARRY_NAMES, ...OVERLOAD_NAMES, ...WEIGHT_NAMES.flatMap((w) => w.names)].some((n) => refKey(n) === k);
+}
+
+/** A values block that is only about weight (unit kg): left off the overview. */
+export const isWeightBlock = (b: SheetBlock) => b.kind === "values" && /\bkg\b/i.test(b.unit ?? "");
+
+/** The character's state as effect icons, for the overview. */
+export function OverviewStatus() {
+  const t = useT();
+  const { result, data } = useRules();
+  const owned = data.owned ?? [];
+  const get = (n: string) => result.get(n)?.value;
+  const first = (names: readonly string[]) => { for (const n of names) { const v = get(n); if (v !== undefined) return v; } return undefined; };
+  const boxes = inventoryBoxes(get, owned, data.entries);
+  const load = loadOf(get, gearWeight(data.entries, owned).all);
+  const byId = new Map(data.entries.map((e) => [e.id, e]));
+  const packCount = owned.filter((o) => o.uid && !o.slot && GEAR_KINDS.has(byId.get(o.entryId)?.kind ?? "")).length;
+  const hpNow = first(HP_NOW_NAMES);
+  const hpMax = first(HP_MAX_NAMES);
+  const mindNow = first(MIND_NOW_NAMES);
+  const mindMax = first(MIND_MAX_NAMES);
+  const list = gearStatuses(t, {
+    get, owned, entries: data.entries, result, load, boxes: boxes.total, packCount,
+    hp: data.body && hpNow !== undefined && hpMax !== undefined ? { now: hpNow, max: hpMax } : null,
+    mind: mindNow !== undefined && mindMax !== undefined ? { now: mindNow, max: mindMax } : null,
+  });
+  return <StatusIcons list={list} />;
+}
+
 /** The armour the character wears and the chance to dodge, from the value Ausweichen. */
 export function DefenseBlock() {
   const t = useT();
   const { result, data } = useRules();
   const off = new Set(data.body?.notWorn ?? []);
-  const where = new Map((data.owned ?? []).map((o) => [o.entryId, o.where]));
-  const worn = data.entries.filter((e) => e.kind === "armor" && result.owned.has(e.id) && !off.has(e.id) && (where.get(e.id) ?? "worn") === "worn");
+  const owned = data.owned ?? [];
+  const worn = data.entries.filter((e) => e.kind === "armor" && result.owned.has(e.id) && !off.has(e.id) && owned.some((o) => o.entryId === e.id && (o.where ?? "worn") === "worn"));
   const evade = (() => { for (const n of MOD_NAMES.evade) { const v = result.get(n); if (v) return v.value; } return null; })();
   const dodgeOwn = (() => { for (const n of DODGE_PCT_NAMES) { const v = result.get(n); if (v) return v.value; } return null; })();
   const dodge = dodgeOwn !== null ? Math.round(Math.min(100, Math.max(0, dodgeOwn))) : evade !== null ? dodgeChance(evade) : null;

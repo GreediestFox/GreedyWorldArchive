@@ -7,7 +7,7 @@ import { formulaRefs, parseFormula, refKey } from "@/lib/formula";
 import { loadCampaign } from "@/lib/campaign";
 import { ProgressionTrack } from "../bars";
 import { iconLinks, loadEntries } from "../data";
-import { hasTag, RULE_KINDS, KIND_FIELDS, type RuleEntry } from "../types";
+import { CHOICE_LABELS, hasTag, RULE_KINDS, KIND_FIELDS, type RuleEntry } from "../types";
 import { GEAR_KINDS, TAG_VALUE_KINDS } from "../engine";
 
 export const metadata: Metadata = { title: "Rules entry · Greedy World Archive" };
@@ -67,7 +67,7 @@ async function EntryView({ params }: PageProps<"/campaigns/[id]/rules/[entryId]"
   for (const f of KIND_FIELDS[entry.kind]) {
     const v = entry.data[f.key];
     if (v === undefined || v === "") continue;
-    rows.push([t(f.label), f.type === "ref" ? entryLink(String(v)) : String(v)]);
+    rows.push([t(f.label), f.type === "ref" ? entryLink(String(v)) : f.type === "choice" ? t(CHOICE_LABELS[String(v)] ?? String(v)) : String(v)]);
   }
   if (entry.requires) rows.push([t("Only while"), <code key="q" className="font-mono text-[0.85rem]">{entry.requires}</code>]);
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { RuleCard } from "./rule-card";
-import { KIND_FIELDS, type RuleEntry, type RuleKind } from "./types";
+import { CHOICE_LABELS, KIND_FIELDS, type RuleEntry, type RuleKind } from "./types";
 
 // The five ways the rules book can show its entries. The GM picks one with
 // the view buttons; it is kept per browser in the gwa-rules-view cookie.
@@ -33,7 +33,7 @@ export function keyValues(e: RuleEntry, t: Props["t"]): string {
   for (const f of KIND_FIELDS[e.kind]) {
     const v = e.data[f.key];
     if (v === undefined || v === "") continue;
-    out.push(f.type === "ref" ? String(v) : `${t(f.label)} ${f.type === "choice" ? t(String(v)) : v}`);
+    out.push(f.type === "ref" ? String(v) : `${t(f.label)} ${f.type === "choice" ? t(CHOICE_LABELS[String(v)] ?? String(v)) : v}`);
   }
   return out.join(" · ");
 }
@@ -160,7 +160,7 @@ export function RuleEntries({ view, entries, links, base, kindLabel, showKind, f
               {maxCol && <td className="px-3 py-1">{e.max_value ?? ""}</td>}
               {cols.map((c) => {
                 const v = e.data[c.key];
-                return <td key={c.key} className="px-3 py-1">{v === undefined ? "" : c.type === "choice" ? t(String(v)) : String(v)}</td>;
+                return <td key={c.key} className="px-3 py-1">{v === undefined ? "" : c.type === "choice" ? t(CHOICE_LABELS[String(v)] ?? String(v)) : String(v)}</td>;
               })}
               <td className="px-3 py-1 text-muted">{e.tags.join(", ")}</td>
             </tr>

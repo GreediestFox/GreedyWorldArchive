@@ -125,19 +125,43 @@ export const KIND_FIELDS: Record<RuleKind, { key: string; label: string; type: "
     { key: "skill_min", label: "Minimum skill to wield", type: "number" },
     { key: "range", label: "Range", type: "text" },
     { key: "weight", label: "Weight", type: "number" },
+    { key: "hands", label: "Hands", type: "choice", options: ["1", "2"] },
+    { key: "durability", label: "Durability", type: "number" },
   ],
   damage: [{ key: "color", label: "Colour", type: "text" }],
   armor: [
     { key: "armor", label: "Armor value", type: "number" },
     { key: "penalty", label: "Penalty", type: "text" },
     { key: "weight", label: "Weight", type: "number" },
+    { key: "slot", label: "Slot", type: "choice", options: ["head", "body", "feet", "neck", "ring", "back"] },
+    { key: "durability", label: "Durability", type: "number" },
   ],
   material: [],
   item: [
     { key: "weight", label: "Weight", type: "number" },
     { key: "price", label: "Price", type: "text" },
     { key: "rarity", label: "Rarity", type: "text" },
+    { key: "slot", label: "Slot", type: "choice", options: ["", "head", "body", "feet", "neck", "ring", "back", "grip", "ammo", "muzzle", "scope"] },
+    { key: "boxes", label: "Extra boxes", type: "number" },
+    { key: "durability", label: "Durability", type: "number" },
   ],
+};
+
+/** Shown for the values of "choice" fields (English; t() gives German). */
+export const CHOICE_LABELS: Record<string, string> = {
+  "": "None (inventory only)",
+  head: "Helmet",
+  body: "Body armour",
+  feet: "Boots",
+  neck: "Necklace",
+  ring: "Ring",
+  back: "Backpack",
+  grip: "Weapon mod: grip",
+  ammo: "Weapon mod: ammo",
+  muzzle: "Weapon mod: muzzle",
+  scope: "Weapon mod: scope",
+  "1": "One-handed",
+  "2": "Two-handed (both hands)",
 };
 
 export type KindField = (typeof KIND_FIELDS)[RuleKind][number];
@@ -152,7 +176,7 @@ export function newId(): string {
 const str = (v: unknown, max: number) => String(v ?? "").slice(0, max);
 const cleanId = (v: unknown) => str(v, 20).replace(/[^a-z0-9_-]/gi, "") || newId();
 
-function cleanEffect(v: unknown): RuleEffect | null {
+export function cleanEffect(v: unknown): RuleEffect | null {
   const e = (v ?? {}) as Partial<RuleEffect>;
   const tag = str(e.tag, 40).trim();
   const on = tag && (e.on === "values" || e.on === "gear") ? e.on : undefined;
@@ -194,6 +218,8 @@ export function cleanEntryInput(v: Record<string, unknown>) {
     if (f.type === "number") {
       const n = Number(String(x).replace(",", "."));
       if (Number.isFinite(n)) data[f.key] = n;
+    } else if (f.type === "choice") {
+      if (f.options?.includes(String(x))) data[f.key] = String(x);
     } else data[f.key] = str(x, 200);
   }
   const max = v.max_value === "" || v.max_value === null || v.max_value === undefined ? null : Number(v.max_value);

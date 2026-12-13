@@ -7,7 +7,7 @@ import { loadCampaign } from "@/lib/campaign";
 import { iconLinks, loadEntries } from "../data";
 import { PlaceholdersForm } from "../placeholders-form";
 import { QuickCreate } from "../quick-create";
-import { KIND_FIELDS, KIND_SET, RULE_KINDS, type RuleEntry, type RuleKind } from "../types";
+import { CHOICE_LABELS, KIND_FIELDS, KIND_SET, RULE_KINDS, type RuleEntry, type RuleKind } from "../types";
 import { isView, RuleEntries, VIEW_COOKIE, type RuleView } from "../views";
 import { ViewSwitch } from "../view-switch";
 
@@ -224,7 +224,7 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
     const key = groupBy.slice(2);
     const vals = [...new Set(shown.map((e) => String(e.data[key] ?? "")))].sort((a, b) => (a ? b ? a.localeCompare(b, "de") : -1 : 1));
     const fld = kind ? KIND_FIELDS[kind].find((f) => f.key === key) : undefined;
-    groups = vals.map((v) => ({ title: v ? (fld?.type === "choice" ? t(v) : v) : "—", entries: shown.filter((e) => String(e.data[key] ?? "") === v) }));
+    groups = vals.map((v) => ({ title: v ? (fld?.type === "choice" ? t(CHOICE_LABELS[v] ?? v) : v) : "—", entries: shown.filter((e) => String(e.data[key] ?? "") === v) }));
   }
   groups = groups.filter((g) => g.entries.length);
 
@@ -268,7 +268,7 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
           {values.map((v) => {
             const on = facets[f.key] === v;
             const n = base2.filter((e) => passOthers(e, `f_${f.key}`) && String(e.data[f.key] ?? "") === v).length;
-            return <Box key={v} on={on} n={n} to={href({ facets: { ...facets, [f.key]: on ? "" : v } })}>{f.type === "choice" ? t(v) : v}</Box>;
+            return <Box key={v} on={on} n={n} to={href({ facets: { ...facets, [f.key]: on ? "" : v } })}>{f.type === "choice" ? t(CHOICE_LABELS[v] ?? v) : v}</Box>;
           })}
         </div>
       ))}
