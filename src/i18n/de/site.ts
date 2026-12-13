@@ -146,6 +146,7 @@ export const site: Dictionary = {
   "Open the table": "Spieltisch öffnen",
   "← All your campaigns": "← Alle deine Kampagnen",
   "GM tools": "SL-Werkzeuge",
+  "At the table": "Am Spieltisch",
   "Invite codes": "Einladungscodes",
   "Friends join as players with this code under My campaigns.":
     "Freunde treten mit diesem Code unter „Meine Kampagnen“ als Spieler bei.",
