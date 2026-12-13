@@ -127,3 +127,41 @@ tg = computeSheet({}, T as any, [{ entryId: "ak" }]);
 eq(handlingFor(T[4] as any, tg).bonus, 12, "gear tag: needs the perk");
 const ce = cleanEntryInput({ kind: "perk", name: "x", effects: [{ target: "Foo", op: "+", formula: "1", on: "values", tag: "Fernkampf" }, { target: "Foo", on: "gear", tag: "" }] }) as any;
 eq(JSON.stringify(ce.effects.map((x: any) => [x.target, x.on, x.tag])), '[["","values","Fernkampf"],["Foo",null,null]]', "clean: values drops target, empty tag drops scope");
+
+// Equipment and inventory (gear.ts)
+import { durabilityOf, durabilityTone, inventoryBoxes, normalizeGear } from "@/modules/rules/gear";
+const box = (s: number, k: number, owned: any[] = [], ents: any[] = []) => inventoryBoxes((n) => ({ Stärke: s, Kondition: k } as any)[n], owned, ents).total;
+eq(box(10, 10), 10, "boxes: 10/10 gives 10");
+eq(box(14, 12), 13, "boxes: (14+12)/2 = 13");
+eq(box(6, 8), 8, "boxes: weak (avg 7) loses half a box per point: 8");
+eq(box(2, 2), 6, "boxes: avg 2 -> 6");
+eq(box(10, 10, [{ entryId: "bp", uid: "a", slot: "back" }], [{ id: "bp", kind: "item", data: { slot: "back", boxes: 6 } }]), 16, "boxes: worn backpack adds 6");
+eq(box(10, 10, [{ entryId: "bp", uid: "a" }], [{ id: "bp", kind: "item", data: { slot: "back", boxes: 6 } }]), 10, "boxes: backpack in the inventory adds none");
+eq([100, 81, 80, 61, 60, 41, 40, 0].map(durabilityTone).join(","), "good,good,yellow,yellow,orange,orange,bad,bad", "durability colours 80/60/40");
+eq(durabilityOf({ dur: 30 }, { id: "x", kind: "weapon", data: { durability: 60 } } as any)!.pct, 50, "durability percent");
+const GE = [
+  { id: "gun", kind: "weapon", name: "Gewehr", data: { hands: "2", skill: "Gewehre" }, effects: [], tags: [] },
+  { id: "pis", kind: "weapon", name: "Pistole", data: { hands: "1" }, effects: [], tags: [] },
+  { id: "ring", kind: "item", name: "Ring", data: { slot: "ring" }, effects: [{ id: "r", target: "Geschick", op: "+", formula: "1" }], tags: [] },
+  { id: "scope", kind: "item", name: "Visier", data: { slot: "scope" }, effects: [{ id: "s", target: "Treffsicherheit", op: "+", formula: "10" }], tags: [] },
+  { id: "acc", kind: "skill", name: "Treffsicherheit", formula: "5", effects: [], milestones: [], tags: [], requires: "", data: {} },
+  { id: "ges", kind: "skill", name: "Geschick", formula: "10", effects: [], milestones: [], tags: [], requires: "", data: {} },
+  { id: "gew", kind: "skill", name: "Gewehre", formula: "[Geschick]", effects: [], milestones: [], tags: [], requires: "", data: {} },
+].map((x: any) => E(x));
+const ng = normalizeGear([{ entryId: "gun", where: "hands" }, { entryId: "pis", where: "hands" }], GE as any);
+eq(ng[0]!.slot, "hand_r", "legacy two-hander goes to the right hand");
+eq(ng[1]!.slot, undefined, "no free hand left: the pistol goes to the inventory");
+eq(ng[1]!.where, "pack", "where follows the slot");
+eq(normalizeGear([{ entryId: "gun" }], GE as any)[0]!.uid, normalizeGear([{ entryId: "gun" }], GE as any)[0]!.uid, "legacy uid is steady");
+let gr = computeSheet({}, GE as any, [{ entryId: "ring", uid: "r1" }]);
+eq(gr.get("Geschick")!.value, 10, "ring in the inventory: no bonus");
+gr = computeSheet({}, GE as any, [{ entryId: "ring", uid: "r1", slot: "ring1" }]);
+eq(gr.get("Geschick")!.value, 11, "ring worn: +1");
+const piece = { entryId: "gun", uid: "g1", slot: "hand_r" as const, mods: { scope: { entryId: "scope", uid: "s1" } } };
+gr = computeSheet({}, GE as any, [piece, { entryId: "scope", uid: "s2" }]);
+eq(gr.get("Treffsicherheit")!.value, 5, "a mod (fitted or loose) doesn't raise Treffsicherheit for everything");
+const byIdG = new Map(GE.map((x: any) => [x.id, x]));
+eq(handlingFor(GE[0] as any, gr, true, { o: piece, byId: byIdG as any }).bonus, 25, "fitted scope: +10 for this weapon (5 + 10 + Gewehre 10)");
+eq(handlingFor(GE[0] as any, gr, true, { o: { ...piece, mods: {} }, byId: byIdG as any }).bonus, 15, "without the scope");
+gr = computeSheet({}, GE as any, [{ ...piece, fx: [{ id: "f", target: "Geschick", op: "+", formula: "2" }] }]);
+eq(gr.get("Geschick")!.value, 12, "GM effect on an equipped weapon piece reaching another value counts for the character");

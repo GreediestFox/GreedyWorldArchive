@@ -35,6 +35,9 @@ async function Overview({ params }: PageProps<"/campaigns/[id]/characters/[chara
           {t("played by")} {ownerName}
         </p>
         <Link href={`${base}/sheet`} className="btn">{t("Full sheet")}</Link>
+        {rules.entries.some((e) => e.kind === "weapon" || e.kind === "armor" || e.kind === "item") && (
+          <Link href={`${base}/inventory`} className="btn-ghost" data-testid="open-inventory">{t("Inventory & equipment")}</Link>
+        )}
         {canEdit && <Link href={`${base}/rules`} className="btn-ghost">{t("Skills & items")}</Link>}
         <div className="grid grid-cols-2 gap-2">
           <Link href={`${base}/play`} className="btn-ghost">{t("Play sheet")}</Link>

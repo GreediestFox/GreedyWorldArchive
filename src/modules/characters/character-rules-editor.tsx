@@ -7,7 +7,9 @@ import type { Character } from "@/lib/types";
 import { SkillBar } from "@/modules/rules/bars";
 import { characterBase } from "@/modules/rules/base-values";
 import { handlingFor } from "@/modules/rules/weapons";
-import { computeSheet, defaultPlace, GEAR_KINDS, GEAR_PLACES, gearWeight, type GearPlace, type Owned } from "@/modules/rules/engine";
+import { computeSheet, GEAR_KINDS, type Owned } from "@/modules/rules/engine";
+import { newUid, normalizeGear, pieceName, SLOT_LABELS } from "@/modules/rules/gear";
+import Link from "next/link";
 import { ALWAYS_PRESENT, effectText, PLAYER_PICKS, PLAYER_POINTS, RULE_KINDS, type RuleEntry, type RuleKind } from "@/modules/rules/types";
 import { saveCharacterRules } from "./rules-actions";
 import type { SheetLayout } from "./templates";
@@ -36,7 +38,7 @@ export function CharacterRulesEditor({
   const t = useT();
   const uid = useId();
   const router = useRouter();
-  const [owned, setOwned] = useState<Owned[]>(c.rule_owned ?? []);
+  const [owned, setOwned] = useState<Owned[]>(() => normalizeGear(c.rule_owned ?? [], entries));
   const [sheetData, setSheetData] = useState<Record<string, string | number>>(c.sheet_data ?? {});
   const [addKind, setAddKind] = useState<RuleKind>("perk");
   const [query, setQuery] = useState("");
@@ -64,24 +66,26 @@ export function CharacterRulesEditor({
     });
     touch();
   }
-  const ownedOf = (id: string) => owned.find((o) => o.entryId === id);
-  function setGear(id: string, patch: Partial<Owned>) {
-    setOwned((os) => os.map((o) => (o.entryId === id ? { ...o, ...patch } : o)));
+  function setPiece(uid: string, patch: Partial<Owned>) {
+    setOwned((os) => os.map((o) => (o.uid === uid ? { ...o, ...patch } : o)));
     touch();
   }
-  const weights = gearWeight(entries, owned);
   const hasGear = owned.some((o) => GEAR_KINDS.has(byId.get(o.entryId)?.kind ?? ""));
-  const placeLabel: Record<GearPlace, string> = { worn: "On the body", hands: "In hands", pack: "Backpack" };
-  const handlingOf = (e: RuleEntry) => handlingFor(e, result, mine.has(e.id));
+  const handlingOf = (e: RuleEntry, o?: Owned) => handlingFor(e, result, mine.has(e.id), o ? { o, byId } : undefined);
   function add(id: string) {
     const e = byId.get(id);
-    // A weapon the character can't wield yet goes into the backpack.
-    const tooHard = !isGm && e?.kind === "weapon" && !handlingOf(e).ok;
-    setOwned((os) => (os.some((o) => o.entryId === id) ? os : [...os, tooHard ? { entryId: id, where: "pack" } : { entryId: id }]));
+    if (e && GEAR_KINDS.has(e.kind)) {
+      // Gear goes into the inventory as its own piece; an item already there just counts one more.
+      setOwned((os) => {
+        const stack = e.kind === "item" ? os.find((o) => o.entryId === id && !o.slot && !o.name && !o.fx?.length) : undefined;
+        return stack ? os.map((o) => (o === stack ? { ...o, qty: (o.qty ?? 1) + 1 } : o)) : [...os, { entryId: id, uid: newUid(), where: "pack" }];
+      });
+    } else setOwned((os) => (os.some((o) => o.entryId === id) ? os : [...os, { entryId: id }]));
     touch();
   }
-  function drop(id: string) {
-    setOwned((os) => os.filter((o) => o.entryId !== id));
+  /** Removes a perk, ability… or one piece of gear. */
+  function drop(o: Owned) {
+    setOwned((os) => os.filter((x) => (o.uid ? x.uid !== o.uid : x.entryId !== o.entryId)));
     touch();
   }
   function save() {
@@ -101,7 +105,7 @@ export function CharacterRulesEditor({
   const texts = layout.blocks.filter((b) => b.kind === "text");
   const needle = query.trim().toLocaleLowerCase("de");
   const offer = entries.filter(
-    (e) => e.kind === addKindShown && !mine.has(e.id) && !result.owned.has(e.id) && !e.hidden &&
+    (e) => e.kind === addKindShown && (GEAR_KINDS.has(e.kind) || (!mine.has(e.id) && !result.owned.has(e.id))) && !e.hidden &&
       (!needle || [e.name, e.short_desc, ...e.tags].join(" ").toLocaleLowerCase("de").includes(needle)),
   );
   const Icon = ({ e, size = "size-10" }: { e: RuleEntry; size?: string }) => (
@@ -190,49 +194,38 @@ export function CharacterRulesEditor({
         <section className="space-y-3 border border-border bg-panel p-3" data-testid="owned-entries">
           <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Has")}</h2>
           {hasGear && (
-            <div className="grid grid-cols-4 gap-1 border border-line/15 p-2 text-center" data-testid="gear-weight">
-              {(["all", ...GEAR_PLACES] as const).map((k) => (
-                <div key={k}>
-                  <p className="font-sc text-[0.7rem] uppercase tracking-[0.08em] text-muted">{k === "all" ? t("Weight") : t(placeLabel[k])}</p>
-                  <p className={`font-head ${k === "all" ? "text-2xl text-accent" : "text-lg"}`} data-testid={`weight-${k}`}>{fmt(weights[k])}</p>
-                </div>
-              ))}
-              <p className="col-span-4 text-[0.75rem] text-muted">{t("Formulas can use [Gewicht], [Gewicht getragen], [Gewicht Hände] and [Gewicht Rucksack].")}</p>
-            </div>
+            <Link href={`/campaigns/${c.campaign_id}/characters/${c.id}/inventory`} className="btn-ghost w-full" data-testid="to-inventory">
+              {t("Inventory & equipment")} →
+            </Link>
           )}
           {owned.filter((o) => !ALWAYS_PRESENT.has(byId.get(o.entryId)?.kind ?? "skill")).length + unlocked.filter((id) => !ALWAYS_PRESENT.has(byId.get(id)?.kind ?? "skill")).length === 0 && (
             <p className="text-sm italic text-muted">{t("Nothing yet. Add something below.")}</p>
           )}
           <ul className="space-y-2">
-            {[...owned.map((o) => o.entryId), ...unlocked]
-              .map((id) => byId.get(id))
-              .filter((e): e is RuleEntry => !!e && !ALWAYS_PRESENT.has(e.kind))
-              .map((e) => {
-                const fromStep = !mine.has(e.id);
+            {[...owned.map((o) => ({ o: o as Owned | undefined, e: byId.get(o.entryId) })), ...unlocked.map((id) => ({ o: undefined as Owned | undefined, e: byId.get(id) }))]
+              .filter((x): x is { o: Owned | undefined; e: RuleEntry } => !!x.e && !ALWAYS_PRESENT.has(x.e.kind))
+              .map(({ o, e }) => {
+                const fromStep = !o;
                 const off = result.blocked.has(e.id);
                 return (
-                  <li key={e.id} className={`flex items-start gap-2 ${off ? "opacity-60" : ""}`} data-testid="owned-entry">
+                  <li key={o?.uid ?? e.id} className={`flex items-start gap-2 ${off ? "opacity-60" : ""}`} data-testid="owned-entry">
                     <Icon e={e} />
                     <span className="min-w-0 flex-1">
-                      <b className="font-head">{e.name}</b>
+                      <b className="font-head">{o ? pieceName(o, e) : e.name}</b>
                       <span className="ml-2 font-sc text-[0.75rem] text-muted">{t(RULE_KINDS.find((k) => k.kind === e.kind)!.title)}</span>
                       {e.short_desc && <span className="block text-sm text-muted">{e.short_desc}</span>}
                       {e.effects.length > 0 && <span className="block font-mono text-[0.8rem] text-accent">{bonusText(e)}</span>}
                       {fromStep && <span className="block text-[0.8rem] text-good">{t("Unlocked by progress")}</span>}
                       {off && <span className="block text-[0.8rem] text-bad">{t("Not active right now")}</span>}
-                      {!fromStep && GEAR_KINDS.has(e.kind) && (() => {
-                        const o = ownedOf(e.id);
-                        const qty = o?.qty ?? 1;
+                      {o && GEAR_KINDS.has(e.kind) && (() => {
+                        const qty = o.qty ?? 1;
                         const w = Number(String(e.data?.weight ?? 0).replace(",", ".")) || 0;
-                        const place = o?.where ?? defaultPlace(e.kind);
-                        const h = e.kind === "weapon" ? handlingOf(e) : null;
+                        const h = e.kind === "weapon" ? handlingOf(e, o) : null;
                         return (
                           <>
                             <span className="mt-1 flex flex-wrap items-center gap-2 text-sm" data-testid="gear-row">
-                              <select aria-label={t("Where is {name}?", { name: e.name })} className="input w-auto py-1" value={place} onChange={(ev) => setGear(e.id, { where: ev.target.value as GearPlace })}>
-                                {GEAR_PLACES.map((pl) => <option key={pl} value={pl} disabled={pl === "hands" && h !== null && !h.ok && !isGm && place !== "hands"}>{t(placeLabel[pl])}</option>)}
-                              </select>
-                              <input aria-label={t("How many {name}?", { name: e.name })} type="number" min={0} className="input w-16 py-1" value={qty} onChange={(ev) => setGear(e.id, { qty: Math.max(0, Number(ev.target.value) || 0) })} />
+                              <span className={o.slot ? "text-good" : "text-muted"} data-testid="gear-place">{o.slot ? `${t("Equipped")}: ${t(SLOT_LABELS[o.slot])}` : t("In the inventory")}</span>
+                              <input aria-label={t("How many {name}?", { name: e.name })} type="number" min={0} className="input w-16 py-1" value={qty} onChange={(ev) => setPiece(o.uid!, { qty: Math.max(0, Number(ev.target.value) || 0) })} />
                               <span className="text-muted" data-no-i18n>× {fmt(w)} = <b className="text-foreground">{fmt(w * qty)}</b></span>
                             </span>
                             {h && (h.skill || h.accuracy !== 0 || h.tagged.length > 0) && (
@@ -255,7 +248,7 @@ export function CharacterRulesEditor({
                               );
                             })()}
                             {h && !h.ok && (
-                              <span className={`mt-0.5 block text-sm ${place === "hands" ? "text-bad" : "text-muted"}`} data-testid="weapon-too-hard">
+                              <span className={`mt-0.5 block text-sm ${o.slot ? "text-bad" : "text-muted"}`} data-testid="weapon-too-hard">
                                 {t("Needs {skill} {min} to be held in the hands (has {have}).", { skill: h.skill, min: fmt(h.min), have: fmt(h.skillValue) })}
                               </span>
                             )}
@@ -263,8 +256,8 @@ export function CharacterRulesEditor({
                         );
                       })()}
                     </span>
-                    {!fromStep && (
-                      <button type="button" className="btn-ghost btn-danger px-2 py-0.5 text-sm" onClick={() => drop(e.id)} aria-label={t("Remove {name}", { name: e.name })}>×</button>
+                    {o && (
+                      <button type="button" className="btn-ghost btn-danger px-2 py-0.5 text-sm" onClick={() => drop(o)} aria-label={t("Remove {name}", { name: e.name })}>×</button>
                     )}
                   </li>
                 );

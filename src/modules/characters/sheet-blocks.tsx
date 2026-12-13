@@ -12,7 +12,7 @@ import {
   ABILITY_NAMES, SKILLS, SPELL_LEVELS, carriedWeight, initials, initiative,
   passivePerception, proficiencyBonus, saveBonus, skillBonus, spellAttack, spellSaveDc,
 } from "./dnd";
-import { BarBlock, ComputedMod, DefenseBlock, RuleAttrsBlock, ComputedValue, EntriesBlock, SheetRulesProvider, SkillBarsBlock, ValuesBlock, type SheetRulesData } from "./rule-blocks";
+import { BarBlock, ComputedMod, DefenseBlock, RuleAttrsBlock, ComputedValue, EntriesBlock, SheetRulesProvider, SkillBarsBlock, ValuesBlock, isWeightBlock, OverviewStatus, type SheetRulesData } from "./rule-blocks";
 import { zoneOf, type SheetBlock, type SheetField, type SheetLayout } from "./templates";
 
 const SHORT: Record<Ability, string> = { str: "STR", dex: "DEX", con: "CON", int: "INT", wis: "WIS", cha: "CHA" };
@@ -366,7 +366,7 @@ function BlockBody({ c, block, mode }: { c: Character; block: SheetBlock; mode: 
     case "skillbars": return <SkillBarsBlock block={block} mode={mode} />;
     case "ruleattrs": return <RuleAttrsBlock block={block} />;
     case "entries": return <EntriesBlock block={block} />;
-    case "values": return <ValuesBlock block={block} />;
+    case "values": return <ValuesBlock block={block} mode={mode} />;
     case "defense": return <DefenseBlock />;
     case "separator": return null;
   }
@@ -405,7 +405,7 @@ export function CharacterOverview({ c, layout, url, rules }: { c: Character; lay
 
 function OverviewInner({ c, layout, url }: { c: Character; layout: SheetLayout; url: string | null }) {
   const t = useT();
-  const blocks = layout.blocks.filter((b) => b.overview);
+  const blocks = layout.blocks.filter((b) => b.overview && !isWeightBlock(b));
   const hasVitals = layout.blocks.some((b) => b.kind === "vitals");
   return (
     <div className="mx-auto max-w-md space-y-3" data-testid="character-overview">
@@ -418,6 +418,7 @@ function OverviewInner({ c, layout, url }: { c: Character; layout: SheetLayout; 
         </div>
         {hasVitals && <HpBox c={c} compact />}
       </div>
+      <OverviewStatus />
       {c.conditions?.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {c.conditions.map((x) => <span key={x} className="chip text-accent">{t(x)}</span>)}

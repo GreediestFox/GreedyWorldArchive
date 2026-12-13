@@ -24,6 +24,9 @@
   --shade: #000000;
   --good: #5fd37a;
   --bad: #f26457;
+  /* durability steps between good and bad (yellow 80–60 %, orange 60–40 %) */
+  --warn: #e3c341;
+  --orange: #ec8a2e;
   color-scheme: dark;
 }
 
@@ -48,6 +51,8 @@
   --shade: #ffffff;
   --good: #1d7a36;
   --bad: #c0262d;
+  --warn: #9a7b00;
+  --orange: #b85a00;
   color-scheme: light;
 }
 
@@ -92,6 +97,8 @@
   --color-shade: var(--shade);
   --color-good: var(--good);
   --color-bad: var(--bad);
+  --color-warn: var(--warn);
+  --color-orange: var(--orange);
   --color-on-accent: var(--on-accent);
   --font-head: var(--font-almendra), var(--font-grenze), var(--font-fell), Georgia, serif;
   --font-body: var(--font-fell), Georgia, serif;

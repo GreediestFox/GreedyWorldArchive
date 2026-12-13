@@ -5,6 +5,7 @@ import { entriesForLayout, loadEntries } from "@/modules/rules/data";
 import { computeSheet } from "@/modules/rules/engine";
 import type { RuleEntry } from "@/modules/rules/types";
 import { handlingFor, type Handling } from "@/modules/rules/weapons";
+import { normalizeGear } from "@/modules/rules/gear";
 import { cleanLayout, type SheetTemplate } from "@/modules/characters/templates";
 import {
   catalog, cleanSettings, cleanState, DODGE_PCT_NAMES, dodgeChance, EMPTY_STATE, gearMods, HP_MAX_NAMES, MIND_MAX_NAMES, MOD_NAMES, modBaseNames, readMods,
@@ -76,10 +77,12 @@ export async function loadDcs(supabase: SupabaseClient, campaignId: string, opts
     const saved = states.get(c.id) ?? EMPTY_STATE;
     // Armour put in the backpack or carried in the hands on Skills & items isn't worn.
     const state = { ...saved, armor: { ...saved.armor } };
-    for (const o of Array.isArray(c.rule_owned) ? c.rule_owned : [])
-      if (o.where && o.where !== "worn" && byId.get(o.entryId)?.kind === "armor") state.armor[o.entryId] = { con: saved.armor[o.entryId]?.con ?? {}, equipped: false };
+    // Pieces of gear (several of one entry possible): armour counts as worn when one piece of it is.
+    const owned = normalizeGear(Array.isArray(c.rule_owned) ? c.rule_owned : [], entries);
+    const wornArmor = new Set(owned.filter((o) => o.where === "worn").map((o) => o.entryId));
+    for (const o of owned)
+      if (byId.get(o.entryId)?.kind === "armor" && !wornArmor.has(o.entryId)) state.armor[o.entryId] = { con: saved.armor[o.entryId]?.con ?? {}, equipped: false };
     const layout = c.template_id ? layouts.get(c.template_id) ?? null : null;
-    const owned = Array.isArray(c.rule_owned) ? c.rule_owned : [];
     const base = characterBase(c, layout);
     for (const n of modBaseNames(typeNames)) if (!(n in base)) base[n] = 0;
     const result = computeSheet(base, entriesForLayout(entries, layout), owned);
@@ -113,7 +116,12 @@ export async function loadDcs(supabase: SupabaseClient, campaignId: string, opts
           .map((e) => [e.id, gearMods(result.gearBonuses(e), typeNames)] as const)
           .filter((x): x is [string, DcsMods] => !!x[1]),
       ),
-      handling: Object.fromEntries(entries.filter((e) => e.kind === "weapon").map((e) => [e.id, handlingFor(e, result, result.owned.has(e.id))])),
+      handling: Object.fromEntries(entries.filter((e) => e.kind === "weapon").map((e) => {
+        // The piece in the hands (else any piece) brings its mods' bonuses.
+        const pieces = owned.filter((o) => o.entryId === e.id);
+        const piece = pieces.find((o) => o.slot) ?? pieces[0];
+        return [e.id, handlingFor(e, result, result.owned.has(e.id), piece ? { o: piece, byId } : undefined)];
+      })),
       agility: firstOf(MOD_NAMES.agility),
       evade: layout ? firstOf(MOD_NAMES.evade) : null,
       dodge: (() => {

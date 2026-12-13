@@ -3,7 +3,9 @@
 // player save check and in the hit calculator.
 
 import { refKey } from "@/lib/formula";
+import { evalFormula, parseFormula } from "@/lib/formula";
 import type { GearBonus } from "./engine";
+import { isWeaponLocal, pieceEffects, type Owned } from "./gear";
 import type { RuleEntry } from "./types";
 
 /** Sheet values that hold the general attack bonus (DCS "Accuracy"). */
@@ -75,7 +77,31 @@ export function weaponHandling(e: WeaponLike, get: Get, bonuses: GearBonus[] = [
   };
 }
 
-/** A weapon's handling for a character, with the tag bonuses of their perks. */
-export function handlingFor(e: Pick<RuleEntry, "id" | "data" | "tags">, r: { get(n: string): { value: number } | undefined; gearBonuses(i: Pick<RuleEntry, "tags">): GearBonus[]; equipped(id: string): boolean }, owned = true): Handling {
-  return weaponHandling(e, (n) => r.get(n)?.value, r.gearBonuses(e), owned ? r.equipped(e.id) : true);
+type R = { get(n: string): { value: number } | undefined; gearBonuses(i: Pick<RuleEntry, "tags">): GearBonus[]; equipped(id: string): boolean };
+
+/**
+ * Bonuses one piece of a weapon carries for itself: fitted mods (Scope +10
+ * Treffsicherheit) and the GM's own effects on that piece, when they aim at
+ * accuracy, damage or the weapon's skill.
+ */
+export function pieceBonuses(e: WeaponLike, piece: Owned | undefined, byId: Map<string, Pick<RuleEntry, "id" | "effects" | "name">>, get: Get): GearBonus[] {
+  if (!piece) return [];
+  const skill = weaponSkill(e);
+  return pieceEffects(piece, byId)
+    .filter((x) => isWeaponLocal(x.effect.target, skill))
+    .map((x) => {
+      let amount = 0;
+      try { amount = evalFormula(parseFormula(x.effect.formula), { get }); } catch { amount = 0; }
+      return { target: x.effect.target, op: x.effect.op, amount, label: x.effect.label || x.from, tag: "", from: x.from };
+    });
+}
+
+/**
+ * A weapon's handling for a character, with the tag bonuses of their perks
+ * and (piece given) the bonuses of that piece's mods.
+ */
+export function handlingFor(e: Pick<RuleEntry, "id" | "data" | "tags">, r: R, owned = true, piece?: { o: Owned; byId: Map<string, Pick<RuleEntry, "id" | "effects" | "name">> }): Handling {
+  const get = (n: string) => r.get(n)?.value;
+  const own = piece ? pieceBonuses(e, piece.o, piece.byId, get) : [];
+  return weaponHandling(e, get, [...r.gearBonuses(e), ...own], owned ? (piece ? !!piece.o.slot || r.equipped(e.id) : r.equipped(e.id)) : true);
 }

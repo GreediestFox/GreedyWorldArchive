@@ -12,7 +12,7 @@ import { computeSheet, GEAR_KINDS, isSelfEffect, TAG_VALUE_KINDS } from "./engin
 import { FormulaInput, type NameOption } from "./formula-input";
 import { RuleCard } from "./rule-card";
 import { DcsFields } from "@/modules/damage/dcs-fields";
-import { DCS_KINDS, hasTag, KIND_FIELDS, RULE_KINDS, newId, type RuleEffect, type RuleEntry, type RuleKind, type RuleMilestone, type RuleReq } from "./types";
+import { CHOICE_LABELS, DCS_KINDS, hasTag, KIND_FIELDS, RULE_KINDS, newId, type RuleEffect, type RuleEntry, type RuleKind, type RuleMilestone, type RuleReq } from "./types";
 
 type Draft = Omit<RuleEntry, "campaign_id" | "created_at" | "updated_at" | "sort"> & { full_desc: string; tagsText: string };
 
@@ -251,6 +251,11 @@ export function EntryEditor({
                     <select id={`${uid}-k-${f.key}`} className="input" value={String(d.data[f.key] ?? "")} onChange={(e) => set({ data: { ...d.data, [f.key]: e.target.value } })}>
                       <option value="">—</option>
                       {others.filter((o) => o.kind === f.refKind).map((o) => <option key={o.id} value={o.ref || o.name}>{o.name}</option>)}
+                    </select>
+                  ) : f.type === "choice" ? (
+                    <select id={`${uid}-k-${f.key}`} className="input" value={String(d.data[f.key] ?? "")} onChange={(e) => set({ data: { ...d.data, [f.key]: e.target.value } })}>
+                      {!f.options?.includes("") && <option value="">—</option>}
+                      {f.options?.map((o) => <option key={o} value={o}>{t(CHOICE_LABELS[o] ?? o)}</option>)}
                     </select>
                   ) : (
                     <input

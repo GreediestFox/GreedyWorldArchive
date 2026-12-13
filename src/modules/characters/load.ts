@@ -5,6 +5,7 @@ import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import type { Character } from "@/lib/types";
 import { cleanSettings, cleanState } from "@/modules/damage/dcs";
 import { entriesForLayout, iconLinks, loadEntries } from "@/modules/rules/data";
+import { normalizeGear } from "@/modules/rules/gear";
 import type { SheetRulesData } from "./rule-blocks";
 import { layoutOf, type SheetTemplate } from "./templates";
 
@@ -43,7 +44,7 @@ export async function loadCharacter(campaignId: string, characterId: string, nex
   const rules: SheetRulesData = {
     entries,
     icons: await iconLinks(supabase, entries),
-    owned: Array.isArray(character.rule_owned) ? character.rule_owned : [],
+    owned: normalizeGear(Array.isArray(character.rule_owned) ? character.rule_owned : [], all),
     body: {
       hp: dcs.hp,
       hp_max: dcs.hp_max,

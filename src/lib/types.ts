@@ -1,3 +1,4 @@
+import type { Owned } from "@/modules/rules/gear";
 export type Role = "gm" | "player" | "observer";
 
 export const ROLE_LABELS: Record<Role, string> = { gm: "GM", player: "Player", observer: "Observer" };
@@ -133,7 +134,7 @@ export type Character = {
   /** Values of the template's own fields, by field id. */
   sheet_data?: Record<string, string | number>;
   /** Rules entries the character has (migration 0013); points go onto skill bars. */
-  rule_owned?: { entryId: string; points?: number; qty?: number; where?: "worn" | "hands" | "pack" }[];
+  rule_owned?: Owned[];
   updated_at: string;
 };
 
