@@ -35,6 +35,16 @@ export function DcsSettingsForm({ campaignId, settings }: { campaignId: string; 
         {opt("curve", "Condition to AR", [["linear", "AR × CON / 100 (Formula Sheet)"], ["curve", "Condition curve (DCS spec)"]])}
         {opt("wear", "Armour wear", [["simple", "ceil(A / 10), +1 on penetration, max 5 (Formula Sheet)"], ["durability", "A × I × (1 + P) / DUR (DCS spec)"]])}
         <div className="grid grid-cols-2 gap-2">
+          <div><label className="label" htmlFor={`${uid}-mh`}>{t("Most hits per burst")}</label><input id={`${uid}-mh`} type="number" min={1} max={30} className="input" value={s.maxHits} onChange={(e) => set({ maxHits: Number(e.target.value) || 5 })} data-testid="set-max-hits" /></div>
+          <div>
+            <label className="label" htmlFor={`${uid}-jam`}>{t("Guns can jam")}</label>
+            <select id={`${uid}-jam`} className="input" value={s.jam ? "1" : "0"} onChange={(e) => set({ jam: e.target.value === "1" })} data-testid="set-jam">
+              <option value="1">{t("Yes (reliability and wear)")}</option>
+              <option value="0">{t("No")}</option>
+            </select>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
           <div><label className="label" htmlFor={`${uid}-rmin`}>{t("Lowest RES %")}</label><input id={`${uid}-rmin`} type="number" className="input" value={s.resMin} onChange={(e) => set({ resMin: Number(e.target.value) })} /></div>
           <div><label className="label" htmlFor={`${uid}-rmax`}>{t("Highest RES %")}</label><input id={`${uid}-rmax`} type="number" className="input" value={s.resMax} onChange={(e) => set({ resMax: Number(e.target.value) })} /></div>
         </div>

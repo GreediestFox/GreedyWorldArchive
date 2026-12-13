@@ -9,5 +9,5 @@ export const damage: CampaignModule = {
   tile: { icon: "shield" },
   roles: ["gm", "observer"],
   Panel: DamagePanel,
-  migrations: ["0015_damage_system.sql"],
+  migrations: ["0015_damage_system.sql", "0017_ammunition.sql"],
 };

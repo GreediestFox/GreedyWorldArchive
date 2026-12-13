@@ -8,6 +8,8 @@ import { refKey } from "@/lib/formula";
 import { cleanEntryInput, newId } from "@/modules/rules/types";
 import { cleanSettings, cleanState, EMPTY_STATE, isZone, type CharacterDcs, type Injury } from "./dcs";
 import { DCS_DEFAULTS } from "./defaults";
+import { spend } from "@/modules/rules/ammo";
+import type { Owned } from "@/modules/rules/gear";
 
 // The DCS tables are the GM's: Row Level Security (is_campaign_gm, so a
 // locked GM side can't write either) decides; these shape input and report.
@@ -70,7 +72,21 @@ export type ApplyHit = {
   injury?: Partial<Injury> | null;
   summary: string;
   detail: Record<string, unknown>;
+  /** EP01 ballistics: rounds the attack fired, taken out of the attacker's gun (once per attack). */
+  spend?: Spend | null;
 };
+export type Spend = { characterId: string; uid: string; n: number };
+
+/** Takes fired rounds out of a gun's magazine on the attacker's character (GM or owner, by RLS). */
+async function spendRounds(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], sp: Spend): Promise<string | null> {
+  const n = Math.max(0, Math.min(999, Math.floor(Number(sp.n) || 0)));
+  if (!n || !/^[0-9a-f-]{36}$/i.test(String(sp.characterId))) return null;
+  const { data: c } = await supabase.from("characters").select("rule_owned").eq("id", sp.characterId).maybeSingle<{ rule_owned: Owned[] | null }>();
+  if (!c) return null;
+  const next = spend(Array.isArray(c.rule_owned) ? c.rule_owned : [], String(sp.uid).slice(0, 20), n);
+  const { error } = await supabase.from("characters").update({ rule_owned: next, updated_at: new Date().toISOString() }).eq("id", sp.characterId);
+  return error ? error.message : null;
+}
 
 /**
  * GM: put a worked-out hit on the record: HP down, armour condition down in
@@ -80,6 +96,10 @@ export type ApplyHit = {
 export async function applyHit(campaignId: string, hit: ApplyHit): Promise<{ error?: string }> {
   const t = await getT();
   const { supabase } = await requireUser();
+  if (hit.spend) {
+    const e = await spendRounds(supabase, hit.spend);
+    if (e) return { error: e };
+  }
   const zone = isZone(hit.zone) ? hit.zone : null;
   if (hit.characterId && zone) {
     const { state, error: e0 } = await readState(supabase, hit.characterId);
@@ -110,6 +130,29 @@ export async function applyHit(campaignId: string, hit: ApplyHit): Promise<{ err
     detail: hit.detail && typeof hit.detail === "object" ? hit.detail : {},
   });
   if (e2) return { error: missing(e2) ? t("The database update 0015 has not been run yet.") : e2.code === "42501" ? t("Only the GM can change this.") : e2.message };
+  paths(campaignId);
+  return {};
+}
+
+/**
+ * GM: an attack that did no damage (missed, jammed, suppressive fire): the
+ * rounds come out of the gun and it goes into the hit log.
+ */
+export async function recordShots(campaignId: string, input: { targetId: string | null; targetName: string; summary: string; detail: Record<string, unknown>; spend: Spend | null }): Promise<{ error?: string }> {
+  const t = await getT();
+  const { supabase } = await requireUser();
+  if (input.spend) {
+    const e = await spendRounds(supabase, input.spend);
+    if (e) return { error: e };
+  }
+  const { error } = await supabase.from("dcs_hits").insert({
+    campaign_id: campaignId,
+    character_id: input.targetId && /^[0-9a-f-]{36}$/i.test(input.targetId) ? input.targetId : null,
+    target_name: String(input.targetName ?? "").slice(0, 120),
+    summary: String(input.summary ?? "").slice(0, 500),
+    detail: input.detail && typeof input.detail === "object" ? input.detail : {},
+  });
+  if (error) return { error: missing(error) ? t("The database update 0015 has not been run yet.") : error.code === "42501" ? t("Only the GM can change this.") : error.message };
   paths(campaignId);
   return {};
 }
@@ -158,7 +201,13 @@ export async function addDcsDefaults(campaignId: string, _prev: FormState): Prom
       effects: (p.effects ?? []).map(([target, op, formula]) => ({ id: newId(), target, op, formula })),
     }),
   }));
-  const { error } = await supabase.from("rule_entries").insert(rows);
+  let { error } = await supabase.from("rule_entries").insert(rows);
+  if (error?.code === "23514" && rows.some((r) => r.kind === "ammo")) {
+    // Without 0017 the ammunition can't be stored: add the rest and say why it's missing.
+    const rest = rows.filter((r) => r.kind !== "ammo");
+    ({ error } = rest.length ? await supabase.from("rule_entries").insert(rest) : { error: null });
+    if (!error) { paths(campaignId); return { error: t("The database update 0017 has not been run yet."), added: rest.length }; }
+  }
   if (error) {
     if (missing(error) || error.code === "23514") return { error: t("The database update 0015 has not been run yet.") };
     return { error: error.code === "42501" ? t("Only the GM can change the rules.") : error.message };

@@ -9,6 +9,7 @@ import { entriesForLayout, loadEntries } from "@/modules/rules/data";
 import { computeSheet, defaultPlace, GEAR_KINDS, GEAR_PLACES, type Owned } from "@/modules/rules/engine";
 import { entrySlot, EQUIP_SLOTS, MOD_SLOTS, newUid, normalizeGear, type FittedMod, type ModSlot } from "@/modules/rules/gear";
 import { handlingFor, weaponSkillMin } from "@/modules/rules/weapons";
+import { cleanMag } from "@/modules/rules/ammo";
 import { cleanEffect, PLAYER_PICKS, PLAYER_POINTS, type RuleEffect, type RuleEntry } from "@/modules/rules/types";
 import { layoutOf, type SheetTemplate } from "./templates";
 
@@ -45,6 +46,10 @@ function gearOf(kind: string, o: Partial<Owned>, byId: Map<string, RuleEntry>): 
       mods[slot] = { entryId: me.id, uid: cleanUid(m.uid) || newUid(), ...(m.dur !== undefined && numIn(m.dur, 0, 100000) !== undefined ? { dur: numIn(m.dur, 0, 100000) } : {}) };
     }
     if (Object.keys(mods).length) out.mods = mods;
+  }
+  if (kind === "weapon" && o?.mag) {
+    const mag = cleanMag(byId.get(String(o.entryId ?? "")), o.mag, byId);
+    if (mag) out.mag = mag;
   }
   return out;
 }

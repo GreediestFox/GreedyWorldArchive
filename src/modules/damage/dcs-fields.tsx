@@ -5,9 +5,21 @@ import { useT } from "@/i18n/client";
 import { refKey } from "@/lib/formula";
 import type { RuleEntry, RuleKind } from "@/modules/rules/types";
 import {
-  DEFAULT_IMPACT, diceStats, fmt, makeZones, parseDice, rangeOf, ZONE_INFO, ZONES,
-  type ArmorDcs, type ArmorLayer, type DamageDcs, type MaterialDcs, type RangeZone, type WeaponDcs, type Zone,
+  AMMO_EFFECTS, DEFAULT_IMPACT, diceStats, fmt, makeZones, parseDice, rangeOf, ZONE_INFO, ZONES,
+  type AmmoDcs, type AmmoEffect, type ArmorDcs, type ArmorLayer, type DamageDcs, type MaterialDcs, type RangeZone, type WeaponDcs, type WeaponPart, type Zone,
 } from "./dcs";
+import { calibers } from "@/modules/rules/ammo";
+import { DEFAULT_RECOIL } from "./ballistics";
+
+/** What each ammunition effect does in the hit calculator. */
+export const AMMO_EFFECT_INFO: Record<AmmoEffect, { label: string; text: string }> = {
+  bleeding: { label: "Bleeding", text: "A hit that does damage suggests an injury that bleeds one step more (at least moderate)." },
+  fragmentation: { label: "Fragmentation", text: "The local injury check already triggers at half the zone's threshold." },
+  incendiary: { label: "Incendiary", text: "After a hit: ignition check d100; 25 or less sets the target on fire (Thermal). Add a Thermal damage part for burn damage on impact." },
+  armour_piercing: { label: "Armour-piercing", text: "Shown as a tag; its effect is the ammunition's higher P and P-flat." },
+  subsonic: { label: "Subsonic", text: "Quiet: hearing or spotting the shooter is harder. No effect on damage." },
+  payload: { label: "Special payload", text: "Its effect is written below and shown to the GM with every hit." },
+};
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 const numOr = (v: string) => (v === "" ? undefined : Number(v.replace(",", ".")));
@@ -206,15 +218,117 @@ export function DcsFields({
     );
   }
 
+  if (kind === "ammo") {
+    const d = value as AmmoDcs;
+    const dice = parseDice(String(data.damage ?? ""));
+    const st = dice ? diceStats(dice) : null;
+    const bands = d.bands ?? [];
+    const fx = d.effects ?? [];
+    return (
+      <section className="card space-y-4" data-testid="dcs-fields">
+        <h2 className="text-2xl font-bold">{t("Ammunition profile (EP01 ballistics)")}</h2>
+        <p className="text-[0.85rem] text-muted">{t("Guns with the same calibre can load it. Every bullet that hits rolls this damage on its own; the gun only decides whether it hits.")}</p>
+        {st ? (
+          <p className="text-sm text-muted">{t("Damage {dice}: minimum {min}, average {avg}, maximum {max}.", { dice: String(data.damage), min: st.min, avg: st.avg, max: st.max })}</p>
+        ) : (
+          <p className="text-sm text-bad">{t("Set the damage dice above (e.g. 3d8).")}</p>
+        )}
+        {!calibers({ data }).length && <p className="text-sm text-bad">{t("Set a calibre above, or no gun can load it.")}</p>}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className="label" htmlFor={`${uid}-p`}>{t("Penetration %")}</label>
+            <input id={`${uid}-p`} type="number" min={0} max={100} className="input" value={d.pen ?? ""} placeholder="0" onChange={(e) => onChange({ ...d, pen: numOr(e.target.value) })} data-testid="ammo-pen" />
+          </div>
+          <div>
+            <label className="label" htmlFor={`${uid}-pf`}>{t("Flat penetration")}</label>
+            <input id={`${uid}-pf`} type="number" className="input" value={d.penFlat ?? ""} placeholder="0" onChange={(e) => onChange({ ...d, penFlat: numOr(e.target.value) })} data-testid="ammo-pen-flat" />
+          </div>
+          <div>
+            <label className="label" htmlFor={`${uid}-im`}>{t("Impact factor")}</label>
+            <input id={`${uid}-im`} type="number" step="0.1" className="input" value={d.impact ?? ""} placeholder={t("damage type")} onChange={(e) => onChange({ ...d, impact: numOr(e.target.value) })} />
+          </div>
+        </div>
+        <div className="space-y-2">
+          <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Effects")}</h3>
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {AMMO_EFFECTS.map((k) => (
+              <label key={k} className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1 size-4 accent-[var(--crimson)]" checked={fx.includes(k)} data-testid={`ammo-fx-${k}`}
+                  onChange={(e) => onChange({ ...d, effects: e.target.checked ? [...fx, k] : fx.filter((x) => x !== k) })} />
+                <span><b>{t(AMMO_EFFECT_INFO[k].label)}</b><span className="block text-[0.8rem] text-muted">{t(AMMO_EFFECT_INFO[k].text)}</span></span>
+              </label>
+            ))}
+          </div>
+          {fx.includes("payload") && (
+            <div>
+              <label className="label" htmlFor={`${uid}-pl`}>{t("What the payload does")}</label>
+              <input id={`${uid}-pl`} className="input" maxLength={300} value={d.payload ?? ""} onChange={(e) => onChange({ ...d, payload: e.target.value })} />
+            </div>
+          )}
+        </div>
+        <PartsEditor parts={d.parts ?? []} types={types} noTypes={noTypes} hint={t("Incendiary rounds can be part Thermal. Each part is worked out against its own resistance. Leave empty to use the ammunition's one damage type.")} onChange={(parts) => onChange({ ...d, parts })} />
+        <div className="space-y-2" data-testid="ammo-bands">
+          <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Damage by distance (optional)")}</h3>
+          <p className="text-[0.85rem] text-muted">{t("For ammunition that changes with distance, like buckshot: 4d8 up to 10, 3d8 up to 25, 1d8 further. Beyond the last band its dice count. Empty = the damage above at every distance.")}</p>
+          {bands.map((b, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-muted">{t("up to")}</span>
+              <input aria-label={t("Up to distance")} type="number" className="input w-24 py-1" value={b.to} onChange={(e) => onChange({ ...d, bands: bands.map((x, j) => (j === i ? { ...x, to: Number(e.target.value.replace(",", ".")) || 0 } : x)) })} />
+              <input aria-label={t("Damage dice")} className="input w-24 py-1" value={b.dice} onChange={(e) => onChange({ ...d, bands: bands.map((x, j) => (j === i ? { ...x, dice: e.target.value } : x)) })} />
+              <button type="button" className="btn-ghost btn-danger px-2 py-0.5 text-sm" onClick={() => onChange({ ...d, bands: bands.filter((_, j) => j !== i) })} aria-label={t("Remove")}>✕</button>
+            </div>
+          ))}
+          <button type="button" className="btn-ghost text-sm" onClick={() => onChange({ ...d, bands: [...bands, { to: (bands.at(-1)?.to ?? 0) + 10, dice: String(data.damage ?? "1d8") }] })}>{t("+ Band")}</button>
+        </div>
+      </section>
+    );
+  }
+
   if (kind === "weapon") {
     const d = value as WeaponDcs;
     const parts = d.parts ?? [];
     const dice = parseDice(String(data.damage ?? ""));
     const st = dice ? diceStats(dice) : null;
+    const gun = calibers({ data }).length > 0;
+    const modes = d.modes ?? {};
+    const setModes = (p: Partial<NonNullable<WeaponDcs["modes"]>>) => onChange({ ...d, modes: { ...modes, ...p } });
     return (
       <section className="card space-y-4" data-testid="dcs-fields">
         <h2 className="text-2xl font-bold">{t("Damage calculation (EP01)")}</h2>
-        {st && (
+        {gun && (
+          <div className="space-y-3 border border-crimson/40 p-3" data-testid="gun-fields">
+            <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Gun (EP01 ballistics)")}</h3>
+            <p className="text-[0.85rem] text-muted">{t("This weapon has a calibre, so it is a gun: damage, damage type and penetration come from the ammunition loaded in it. Its own Damage and Penetration below are not used.")}</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="flex items-center gap-2 text-sm sm:col-span-3">
+                <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={modes.single !== false} onChange={(e) => setModes({ single: e.target.checked ? undefined : false })} data-testid="mode-single" />
+                {t("Single shot")}
+              </label>
+              <div>
+                <label className="label" htmlFor={`${uid}-burst`}>{t("Burst: rounds (0 = no burst)")}</label>
+                <input id={`${uid}-burst`} type="number" min={0} className="input" value={modes.burst ?? ""} placeholder="0" onChange={(e) => setModes({ burst: numOr(e.target.value) })} data-testid="mode-burst" />
+              </div>
+              <div>
+                <label className="label" htmlFor={`${uid}-auto`}>{t("Full auto: rounds (0 = none)")}</label>
+                <input id={`${uid}-auto`} type="number" min={0} className="input" value={modes.auto ?? ""} placeholder="0" onChange={(e) => setModes({ auto: numOr(e.target.value) })} data-testid="mode-auto" />
+              </div>
+              <div>
+                <label className="label" htmlFor={`${uid}-sup`}>{t("Suppressive fire: rounds (0 = none)")}</label>
+                <input id={`${uid}-sup`} type="number" min={0} className="input" value={modes.suppress ?? ""} placeholder="0" onChange={(e) => setModes({ suppress: numOr(e.target.value) })} />
+              </div>
+              <div>
+                <label className="label" htmlFor={`${uid}-rec`}>{t("Recoil: % less per follow-up shot")}</label>
+                <input id={`${uid}-rec`} type="number" min={0} className="input" value={d.recoil ?? ""} placeholder={String(DEFAULT_RECOIL)} onChange={(e) => onChange({ ...d, recoil: numOr(e.target.value) })} data-testid="gun-recoil" />
+              </div>
+              <div>
+                <label className="label" htmlFor={`${uid}-rel`}>{t("Reliability %")}</label>
+                <input id={`${uid}-rel`} type="number" min={0} max={100} className="input" value={d.reliability ?? ""} placeholder="100" onChange={(e) => onChange({ ...d, reliability: numOr(e.target.value) })} data-testid="gun-reliability" />
+              </div>
+            </div>
+            <p className="text-[0.8rem] text-muted">{t("Jam chance = 100 − reliability, plus 1 % for every 10 % of durability the piece has lost. Checked once per attack when jamming is on in the DCS settings.")}</p>
+          </div>
+        )}
+        {st && !gun && (
           <p className="text-sm text-muted">
             {t("Damage {dice}: minimum {min}, average {avg}, maximum {max}.", { dice: String(data.damage), min: st.min, avg: st.avg, max: st.max })}
           </p>
@@ -241,28 +355,36 @@ export function DcsFields({
             <input id={`${uid}-im`} type="number" step="0.1" className="input" value={d.impact ?? ""} placeholder={t("damage type")} onChange={(e) => onChange({ ...d, impact: numOr(e.target.value) })} />
           </div>
         </div>
-        <div className="space-y-2">
-          <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Mixed damage (optional)")}</h3>
-          <p className="text-[0.85rem] text-muted">{t("A grenade can be 60% explosive and 40% ballistic. Each part is worked out against its own resistance; flat penetration is split by share. Leave empty to use the weapon's one damage type.")}</p>
-          {noTypes}
-          {parts.map((p, i) => (
-            <div key={i} className="flex flex-wrap items-center gap-2">
-              <select aria-label={t("Damage type")} className="input w-48" value={p.type} onChange={(e) => onChange({ ...d, parts: parts.map((x, j) => (j === i ? { ...x, type: e.target.value } : x)) })}>
-                <option value="">—</option>
-                {types.map((ty) => <option key={ty.id} value={ty.ref || ty.name}>{ty.name}</option>)}
-              </select>
-              <input aria-label={t("Share %")} type="number" className="input w-24" value={p.share} onChange={(e) => onChange({ ...d, parts: parts.map((x, j) => (j === i ? { ...x, share: Number(e.target.value) || 0 } : x)) })} />
-              <span className="text-muted">%</span>
-              <button type="button" className="btn-ghost btn-danger px-3 py-1 text-sm" onClick={() => onChange({ ...d, parts: parts.filter((_, j) => j !== i) })}>{t("Remove")}</button>
-            </div>
-          ))}
-          <button type="button" className="btn-ghost" onClick={() => onChange({ ...d, parts: [...parts, { type: "", share: parts.length ? 0 : 100 }] })}>{t("+ Damage part")}</button>
-        </div>
+        {!gun && <PartsEditor parts={parts} types={types} noTypes={noTypes} hint={t("A grenade can be 60% explosive and 40% ballistic. Each part is worked out against its own resistance; flat penetration is split by share. Leave empty to use the weapon's one damage type.")} onChange={(p) => onChange({ ...d, parts: p.length ? p : undefined })} />}
         <RangeZonesEditor zones={d.zones ?? []} range={rangeOf(data.range)} onChange={(zones) => onChange({ ...d, zones: zones.length ? zones : undefined })} />
       </section>
     );
   }
   return null;
+}
+
+/** Mixed damage: shares per damage type (weapons and ammunition). */
+function PartsEditor({ parts, types, noTypes, hint, onChange }: { parts: WeaponPart[]; types: RuleEntry[]; noTypes: React.ReactNode; hint: string; onChange: (p: WeaponPart[]) => void }) {
+  const t = useT();
+  return (
+    <div className="space-y-2">
+      <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Mixed damage (optional)")}</h3>
+      <p className="text-[0.85rem] text-muted">{hint}</p>
+      {noTypes}
+      {parts.map((p, i) => (
+        <div key={i} className="flex flex-wrap items-center gap-2">
+          <select aria-label={t("Damage type")} className="input w-48" value={p.type} onChange={(e) => onChange(parts.map((x, j) => (j === i ? { ...x, type: e.target.value } : x)))}>
+            <option value="">—</option>
+            {types.map((ty) => <option key={ty.id} value={ty.ref || ty.name}>{ty.name}</option>)}
+          </select>
+          <input aria-label={t("Share %")} type="number" className="input w-24" value={p.share} onChange={(e) => onChange(parts.map((x, j) => (j === i ? { ...x, share: Number(e.target.value) || 0 } : x)))} />
+          <span className="text-muted">%</span>
+          <button type="button" className="btn-ghost btn-danger px-3 py-1 text-sm" onClick={() => onChange(parts.filter((_, j) => j !== i))}>{t("Remove")}</button>
+        </div>
+      ))}
+      <button type="button" className="btn-ghost" onClick={() => onChange([...parts, { type: "", share: parts.length ? 0 : 100 }])}>{t("+ Damage part")}</button>
+    </div>
+  );
 }
 
 /**

@@ -19,6 +19,7 @@ import {
 } from "@/modules/rules/gear";
 import { CHOICE_LABELS, effectText, RULE_KINDS, type RuleEntry } from "@/modules/rules/types";
 import { handlingFor } from "@/modules/rules/weapons";
+import { isBallistic, magazineSize } from "@/modules/rules/ammo";
 import { Glyph, ItemTile, StatusIcons, WeightBar } from "./gear-ui";
 import { giveGear, saveCharacterRules } from "./rules-actions";
 import { gearStatuses } from "./statuses";
@@ -292,7 +293,9 @@ export function Inventory({
                   <dt className="text-muted">{t("Amount")}</dt><dd data-no-i18n>{fmt(o.qty ?? 1)}</dd>
                   <dt className="text-muted">{t("Weight")}</dt><dd data-no-i18n>{fmt(pieceWeight(o, byId))} kg</dd>
                   {d && <><dt className="text-muted">{t("Durability")}</dt><dd data-no-i18n>{fmt(d.now)} / {fmt(d.max)} ({d.pct} %)</dd></>}
-                  {e.data?.damage && <><dt className="text-muted">{t("Damage")}</dt><dd data-no-i18n>{String(e.data.damage)}{h && h.damage ? ` ${h.damage > 0 ? "+" : "−"}${fmt(Math.abs(h.damage))}` : ""}</dd></>}
+                  {isBallistic(e) && <><dt className="text-muted">{t("Magazine")}</dt><dd data-no-i18n data-testid="piece-magazine">{o.mag ? `${byId.get(o.mag.entryId)?.name ?? "?"} · ${o.mag.n}${magazineSize(e) ? ` / ${magazineSize(e)}` : ""}` : t("empty")}</dd></>}
+                  {e.kind === "ammo" && e.data?.caliber && <><dt className="text-muted">{t("Calibre")}</dt><dd data-no-i18n>{String(e.data.caliber)}</dd></>}
+                  {e.data?.damage && !isBallistic(e) && <><dt className="text-muted">{t("Damage")}</dt><dd data-no-i18n>{String(e.data.damage)}{h && h.damage ? ` ${h.damage > 0 ? "+" : "−"}${fmt(Math.abs(h.damage))}` : ""}</dd></>}
                   {h && <><dt className="text-muted">{t("Attack")}</dt><dd data-no-i18n>{h.bonus >= 0 ? "+" : "−"}{fmt(Math.abs(h.bonus))}</dd></>}
                 </dl>
               </div>
@@ -322,7 +325,7 @@ export function Inventory({
                   <button type="button" className="btn-ghost" onClick={() => use(o.uid!)} data-testid="act-use">{t("Use")}</button>
                 )}
                 {e.kind === "weapon" && (
-                  <Link href={`${base}/inventory/${o.uid}`} className="btn-ghost" data-testid="act-modify">{t("Modify")}</Link>
+                  <Link href={`${base}/inventory/${o.uid}`} className="btn-ghost" data-testid="act-modify">{isBallistic(e) ? t("Modify / reload") : t("Modify")}</Link>
                 )}
                 {isGm && e.kind !== "weapon" && (
                   <Link href={`${base}/inventory/${o.uid}`} className="btn-ghost" data-testid="act-edit">{t("Edit piece")}</Link>

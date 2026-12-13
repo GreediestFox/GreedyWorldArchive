@@ -9,14 +9,15 @@ import { cleanDcs } from "@/modules/damage/dcs";
 // requirements (attribute and skill levels) are met; abilities are unlocked
 // by perks or by steps on a skill's progression.
 
-export type RuleKind = "attribute" | "skill" | "perk" | "ability" | "weapon" | "damage" | "armor" | "item" | "material";
+export type RuleKind = "attribute" | "skill" | "perk" | "ability" | "weapon" | "ammo" | "damage" | "armor" | "item" | "material";
 
 export const RULE_KINDS: { kind: RuleKind; title: string; plural: string; hint: string }[] = [
   { kind: "attribute", title: "Attribute", plural: "Attributes", hint: "A base value every character has (e.g. Strength). Players raise it with points; skills use it in their formulas." },
   { kind: "skill", title: "Skill", plural: "Skills", hint: "A value that grows, shown as a fillable bar with a progression track. It goes up through perks." },
   { kind: "perk", title: "Perk", plural: "Perks", hint: "Players pick it once its requirements are met (e.g. Revolver 15). Raises skills and can unlock abilities." },
   { kind: "ability", title: "Ability", plural: "Special abilities", hint: "Unlocked by a perk or a step on a skill's progression; its bonuses change other values." },
-  { kind: "weapon", title: "Weapon type", plural: "Weapon types", hint: "Damage, damage type and which skill it uses." },
+  { kind: "weapon", title: "Weapon type", plural: "Weapon types", hint: "Damage, damage type and which skill it uses. A gun with a calibre takes its damage from the loaded ammunition." },
+  { kind: "ammo", title: "Ammunition", plural: "Ammunition", hint: "What a gun fires: damage dice, damage type, penetration and effects (EP01 ballistics). Guns with the same calibre can load it (migration 0017)." },
   { kind: "damage", title: "Damage type", plural: "Damage types", hint: "Fire, cut, blunt… for weapons and resistances." },
   { kind: "armor", title: "Armor type", plural: "Armor types", hint: "Layers of materials with their armour rating, coverage per hit zone and what it costs to wear." },
   { kind: "material", title: "Material", plural: "Materials", hint: "What armour layers are made of: resistance per damage type and durability (EP01 DCS)." },
@@ -124,9 +125,18 @@ export const KIND_FIELDS: Record<RuleKind, { key: string; label: string; type: "
     { key: "skill", label: "Skill used", type: "ref", refKind: "skill" },
     { key: "skill_min", label: "Minimum skill to wield", type: "number" },
     { key: "range", label: "Range", type: "text" },
+    { key: "caliber", label: "Calibre", type: "text" },
+    { key: "magazine", label: "Magazine size", type: "number" },
     { key: "weight", label: "Weight", type: "number" },
     { key: "hands", label: "Hands", type: "choice", options: ["1", "2"] },
     { key: "durability", label: "Durability", type: "number" },
+  ],
+  ammo: [
+    { key: "damage", label: "Damage", type: "text" },
+    { key: "damage_type", label: "Damage type", type: "ref", refKind: "damage" },
+    { key: "caliber", label: "Calibre", type: "text" },
+    { key: "weight", label: "Weight per round", type: "number" },
+    { key: "price", label: "Price", type: "text" },
   ],
   damage: [{ key: "color", label: "Colour", type: "text" }],
   armor: [
@@ -167,7 +177,7 @@ export const CHOICE_LABELS: Record<string, string> = {
 export type KindField = (typeof KIND_FIELDS)[RuleKind][number];
 
 /** Kinds with EP01 DCS values (rule_entries.dcs). */
-export const DCS_KINDS = new Set<RuleKind>(["damage", "material", "armor", "weapon"]);
+export const DCS_KINDS = new Set<RuleKind>(["damage", "material", "armor", "weapon", "ammo"]);
 
 export function newId(): string {
   return Math.random().toString(36).slice(2, 10);
@@ -201,7 +211,7 @@ export function modFormula(mod: string, label: string): string {
 /** Kinds always present on every character (the others only when owned). */
 export const ALWAYS_PRESENT = new Set<RuleKind>(["attribute", "skill"]);
 /** Kinds players may add to their own character themselves. */
-export const PLAYER_PICKS = new Set<RuleKind>(["perk", "weapon", "armor", "item"]);
+export const PLAYER_PICKS = new Set<RuleKind>(["perk", "weapon", "armor", "item", "ammo"]);
 /** Kinds whose value players may raise with their own points. */
 export const PLAYER_POINTS = new Set<RuleKind>(["attribute"]);
 
