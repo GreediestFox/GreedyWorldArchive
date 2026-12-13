@@ -5,7 +5,7 @@
 -- to another character of the campaign goes through this function: it takes
 -- the piece (by its uid in characters.rule_owned) off the giver and puts it
 -- into the receiver's inventory, in one step. Allowed for the giver's owner
--- or the GM (is_campaign_gm, so a locked GM side can't). Observers can't.
+-- (while a member of the campaign) or the GM (is_campaign_gm, so a locked GM side can't). Observers can't.
 --
 --   give_gear(from_character, to_character, piece_uid, amount)
 --     amount  how many of a stack (null or more than there are = all)
@@ -37,7 +37,9 @@ begin
   if giver.id is null or taker.id is null or giver.campaign_id <> taker.campaign_id then
     raise exception 'unknown character';
   end if;
-  if giver.owner_id <> (select auth.uid()) and not (select public.is_campaign_gm(giver.campaign_id)) then
+  -- The GM, or the owner while still a member of the campaign (a removed player keeps no rights).
+  if not (select public.is_campaign_gm(giver.campaign_id))
+     and not (giver.owner_id = (select auth.uid()) and (select public.is_campaign_member(giver.campaign_id))) then
     raise exception 'not your character';
   end if;
   if exists (
