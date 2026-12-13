@@ -153,8 +153,10 @@ export type DcsSettings = {
   /** Resistance limits in percent (DCS 5.1). */
   resMin: number;
   resMax: number;
+  /** Attack (default "range"; the d20 is for skill checks): the weapon's range zone chance less the target's dodge %, or the old d20 + Accuracy against Evade (EP01). */
+  attack: "d20" | "range";
 };
-export const DEFAULT_SETTINGS: DcsSettings = { hp: 50, multi: "best", curve: "linear", wear: "simple", resMin: -50, resMax: 80 };
+export const DEFAULT_SETTINGS: DcsSettings = { hp: 50, multi: "best", curve: "linear", wear: "simple", resMin: -50, resMax: 80, attack: "range" };
 
 export function cleanSettings(v: unknown): DcsSettings {
   const s = (v ?? {}) as Partial<DcsSettings>;
@@ -169,6 +171,7 @@ export function cleanSettings(v: unknown): DcsSettings {
     wear: s.wear === "durability" ? "durability" : "simple",
     resMin: n(s.resMin, -50, -100, 0),
     resMax: n(s.resMax, 80, 0, 100),
+    attack: s.attack === "d20" ? "d20" : "range",
   };
 }
 
@@ -215,7 +218,53 @@ export type WeaponDcs = {
   /** Critical multiplier (open decision; only used when the GM ticks it). */
   crit?: number;
   accuracy?: number;
+  /** Treffersicherheit zones: the hit chance in percent up to each distance, nearest first. */
+  zones?: RangeZone[];
 };
+
+// ---------------------------------------------------------------------------
+// Range zones and dodge (attack mode "range")
+// ---------------------------------------------------------------------------
+/** Up to `to` (metres or squares, as the GM measures) the weapon hits with `chance` %. */
+export type RangeZone = { to: number; chance: number };
+
+/** The first number in a weapon's Range text ("30 m", "12/24" → 30, 12). */
+export function rangeOf(text: unknown): number | null {
+  const m = String(text ?? "").replace(",", ".").match(/\d+(?:\.\d+)?/);
+  const n = m ? Number(m[0]) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** `count` equal zones up to `max`, the chance falling evenly from `near` to `far` %. */
+export function makeZones(max: number, count = 5, near = 90, far = 10): RangeZone[] {
+  const n = Math.max(1, Math.min(12, Math.round(count)));
+  return Array.from({ length: n }, (_, i) => ({
+    to: Math.round((max * (i + 1)) / n * 10) / 10,
+    chance: Math.round(n === 1 ? near : near + ((far - near) * i) / (n - 1)),
+  }));
+}
+
+/** The zone a target at `distance` stands in (index + chance), or null when it is out of range. */
+export function zoneAt(zones: RangeZone[] | undefined, distance: number): { index: number; zone: RangeZone } | null {
+  const list = zones ?? [];
+  for (let i = 0; i < list.length; i++) if (distance <= list[i]!.to) return { index: i, zone: list[i]! };
+  return null;
+}
+
+/**
+ * Hit chance in percent: the zone chance (plus any bonus in points), reduced
+ * by the target's dodge share. 90 % zone, 30 % dodge → 90 × (1 − 0.3) = 63 %.
+ */
+export function hitChance(zoneChance: number, dodgePct: number, bonus = 0): number {
+  const z = Math.min(100, Math.max(0, zoneChance + bonus));
+  const d = Math.min(100, Math.max(0, dodgePct)) / 100;
+  return Math.round(z * (1 - d) * 10) / 10;
+}
+
+/** Dodge % from the d20 value Ausweichen: the chance an attack with no Accuracy bonus misses (d20 < Evade). */
+export const dodgeChance = (evade: number) => Math.round(Math.min(1, Math.max(0, (Math.floor(evade) - 1) / 20)) * 100);
+/** Sheet values that hold the dodge chance in percent directly; they win over the one from Ausweichen. */
+export const DODGE_PCT_NAMES = ["Ausweichen %", "Ausweichchance", "Evade %", "Dodge %"] as const;
 
 const num = (v: unknown, d = 0) => {
   const n = Number(String(v ?? "").replace(",", "."));
@@ -268,6 +317,11 @@ export function cleanDcs(kind: string, v: unknown): Record<string, unknown> {
     if (d.impact !== undefined && d.impact !== "") out.impact = clampN(d.impact, 0, 10);
     if (d.crit !== undefined && d.crit !== "") out.crit = clampN(d.crit, 0, 10);
     if (d.accuracy !== undefined && d.accuracy !== "") out.accuracy = clampN(d.accuracy, -100, 100);
+    const zones = (Array.isArray(d.zones) ? d.zones.slice(0, 12) : [])
+      .map((z: Record<string, unknown>) => ({ to: Math.round(clampN(z?.to, 0, 100000) * 10) / 10, chance: Math.round(clampN(z?.chance, 0, 100)) }))
+      .filter((z) => z.to > 0)
+      .sort((a, b) => a.to - b.to);
+    if (zones.length) out.zones = zones;
     const parts = (Array.isArray(d.parts) ? d.parts.slice(0, 6) : [])
       .map((p: Record<string, unknown>) => ({ type: s80(p?.type), share: clampN(p?.share, 0, 100) }))
       .filter((p) => p.type && p.share > 0);
@@ -833,5 +887,5 @@ export function weaponProfile(e: EntryLike, cat: DcsCatalog) {
   const parts = d.parts?.length
     ? d.parts.map((p) => ({ ...typeOf(p.type), share: p.share / 100 }))
     : [{ ...typeOf(String(e.data?.damage_type ?? "")), share: 1 }];
-  return { dice: String(e.data?.damage ?? ""), parts, pen: (d.pen ?? 0) / 100, penFlat: d.penFlat ?? 0, crit: d.crit ?? 1, accuracy: d.accuracy ?? 0 };
+  return { dice: String(e.data?.damage ?? ""), parts, pen: (d.pen ?? 0) / 100, penFlat: d.penFlat ?? 0, crit: d.crit ?? 1, accuracy: d.accuracy ?? 0, zones: d.zones ?? [] };
 }

@@ -1,12 +1,12 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { useT } from "@/i18n/client";
 import { refKey } from "@/lib/formula";
 import type { RuleEntry, RuleKind } from "@/modules/rules/types";
 import {
-  DEFAULT_IMPACT, diceStats, parseDice, ZONE_INFO, ZONES,
-  type ArmorDcs, type ArmorLayer, type DamageDcs, type MaterialDcs, type WeaponDcs, type Zone,
+  DEFAULT_IMPACT, diceStats, fmt, makeZones, parseDice, rangeOf, ZONE_INFO, ZONES,
+  type ArmorDcs, type ArmorLayer, type DamageDcs, type MaterialDcs, type RangeZone, type WeaponDcs, type Zone,
 } from "./dcs";
 
 const newId = () => Math.random().toString(36).slice(2, 10);
@@ -258,8 +258,54 @@ export function DcsFields({
           ))}
           <button type="button" className="btn-ghost" onClick={() => onChange({ ...d, parts: [...parts, { type: "", share: parts.length ? 0 : 100 }] })}>{t("+ Damage part")}</button>
         </div>
+        <RangeZonesEditor zones={d.zones ?? []} range={rangeOf(data.range)} onChange={(zones) => onChange({ ...d, zones: zones.length ? zones : undefined })} />
       </section>
     );
   }
   return null;
+}
+
+/**
+ * Treffersicherheit zones of a weapon: the hit chance falls from the zone
+ * right in front of the attacker to the last one at the edge of its range.
+ * Used by the hit calculator when the campaign attacks by range.
+ */
+function RangeZonesEditor({ zones, range, onChange }: { zones: RangeZone[]; range: number | null; onChange: (z: RangeZone[]) => void }) {
+  const t = useT();
+  const uid = useId();
+  const [max, setMax] = useState(String(range ?? zones.at(-1)?.to ?? 30));
+  const [count, setCount] = useState(String(zones.length || 5));
+  const [near, setNear] = useState(String(zones[0]?.chance ?? 90));
+  const [far, setFar] = useState(String(zones.at(-1)?.chance ?? 10));
+  const set = (i: number, p: Partial<RangeZone>) => onChange(zones.map((z, j) => (j === i ? { ...z, ...p } : z)));
+  return (
+    <div className="space-y-2" data-testid="range-zones">
+      <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Hit chance by distance")}</h3>
+      <p className="text-[0.85rem] text-muted">{t("The Treffersicherheit zones from the attacker to the edge of the weapon's range. The target's dodge % lowers the chance of the zone it stands in. Only used when the campaign attacks by range (DCS settings).")}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <div><label className="label" htmlFor={`${uid}-max`}>{t("Range")}</label><input id={`${uid}-max`} type="number" className="input w-24" value={max} onChange={(e) => setMax(e.target.value)} /></div>
+        <div><label className="label" htmlFor={`${uid}-n`}>{t("Zones")}</label><input id={`${uid}-n`} type="number" min={1} max={12} className="input w-20" value={count} onChange={(e) => setCount(e.target.value)} /></div>
+        <div><label className="label" htmlFor={`${uid}-near`}>{t("Closest %")}</label><input id={`${uid}-near`} type="number" className="input w-20" value={near} onChange={(e) => setNear(e.target.value)} /></div>
+        <div><label className="label" htmlFor={`${uid}-far`}>{t("At max range %")}</label><input id={`${uid}-far`} type="number" className="input w-20" value={far} onChange={(e) => setFar(e.target.value)} /></div>
+        <button type="button" className="btn-ghost" data-testid="range-zones-fill" onClick={() => { const m = Number(max.replace(",", ".")); if (m > 0) onChange(makeZones(m, Number(count) || 5, Number(near) || 0, Number(far) || 0)); }}>
+          {zones.length ? t("Fill again") : t("Make zones")}
+        </button>
+      </div>
+      {zones.length > 0 && (
+        <ol className="space-y-1">
+          {zones.map((z, i) => (
+            <li key={i} className="grid grid-cols-[3.5rem_6rem_auto_5rem_minmax(0,1fr)_auto] items-center gap-2 text-sm" data-testid="range-zone">
+              <span className="text-muted" data-no-i18n>{fmt(i ? zones[i - 1]!.to : 0)} –</span>
+              <input aria-label={t("Up to distance")} type="number" className="input py-1" value={z.to} onChange={(e) => set(i, { to: Number(e.target.value.replace(",", ".")) || 0 })} />
+              <span className="text-muted">→</span>
+              <input aria-label={t("Hit chance %")} type="number" className="input py-1" value={z.chance} onChange={(e) => set(i, { chance: Number(e.target.value) || 0 })} />
+              <span className="h-2 border border-border" aria-hidden><span className="block h-full bg-crimson" style={{ width: `${Math.min(100, Math.max(0, z.chance))}%` }} /></span>
+              <button type="button" className="btn-ghost btn-danger px-2 py-0.5 text-sm" onClick={() => onChange(zones.filter((_, j) => j !== i))} aria-label={t("Remove")}>✕</button>
+            </li>
+          ))}
+        </ol>
+      )}
+      <button type="button" className="btn-ghost text-sm" onClick={() => { const last = zones.at(-1); onChange([...zones, { to: (last?.to ?? 0) + 5, chance: Math.max(0, (last?.chance ?? 90) - 10) }]); }}>{t("+ Zone")}</button>
+    </div>
+  );
 }

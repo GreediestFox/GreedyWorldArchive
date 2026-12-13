@@ -30,6 +30,7 @@ export function DcsSettingsForm({ campaignId, settings }: { campaignId: string; 
           <label className="label" htmlFor={`${uid}-hp`}>{t("Default max HP")}</label>
           <input id={`${uid}-hp`} type="number" className="input" value={s.hp} onChange={(e) => set({ hp: Number(e.target.value) || 50 })} />
         </div>
+        {opt("attack", "Attack roll", [["range", "d100 against the weapon's range zone, less dodge %"], ["d20", "d20 + Accuracy against Evade (EP01)"]])}
         {opt("multi", "Several armour items on one zone", [["best", "Best single item (Core Rules)"], ["stack", "All stacked like layers (DCS spec)"]])}
         {opt("curve", "Condition to AR", [["linear", "AR × CON / 100 (Formula Sheet)"], ["curve", "Condition curve (DCS spec)"]])}
         {opt("wear", "Armour wear", [["simple", "ceil(A / 10), +1 on penetration, max 5 (Formula Sheet)"], ["durability", "A × I × (1 + P) / DUR (DCS spec)"]])}

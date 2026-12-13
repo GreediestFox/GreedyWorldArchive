@@ -9,7 +9,7 @@ import type { RuleEntry } from "@/modules/rules/types";
 import { applyHit } from "./actions";
 import type { DcsCharacter } from "./data";
 import {
-  armorLayers, BLEEDING, catalog, COVER, coverageOf, critEffect, diceStats, fmt, hpBand, NO_MODS, parseDice, resolveHit,
+  armorLayers, BLEEDING, catalog, COVER, coverageOf, critEffect, diceStats, fmt, hitChance, hpBand, NO_MODS, parseDice, resolveHit, zoneAt,
   rollDice, rollDie, SEVERITIES, weaponProfile, ZONE_INFO, ZONES, zoneForRoll,
   type ArmorDcs, type DcsSettings, type ItemIn, type Zone,
 } from "./dcs";
@@ -82,6 +82,13 @@ export function HitCalculator({
   const [agility, setAgility] = useState<string>(ch?.agility != null ? String(ch.agility) : "0");
   const [evadeExtra, setEvadeExtra] = useState("0");
   const [cover, setCover] = useState("none");
+  // Attack by range: d100 against the zone chance of the weapon at this distance, less the target's dodge %.
+  const byRange = settings.attack === "range";
+  const [distance, setDistance] = useState("");
+  const [zoneManual, setZoneManual] = useState("90");
+  const [dodge, setDodge] = useState<string>(String(ch?.dodge ?? 0));
+  const [chanceBonus, setChanceBonus] = useState("0");
+  const [atk100, setAtk100] = useState("");
 
   // Zone
   const [d100, setD100] = useState("");
@@ -101,7 +108,7 @@ export function HitCalculator({
     setRaw("");
     setRolls([]);
     const h = handlingFor(who, wid);
-    if (h) setAccuracy(String(h.bonus));
+    if (h) { setAccuracy(String(h.bonus)); setChanceBonus(String(h.bonus)); }
   }
   function pickAttacker(id: string) {
     setAttackerId(id);
@@ -157,7 +164,19 @@ export function HitCalculator({
   const nat20 = Number(d20) === 20;
   const nat1 = Number(d20) === 1;
   const blocked = cover === "full";
-  const hits = !useAttack || (!!d20 && !blocked && attackTotal >= effEvade);
+  // Range: cover counts like d20 Evade points, 5 % each.
+  const rangeZones = weapon ? prof!.zones : [];
+  const dist = distance === "" ? null : Number(distance.replace(",", "."));
+  const inZone = rangeZones.length && dist !== null ? zoneAt(rangeZones, dist) : null;
+  const outOfRange = rangeZones.length > 0 && dist !== null && !inZone;
+  const zoneChance = rangeZones.length ? (inZone?.zone.chance ?? 0) : Number(zoneManual) || 0;
+  const dodgeTotal = Math.min(100, Math.max(0, (Number(dodge) || 0) + coverEvade * 5 + (Number(evadeExtra) || 0)));
+  const chance = hitChance(zoneChance, dodgeTotal, Number(chanceBonus) || 0);
+  const rangeReady = rangeZones.length ? dist !== null : true;
+  const hits = !useAttack || (byRange
+    ? (!!atk100 && rangeReady && !blocked && !outOfRange && Number(atk100) <= chance)
+    : (!!d20 && !blocked && attackTotal >= effEvade));
+  const attackRolled = byRange ? !!atk100 : !!d20;
 
   const items: ItemIn[] = (() => {
     if (!zone) return [];
@@ -185,7 +204,7 @@ export function HitCalculator({
 
   function rollAll() {
     setMsg(null);
-    if (useAttack) setD20(String(rollDie(20)));
+    if (useAttack) { if (byRange) setAtk100(String(rollDie(100))); else setD20(String(rollDie(20))); }
     if (!zonePick) setD100(String(rollDie(100)));
     if (dice) { const r = rollDice(dice); setRaw(String(r.total + (handling?.damage ?? 0))); setRolls(r.rolls); }
     const z = zonePick || zoneForRoll(rollDie(100));
@@ -220,13 +239,14 @@ export function HitCalculator({
         summary,
         detail: {
           zone, raw: result.raw, final: result.final, hpBefore, hpAfter: result.hpAfter, weapon: weapon?.name ?? null,
-          d20: useAttack ? Number(d20) || null : null, d100: Number(d100) || null, critical: nat20,
+          d20: useAttack && !byRange ? Number(d20) || null : null, d100: Number(d100) || null, critical: !byRange && nat20,
+          ...(useAttack && byRange ? { range: { distance: dist, zone: zoneChance, dodge: dodgeTotal, bonus: Number(chanceBonus) || 0, chance, roll: Number(atk100) || null } } : {}),
           steps: result.steps,
         },
       });
       if (res.error) return setMsg({ error: res.error });
       setMsg({ ok: true });
-      setD20(""); setD100(""); setZonePick(""); setRaw(""); setRolls([]); setCovRolls({}); setCritRoll(""); setAddInjury(false); setUseCrit(false);
+      setD20(""); setAtk100(""); setD100(""); setZonePick(""); setRaw(""); setRolls([]); setCovRolls({}); setCritRoll(""); setAddInjury(false); setUseCrit(false);
       router.refresh();
     });
   }
@@ -239,7 +259,7 @@ export function HitCalculator({
         {/* target */}
         <section className="card space-y-3">
           <h2 className="text-xl font-bold"><span className="num mr-2 inline">{stepNo()}</span>{t("Target")}</h2>
-          <select aria-label={t("Target")} className="input" value={target} onChange={(e) => { setTarget(e.target.value); setCovRolls({}); const c = characters.find((x) => x.id === e.target.value); setAgility(c?.agility != null ? String(c.agility) : "0"); }} data-testid="hit-target">
+          <select aria-label={t("Target")} className="input" value={target} onChange={(e) => { setTarget(e.target.value); setCovRolls({}); const c = characters.find((x) => x.id === e.target.value); setAgility(c?.agility != null ? String(c.agility) : "0"); setDodge(String(c?.dodge ?? 0)); }} data-testid="hit-target">
             {characters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             <option value={MANUAL}>{t("Someone else (type in HP and armour)")}</option>
           </select>
@@ -339,7 +359,55 @@ export function HitCalculator({
               {t("It hit, skip")}
             </label>
           </div>
-          {useAttack && (
+          {useAttack && byRange && (
+            <div className="space-y-3" data-testid="hit-range">
+              <div className="grid grid-cols-2 gap-2">
+                <div><label className="label" htmlFor={`${uid}-dist`}>{t("Distance to the target")}</label><input id={`${uid}-dist`} type="number" min={0} className="input" value={distance} onChange={(e) => setDistance(e.target.value)} data-testid="hit-distance" /></div>
+                {rangeZones.length ? (
+                  <div><p className="label">{t("Zone hit chance")}</p><p className="font-head text-2xl font-bold" data-no-i18n>{dist === null ? "—" : outOfRange ? "0 %" : `${zoneChance} %`}</p></div>
+                ) : (
+                  <div><label className="label" htmlFor={`${uid}-zc`}>{t("Zone hit chance %")}</label><input id={`${uid}-zc`} type="number" className="input" value={zoneManual} onChange={(e) => setZoneManual(e.target.value)} /></div>
+                )}
+              </div>
+              {rangeZones.length > 0 ? (
+                <ol className="flex flex-wrap gap-1 text-[0.8rem]" data-testid="hit-range-zones">
+                  {rangeZones.map((z, i) => (
+                    <li key={i} className={`border px-2 py-0.5 ${inZone?.index === i ? "border-crimson bg-crimson/20 font-bold" : "border-border text-muted"}`} data-no-i18n>
+                      ≤ {fmt(z.to)}: {z.chance} %
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-sm text-muted">{t("This weapon has no range zones yet: type in the zone chance, or add zones to the weapon in the rules.")}</p>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <div><label className="label" htmlFor={`${uid}-dodge`}>{t("Dodge % of the target")}</label><input id={`${uid}-dodge`} type="number" className="input" value={dodge} onChange={(e) => setDodge(e.target.value)} data-testid="hit-dodge" /></div>
+                <div><label className="label" htmlFor={`${uid}-evx`}>{t("Other dodge modifiers %")}</label><input id={`${uid}-evx`} type="number" className="input" value={evadeExtra} onChange={(e) => setEvadeExtra(e.target.value)} /></div>
+                <div><label className="label" htmlFor={`${uid}-cb`}>{t("Hit chance bonus %")}</label><input id={`${uid}-cb`} type="number" className="input" value={chanceBonus} onChange={(e) => setChanceBonus(e.target.value)} /></div>
+                <div>
+                  <label className="label" htmlFor={`${uid}-cov`}>{t("Cover")}</label>
+                  <select id={`${uid}-cov`} className="input" value={cover} onChange={(e) => setCover(e.target.value)}>
+                    {COVER.map((c) => <option key={c.key} value={c.key}>{t(c.label)}{c.evade ? ` (+${c.evade * 5} %)` : ""}</option>)}
+                  </select>
+                </div>
+              </div>
+              <RollInput id={`${uid}-a100`} label={t("Attack roll d100")} value={atk100} onChange={setAtk100} onRoll={() => setAtk100(String(rollDie(100)))} sides="d100" testId="hit-atk100" />
+              <div className="border-l-2 border-accent/60 pl-3 text-sm">
+                {outOfRange ? (
+                  <p className="text-bad">{t("Out of range: the weapon reaches {n}.", { n: fmt(rangeZones.at(-1)!.to) })}</p>
+                ) : (
+                  <>
+                    <p className="font-mono" data-no-i18n>{t("Dodge")} = {Number(dodge) || 0}{coverEvade ? ` + ${coverEvade * 5}` : ""}{Number(evadeExtra) ? ` ${Number(evadeExtra) > 0 ? "+" : "−"} ${Math.abs(Number(evadeExtra))}` : ""} = {fmt(dodgeTotal)} %</p>
+                    <p className="font-mono" data-no-i18n data-testid="hit-chance">{t("Hit chance")} = {Number(chanceBonus) ? `(${zoneChance} ${Number(chanceBonus) > 0 ? "+" : "−"} ${Math.abs(Number(chanceBonus))})` : zoneChance} × (1 − {fmt(dodgeTotal)} / 100) = <b className="text-accent">{fmt(chance)} %</b></p>
+                    {atk100 && <p className="font-mono" data-no-i18n>d100 {atk100} {Number(atk100) <= chance ? "≤" : ">"} {fmt(chance)}</p>}
+                  </>
+                )}
+                {blocked && <p className="text-bad">{t("Full hard cover: a direct attack can't hit. The attacker has to move, break the cover or attack indirectly.")}</p>}
+                {atk100 && rangeReady && <p className={hits ? "font-bold text-good" : "font-bold text-bad"} data-testid="hit-verdict">{hits ? t("Hit") : t("Miss")}</p>}
+              </div>
+            </div>
+          )}
+          {useAttack && !byRange && (
             <>
               <div className="grid grid-cols-2 gap-2">
                 <RollInput id={`${uid}-d20`} label={t("Attack roll d20")} value={d20} onChange={setD20} onRoll={() => setD20(String(rollDie(20)))} sides="d20" testId="hit-d20" />
@@ -425,7 +493,7 @@ export function HitCalculator({
           </div>
           {!result && (
             <p className="text-muted">
-              {useAttack && d20 && !hits ? t("The attack missed: no damage.") : t("Fill in the hit zone and the raw damage (or press Roll everything) to see the steps.")}
+              {useAttack && attackRolled && !hits ? t("The attack missed: no damage.") : t("Fill in the hit zone and the raw damage (or press Roll everything) to see the steps.")}
             </p>
           )}
           {result && (
