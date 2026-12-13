@@ -68,11 +68,11 @@ export function BalanceTester({ settings, entries }: { settings: DcsSettings; en
           )}
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <div><label className="label" htmlFor={`${uid}-d`}>{t("Distance to the target")}</label><input id={`${uid}-d`} type="number" min={0} className="input" value={distance} placeholder={zones.length ? fmt(zones[0]!.to) : "—"} onChange={(e) => setDistance(e.target.value)} data-testid="bal-distance" /></div>
+          <div><label className="label" htmlFor={`${uid}-d`}>{t("Distance in tiles")}</label><input id={`${uid}-d`} type="number" min={0} className="input" value={distance} placeholder={zones.length ? fmt(zones[0]!.to) : "—"} onChange={(e) => setDistance(e.target.value)} data-testid="bal-distance" /></div>
           {zones.length ? (
-            <div><p className="label">{t("Zone hit chance")}</p><p className="text-sm text-muted" data-no-i18n>{zones.map((z) => `≤${fmt(z.to)}: ${z.chance}%`).join(" · ")}</p></div>
+            <div><p className="label">{t("Tile hit chance")}</p><p className="text-sm text-muted" data-no-i18n>{zones.map((z) => `${z.to}: ${z.chance}%`).join(" · ")}</p></div>
           ) : (
-            <div><label className="label" htmlFor={`${uid}-c`}>{t("Zone hit chance %")}</label><input id={`${uid}-c`} type="number" className="input" value={chance} onChange={(e) => setChance(e.target.value)} /></div>
+            <div><label className="label" htmlFor={`${uid}-c`}>{t("Tile hit chance %")}</label><input id={`${uid}-c`} type="number" className="input" value={chance} onChange={(e) => setChance(e.target.value)} /></div>
           )}
           <div><label className="label" htmlFor={`${uid}-dg`}>{t("Dodge % of the target")}</label><input id={`${uid}-dg`} type="number" className="input" value={dodge} onChange={(e) => setDodge(e.target.value)} /></div>
           <div><label className="label" htmlFor={`${uid}-b`}>{t("Hit chance bonus %")}</label><input id={`${uid}-b`} type="number" className="input" value={bonus} onChange={(e) => setBonus(e.target.value)} /></div>
