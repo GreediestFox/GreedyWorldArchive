@@ -288,7 +288,7 @@ export function EntryEditor({
                         <option value="">—</option>
                         {f.type === "ref"
                           ? others.filter((o) => o.kind === f.refKind).map((o) => <option key={o.id} value={o.ref || o.name}>{o.name}</option>)
-                          : (f.options ?? []).filter(Boolean).map((o) => <option key={o} value={o}>{t(CHOICE_LABELS[o] ?? o)}</option>)}
+                          : [...(f.options ?? []), ...(d.data[f.key] && !(f.options ?? []).includes(String(d.data[f.key])) ? [String(d.data[f.key])] : [])].filter(Boolean).map((o) => <option key={o} value={o}>{t(CHOICE_LABELS[o] ?? o)}</option>)}
                       </select>
                     ) : (
                       <input

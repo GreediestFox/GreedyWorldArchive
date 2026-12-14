@@ -16,6 +16,7 @@ const GLYPHS: Record<string, ReactNode> = {
   ring: <><circle cx="12" cy="14" r="5.5" /><path d="M10 8.5l2-3 2 3" /></>,
   body: <path d="M8 4L4 7l2 4v9h12v-9l2-4-4-3-2 2h-4zM9 11h6M9 15h6" />,
   feet: <path d="M8 3h5v11l6 2.5V20H5v-4l3-2z" />,
+  outfit: <path d="M9 3h6l1 3 3 1-1 6h-2v8h-3v-6h-2v6H8v-8H6L5 7l3-1zM12 6v6" />,
   back: <><rect x="6" y="7" width="12" height="13" rx="1" /><path d="M9 7V4h6v3M8 13h8M10 13v3h4v-3" /></>,
   hand: <path d="M19 4l-9 9M19 4h-4M19 4v4M7.5 11.5l5 5M5 19l3.5-3.5M4 20l1-1" />,
   weight: <><circle cx="12" cy="7" r="3" /><path d="M5 11h14l-2 9H7z" /></>,

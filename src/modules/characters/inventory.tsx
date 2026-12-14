@@ -26,9 +26,9 @@ import { gearStatuses } from "./statuses";
 import type { SheetLayout } from "./templates";
 
 const fmt = (v: number) => String(Math.round(v * 100) / 100);
-const GLYPH_OF: Record<EquipSlot, string> = { head: "head", neck: "neck", ring1: "ring", ring2: "ring", body: "body", feet: "feet", back: "back", hand_r: "hand", hand_l: "hand" };
-const LEFT: EquipSlot[] = ["head", "neck", "ring1", "ring2"];
-const RIGHT: EquipSlot[] = ["body", "feet", "back"];
+const GLYPH_OF: Record<EquipSlot, string> = { head: "head", body: "body", outfit: "outfit", back: "back", hand_r: "hand", hand_l: "hand" };
+const LEFT: EquipSlot[] = ["head", "body"];
+const RIGHT: EquipSlot[] = ["outfit", "back"];
 
 type Open = { kind: "piece"; uid: string } | { kind: "slot"; slot: EquipSlot } | null;
 
