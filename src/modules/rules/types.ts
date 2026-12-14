@@ -9,7 +9,7 @@ import { cleanDcs } from "@/modules/damage/dcs";
 // requirements (attribute and skill levels) are met; abilities are unlocked
 // by perks or by steps on a skill's progression.
 
-export type RuleKind = "attribute" | "skill" | "perk" | "ability" | "weapon" | "ammo" | "damage" | "armor" | "item" | "material";
+export type RuleKind = "attribute" | "skill" | "perk" | "ability" | "weapon" | "ammo" | "damage" | "armor" | "item" | "material" | "faction";
 
 export const RULE_KINDS: { kind: RuleKind; title: string; plural: string; hint: string }[] = [
   { kind: "attribute", title: "Attribute", plural: "Attributes", hint: "A base value every character has (e.g. Strength). Players raise it with points; skills use it in their formulas." },
@@ -22,6 +22,7 @@ export const RULE_KINDS: { kind: RuleKind; title: string; plural: string; hint: 
   { kind: "armor", title: "Armor type", plural: "Armor types", hint: "Layers of materials with their armour rating, coverage per hit zone and what it costs to wear." },
   { kind: "material", title: "Material", plural: "Materials", hint: "What armour layers are made of: resistance per damage type and durability (EP01 DCS)." },
   { kind: "item", title: "Item", plural: "Items", hint: "Things characters can carry; can give bonuses while held." },
+  { kind: "faction", title: "Faction", plural: "Factions", hint: "A group of your world with its symbol or flag (the picture) and its lore. Weapons, armour and items can carry its flag: whoever wears them is taken for one of them (migration 0018)." },
 ];
 
 export const KIND_SET = new Set<RuleKind>(RULE_KINDS.map((k) => k.kind));
@@ -130,6 +131,7 @@ export const KIND_FIELDS: Record<RuleKind, { key: string; label: string; type: "
     { key: "weight", label: "Weight", type: "number" },
     { key: "hands", label: "Hands", type: "choice", options: ["1", "2"] },
     { key: "durability", label: "Durability", type: "number" },
+    { key: "faction", label: "Faction", type: "ref", refKind: "faction" },
   ],
   ammo: [
     { key: "damage", label: "Damage", type: "text" },
@@ -145,6 +147,7 @@ export const KIND_FIELDS: Record<RuleKind, { key: string; label: string; type: "
     { key: "weight", label: "Weight", type: "number" },
     { key: "slot", label: "Slot", type: "choice", options: ["head", "body", "outfit", "back"] },
     { key: "durability", label: "Durability", type: "number" },
+    { key: "faction", label: "Faction", type: "ref", refKind: "faction" },
   ],
   material: [],
   item: [
@@ -154,7 +157,9 @@ export const KIND_FIELDS: Record<RuleKind, { key: string; label: string; type: "
     { key: "slot", label: "Slot", type: "choice", options: ["", "head", "body", "outfit", "back", "grip", "ammo", "muzzle", "scope"] },
     { key: "boxes", label: "Extra boxes", type: "number" },
     { key: "durability", label: "Durability", type: "number" },
+    { key: "faction", label: "Faction", type: "ref", refKind: "faction" },
   ],
+  faction: [],
 };
 
 /** Shown for the values of "choice" fields (English; t() gives German). */

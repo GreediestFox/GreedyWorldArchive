@@ -172,3 +172,17 @@ eq(handlingFor(GE[0] as any, gr, true, { o: piece, byId: byIdG as any }).bonus, 
 eq(handlingFor(GE[0] as any, gr, true, { o: { ...piece, mods: {} }, byId: byIdG as any }).bonus, 15, "without the scope");
 gr = computeSheet({}, GE as any, [{ ...piece, fx: [{ id: "f", target: "Geschick", op: "+", formula: "2" }] }]);
 eq(gr.get("Geschick")!.value, 12, "GM effect on an equipped weapon piece reaching another value counts for the character");
+
+// Factions (migration 0018): flags on gear, "taken for".
+import { factionOf, seenAs } from "@/modules/rules/factions";
+const FE = [
+  { id: "sov", kind: "faction", name: "Sowjetische Garde", ref: "Sowjetische Garde", icon_path: null, data: {} },
+  { id: "uni", kind: "armor", name: "Gardeuniform", ref: "Gardeuniform", icon_path: null, data: { slot: "outfit", faction: "Sowjetische Garde" } },
+  { id: "cap", kind: "armor", name: "Gardemütze", ref: "Gardemütze", icon_path: null, data: { slot: "head", faction: "sowjetische garde" } },
+  { id: "suit", kind: "item", name: "Konzernanzug", ref: "Konzernanzug", icon_path: null, data: { slot: "outfit", faction: "Unbekannt" } },
+] as any[];
+eq(factionOf(FE[1], FE)?.id, "sov", "faction flag found by name");
+eq(factionOf(FE[2], FE)?.id, "sov", "faction flag ignores case");
+eq(factionOf(FE[3], FE), undefined, "unknown faction: no flag");
+eq(JSON.stringify(seenAs([{ entryId: "uni", uid: "u", slot: "outfit" }, { entryId: "cap", uid: "c", slot: "head" }] as any, FE).map((x) => [x.faction.id, x.pieces.length])), '[["sov",2]]', "taken for: equipped pieces count");
+eq(seenAs([{ entryId: "uni", uid: "u" }] as any, FE).length, 0, "flagged gear in the inventory: not taken for anyone");

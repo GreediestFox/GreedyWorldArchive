@@ -283,4 +283,11 @@ export const rules: Dictionary = {
   "A number or formula for this entry": "Eine Zahl oder Formel für diesen Eintrag",
   "Only works while…": "Wirkt nur solange …",
   "Long text, GM-only unless shared": "Langer Text, nur für die SL, außer freigegeben",
+  "Faction": "Fraktion",
+  "Factions": "Fraktionen",
+  "A group of your world with its symbol or flag (the picture) and its lore. Weapons, armour and items can carry its flag: whoever wears them is taken for one of them (migration 0018).": "Eine Gruppe deiner Welt mit ihrem Symbol oder ihrer Flagge (das Bild) und ihrer Lore. Waffen, Rüstungen und Gegenstände können ihre Flagge tragen: Wer sie trägt, wird für einen von ihnen gehalten (Migration 0018).",
+  "The database update 0018 has not been run yet.": "Das Datenbank-Update 0018 wurde noch nicht ausgeführt.",
+  "Taken for": "Gehalten für",
+  "1 piece": "1 Teil",
+  "{n} pieces": "{n} Teile",
 };

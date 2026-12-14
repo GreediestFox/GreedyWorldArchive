@@ -20,7 +20,8 @@ import {
 import { CHOICE_LABELS, effectText, RULE_KINDS, type RuleEntry } from "@/modules/rules/types";
 import { handlingFor } from "@/modules/rules/weapons";
 import { isBallistic, magazineSize } from "@/modules/rules/ammo";
-import { Glyph, ItemTile, StatusIcons, WeightBar } from "./gear-ui";
+import { factionOf, seenAs } from "@/modules/rules/factions";
+import { FactionSymbol, Glyph, ItemTile, SeenAs, StatusIcons, WeightBar, type FactionMark } from "./gear-ui";
 import { giveGear, saveCharacterRules } from "./rules-actions";
 import { gearStatuses } from "./statuses";
 import type { SheetLayout } from "./templates";
@@ -74,6 +75,10 @@ export function Inventory({
   const statuses = gearStatuses(t, { get, owned, entries, result, load, boxes: boxes.total, packCount: pack.length });
   const iconOf = (e: RuleEntry | undefined) => (e?.icon_path ? icons[e.icon_path] ?? null : null);
   const pctOf = (o: Owned) => durabilityOf(o, byId.get(o.entryId))?.pct ?? null;
+  // The faction flag a piece carries, and who the character is taken for.
+  const markOf = (f: RuleEntry | undefined): FactionMark | null => (f ? { name: f.name, icon: iconOf(f) } : null);
+  const flagOf = (e: RuleEntry | undefined) => markOf(factionOf(e, entries));
+  const taken = seenAs(owned, entries).map((x) => ({ mark: markOf(x.faction)!, pieces: x.pieces }));
 
   function commit(next: Owned[]) {
     const prev = owned;
@@ -170,7 +175,7 @@ export function Inventory({
         data-testid={`slot-${slot}`}
       >
         {o && e ? (
-          <ItemTile name={pieceName(o, e)} icon={iconOf(e)} pct={pctOf(o)} size={wide ? "h-full w-full pt-3" : "size-full"} />
+          <ItemTile name={pieceName(o, e)} faction={flagOf(e)} icon={iconOf(e)} pct={pctOf(o)} size={wide ? "h-full w-full pt-3" : "size-full"} />
         ) : (
           <span className="flex flex-col items-center text-muted/60 group-hover:text-accent">
             <Glyph name={GLYPH_OF[slot]} className="size-7" />
@@ -214,7 +219,7 @@ export function Inventory({
                       aria-label={pieceName(o, e)}
                       data-testid="inventory-item"
                     >
-                      <ItemTile name={pieceName(o, e)} icon={iconOf(e)} pct={pctOf(o)} qty={o.qty ?? 1} size="size-full" />
+                      <ItemTile name={pieceName(o, e)} faction={flagOf(e)} icon={iconOf(e)} pct={pctOf(o)} qty={o.qty ?? 1} size="size-full" />
                     </button>
                   ) : (
                     <span className="block size-full border border-line/10 bg-shade/30" data-testid="inventory-empty" />
@@ -245,6 +250,7 @@ export function Inventory({
               {slotView("hand_l", true)}
             </div>
           </div>
+          {taken.length > 0 && <div className="mt-3 border-t border-line/10 pt-2"><SeenAs list={taken} /></div>}
         </section>
       </div>
 
@@ -262,7 +268,7 @@ export function Inventory({
                   return (
                     <li key={o.uid}>
                       <button type="button" className="flex w-full items-center gap-2 border border-transparent p-1 text-left hover:border-crimson" onClick={() => equip(o.uid!, open.slot)} data-testid="equip-choice">
-                        <ItemTile name={pieceName(o, e)} icon={iconOf(e)} pct={pctOf(o)} size="size-10" />
+                        <ItemTile name={pieceName(o, e)} faction={flagOf(e)} icon={iconOf(e)} pct={pctOf(o)} size="size-10" />
                         <span className="font-head">{pieceName(o, e)}</span>
                       </button>
                     </li>
@@ -285,13 +291,14 @@ export function Inventory({
         return (
           <Dialog onClose={close} title={pieceName(o, e)}>
             <div className="flex gap-3">
-              <ItemTile name={pieceName(o, e)} icon={iconOf(e)} pct={d?.pct ?? null} size="size-24" />
+              <ItemTile name={pieceName(o, e)} faction={flagOf(e)} icon={iconOf(e)} pct={d?.pct ?? null} size="size-24" />
               <div className="min-w-0 flex-1 space-y-0.5 text-sm">
                 <p className="font-sc text-muted">{t(kindTitle)}{slotWord ? ` · ${t(slotWord)}` : ""}{o.name && o.name !== e.name ? ` · ${e.name}` : ""}</p>
                 {e.short_desc && <p>{e.short_desc}</p>}
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3" data-testid="piece-facts">
                   <dt className="text-muted">{t("Amount")}</dt><dd data-no-i18n>{fmt(o.qty ?? 1)}</dd>
                   <dt className="text-muted">{t("Weight")}</dt><dd data-no-i18n>{fmt(pieceWeight(o, byId))} kg</dd>
+                  {flagOf(e) && <><dt className="text-muted">{t("Faction")}</dt><dd className="flex items-center gap-1.5" data-testid="piece-faction"><FactionSymbol mark={flagOf(e)!} className="size-5" /><span data-no-i18n>{flagOf(e)!.name}</span></dd></>}
                   {d && <><dt className="text-muted">{t("Durability")}</dt><dd data-no-i18n>{fmt(d.now)} / {fmt(d.max)} ({d.pct} %)</dd></>}
                   {isBallistic(e) && <><dt className="text-muted">{t("Magazine")}</dt><dd data-no-i18n data-testid="piece-magazine">{o.mag ? `${byId.get(o.mag.entryId)?.name ?? "?"} · ${o.mag.n}${magazineSize(e) ? ` / ${magazineSize(e)}` : ""}` : t("empty")}</dd></>}
                   {e.kind === "ammo" && e.data?.caliber && <><dt className="text-muted">{t("Calibre")}</dt><dd data-no-i18n>{String(e.data.caliber)}</dd></>}
