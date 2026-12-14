@@ -16,6 +16,7 @@ const GLYPHS: Record<string, ReactNode> = {
   ring: <><circle cx="12" cy="14" r="5.5" /><path d="M10 8.5l2-3 2 3" /></>,
   body: <path d="M8 4L4 7l2 4v9h12v-9l2-4-4-3-2 2h-4zM9 11h6M9 15h6" />,
   feet: <path d="M8 3h5v11l6 2.5V20H5v-4l3-2z" />,
+  outfit: <path d="M9 3h6l1 3 3 1-1 6h-2v8h-3v-6h-2v6H8v-8H6L5 7l3-1zM12 6v6" />,
   back: <><rect x="6" y="7" width="12" height="13" rx="1" /><path d="M9 7V4h6v3M8 13h8M10 13v3h4v-3" /></>,
   hand: <path d="M19 4l-9 9M19 4h-4M19 4v4M7.5 11.5l5 5M5 19l3.5-3.5M4 20l1-1" />,
   weight: <><circle cx="12" cy="7" r="3" /><path d="M5 11h14l-2 9H7z" /></>,
@@ -59,6 +60,7 @@ export function ItemTile({
   qty,
   dim,
   size = "size-16",
+  faction,
 }: {
   name: string;
   icon: string | null;
@@ -67,6 +69,8 @@ export function ItemTile({
   qty?: number;
   dim?: boolean;
   size?: string;
+  /** The faction whose flag it carries: a small symbol in the top left corner. */
+  faction?: FactionMark | null;
 }) {
   return (
     <span className={`rules-thumb relative block ${size} overflow-hidden ${dim ? "opacity-50" : ""}`} data-testid="item-tile">
@@ -75,6 +79,11 @@ export function ItemTile({
         <img src={icon} alt="" className="absolute inset-0 size-full object-contain p-1" />
       ) : (
         <span className="absolute inset-0 grid place-items-center font-head text-2xl text-muted" data-no-i18n>{name.slice(0, 1)}</span>
+      )}
+      {faction && (
+        <span className="absolute top-0.5 left-0.5">
+          <FactionSymbol mark={faction} className="size-5" />
+        </span>
       )}
       {qty !== undefined && qty !== 1 && (
         <span className="absolute top-0.5 right-0.5 bg-shade/80 px-1 font-head text-[0.75rem] leading-tight" data-no-i18n>×{fmt(qty)}</span>
@@ -105,6 +114,43 @@ export function WeightBar({ weight, max, over }: { weight: number; max: number |
         <div className={`absolute inset-y-0 left-0 ${over ? "bg-bad" : "bg-accent"}`} style={{ width: `${max ? pct : 0}%` }} />
       </div>
       {max === null && <p className="text-[0.75rem] text-muted">{t("Give the sheet a value \"Traglast\" to fill this bar.")}</p>}
+    </div>
+  );
+}
+
+/** A faction's name and symbol (picture link), for the flag on gear. */
+export type FactionMark = { name: string; icon: string | null };
+
+/** A faction's symbol or flag in a small square; its first letter when it has no picture. */
+export function FactionSymbol({ mark, className = "size-6" }: { mark: FactionMark; className?: string }) {
+  return (
+    <span className={`relative grid ${className} shrink-0 place-items-center overflow-hidden border border-line/40 bg-shade/80`} title={mark.name} data-testid="faction-symbol">
+      {mark.icon ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={mark.icon} alt={mark.name} className="size-full object-contain" />
+      ) : (
+        <span className="font-head text-[0.7rem] leading-none text-accent" data-no-i18n>{mark.name.slice(0, 1)}</span>
+      )}
+    </span>
+  );
+}
+
+/** "Taken for": the factions whose flags the character wears or holds, with the pieces. */
+export function SeenAs({ list, empty }: { list: { mark: FactionMark; pieces: string[] }[]; empty?: string }) {
+  const t = useT();
+  if (!list.length) return empty ? <p className="text-sm italic text-muted">{empty}</p> : null;
+  return (
+    <div data-testid="seen-as">
+      <p className="font-sc text-[0.7rem] uppercase tracking-[0.1em] text-muted">{t("Taken for")}</p>
+      <ul className="mt-1 flex flex-wrap gap-1.5">
+        {list.map((r) => (
+          <li key={r.mark.name} title={r.pieces.join(", ")} className="flex items-center gap-1.5 border border-line/30 bg-shade/30 px-2 py-1" data-testid="seen-as-faction">
+            <FactionSymbol mark={r.mark} className="size-6" />
+            <span className="font-sc text-[0.8rem] tracking-wide" data-no-i18n>{r.mark.name}</span>
+            <span className="text-[0.75rem] text-muted">{r.pieces.length === 1 ? t("1 piece") : t("{n} pieces", { n: r.pieces.length })}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

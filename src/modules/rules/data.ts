@@ -42,9 +42,9 @@ export async function iconLinks(supabase: SupabaseClient, entries: Pick<RuleEntr
   return links;
 }
 
-/** The entries a sheet template uses (all, or those with one of its tags). */
-export function entriesForLayout<E extends { tags: string[] }>(entries: E[], layout: { rules?: { mode: string; tags: string[] } } | null | undefined): E[] {
+/** The entries a sheet template uses (all, or those with one of its tags). Factions always come along, for the flags on gear. */
+export function entriesForLayout<E extends { tags: string[]; kind?: string }>(entries: E[], layout: { rules?: { mode: string; tags: string[] } } | null | undefined): E[] {
   const r = layout?.rules;
   if (!r || r.mode !== "tags") return entries;
-  return entries.filter((e) => e.tags.some((tg) => r.tags.includes(tg)));
+  return entries.filter((e) => e.kind === "faction" || e.tags.some((tg) => r.tags.includes(tg)));
 }

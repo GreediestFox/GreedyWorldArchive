@@ -8,20 +8,24 @@
 import { refKey } from "@/lib/formula";
 import type { RuleEffect, RuleEntry } from "./types";
 
-/** Body slots of the paperdoll. Two-handed weapons sit in hand_r and block hand_l. */
-export type EquipSlot = "head" | "neck" | "ring1" | "ring2" | "body" | "feet" | "back" | "hand_r" | "hand_l";
-export const EQUIP_SLOTS: EquipSlot[] = ["head", "neck", "ring1", "ring2", "body", "feet", "back", "hand_r", "hand_l"];
+/**
+ * Body slots of the paperdoll. Two-handed weapons sit in hand_r and block hand_l.
+ * "body" is the Chest (tactical rigs, body armour; saved as "body" so older
+ * body armour keeps its place), "outfit" the Full body (suits, hazmat suits).
+ */
+export type EquipSlot = "head" | "body" | "outfit" | "back" | "hand_r" | "hand_l";
+export const EQUIP_SLOTS: EquipSlot[] = ["head", "body", "outfit", "back", "hand_r", "hand_l"];
 export const SLOT_LABELS: Record<EquipSlot, string> = {
-  head: "Helmet",
-  neck: "Necklace",
-  ring1: "Ring",
-  ring2: "Ring",
-  body: "Body armour",
-  feet: "Boots",
+  head: "Head",
+  body: "Chest",
+  outfit: "Full body",
   back: "Backpack",
   hand_r: "Right hand",
   hand_l: "Left hand",
 };
+
+/** Slots that were removed (boots, necklace, rings): such gear only goes into the inventory and gives nothing until the GM picks a new slot. */
+export const RETIRED_SLOTS = ["feet", "neck", "ring"];
 
 /** The four mod slots of a weapon. */
 export type ModSlot = "grip" | "ammo" | "muzzle" | "scope";
@@ -80,11 +84,12 @@ const num = (v: unknown) => {
 };
 
 /** What a rules entry says about where it goes: a body slot kind, a mod slot, or nothing. */
-export function entrySlot(e: E | undefined): "head" | "body" | "feet" | "neck" | "ring" | "back" | "hands" | ModSlot | "" {
+export function entrySlot(e: E | undefined): "head" | "body" | "outfit" | "back" | "retired" | "hands" | ModSlot | "" {
   if (!e) return "";
   if (e.kind === "weapon") return "hands";
   const s = String(e.data?.slot ?? "");
-  if (["head", "body", "feet", "neck", "ring", "back", "grip", "ammo", "muzzle", "scope"].includes(s)) return s as never;
+  if (["head", "body", "outfit", "back", "grip", "ammo", "muzzle", "scope"].includes(s)) return s as never;
+  if (RETIRED_SLOTS.includes(s)) return "retired";
   return e.kind === "armor" ? "body" : "";
 }
 export const isModEntry = (e: E | undefined) => ["grip", "ammo", "muzzle", "scope"].includes(entrySlot(e));
@@ -94,8 +99,7 @@ export const twoHanded = (e: E | undefined) => e?.kind === "weapon" && String(e.
 export function slotsFor(e: E | undefined): EquipSlot[] {
   const s = entrySlot(e);
   if (s === "hands") return twoHanded(e) ? ["hand_r"] : ["hand_r", "hand_l"];
-  if (s === "ring") return ["ring1", "ring2"];
-  if (s === "head" || s === "body" || s === "feet" || s === "neck" || s === "back") return [s];
+  if (s === "head" || s === "body" || s === "outfit" || s === "back") return [s];
   return [];
 }
 

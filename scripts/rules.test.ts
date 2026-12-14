@@ -142,7 +142,9 @@ eq(durabilityOf({ dur: 30 }, { id: "x", kind: "weapon", data: { durability: 60 }
 const GE = [
   { id: "gun", kind: "weapon", name: "Gewehr", data: { hands: "2", skill: "Gewehre" }, effects: [], tags: [] },
   { id: "pis", kind: "weapon", name: "Pistole", data: { hands: "1" }, effects: [], tags: [] },
-  { id: "ring", kind: "item", name: "Ring", data: { slot: "ring" }, effects: [{ id: "r", target: "Geschick", op: "+", formula: "1" }], tags: [] },
+  { id: "ring", kind: "item", name: "Anzug", data: { slot: "outfit" }, effects: [{ id: "r", target: "Geschick", op: "+", formula: "1" }], tags: [] },
+  { id: "oldring", kind: "item", name: "Ring", data: { slot: "ring" }, effects: [{ id: "o", target: "Geschick", op: "+", formula: "1" }], tags: [] },
+  { id: "vest", kind: "armor", name: "Weste", data: { slot: "body" }, effects: [], tags: [] },
   { id: "scope", kind: "item", name: "Visier", data: { slot: "scope" }, effects: [{ id: "s", target: "Treffsicherheit", op: "+", formula: "10" }], tags: [] },
   { id: "acc", kind: "skill", name: "Treffsicherheit", formula: "5", effects: [], milestones: [], tags: [], requires: "", data: {} },
   { id: "ges", kind: "skill", name: "Geschick", formula: "10", effects: [], milestones: [], tags: [], requires: "", data: {} },
@@ -154,9 +156,14 @@ eq(ng[1]!.slot, undefined, "no free hand left: the pistol goes to the inventory"
 eq(ng[1]!.where, "pack", "where follows the slot");
 eq(normalizeGear([{ entryId: "gun" }], GE as any)[0]!.uid, normalizeGear([{ entryId: "gun" }], GE as any)[0]!.uid, "legacy uid is steady");
 let gr = computeSheet({}, GE as any, [{ entryId: "ring", uid: "r1" }]);
-eq(gr.get("Geschick")!.value, 10, "ring in the inventory: no bonus");
-gr = computeSheet({}, GE as any, [{ entryId: "ring", uid: "r1", slot: "ring1" }]);
-eq(gr.get("Geschick")!.value, 11, "ring worn: +1");
+eq(gr.get("Geschick")!.value, 10, "outfit in the inventory: no bonus");
+gr = computeSheet({}, GE as any, [{ entryId: "ring", uid: "r1", slot: "outfit" }]);
+eq(gr.get("Geschick")!.value, 11, "outfit worn in Full body: +1");
+const old = normalizeGear([{ entryId: "oldring", uid: "o1", slot: "ring1" as any, where: "worn" }, { entryId: "vest", uid: "v1", slot: "body", where: "worn" }], GE as any);
+eq(old[0]!.slot, undefined, "old ring slot: back into the inventory");
+eq(old[1]!.slot, "body", "old body armour stays equipped (Chest)");
+gr = computeSheet({}, GE as any, old);
+eq(gr.get("Geschick")!.value, 10, "old ring gives nothing until the GM picks a new slot");
 const piece = { entryId: "gun", uid: "g1", slot: "hand_r" as const, mods: { scope: { entryId: "scope", uid: "s1" } } };
 gr = computeSheet({}, GE as any, [piece, { entryId: "scope", uid: "s2" }]);
 eq(gr.get("Treffsicherheit")!.value, 5, "a mod (fitted or loose) doesn't raise Treffsicherheit for everything");
@@ -165,3 +172,17 @@ eq(handlingFor(GE[0] as any, gr, true, { o: piece, byId: byIdG as any }).bonus, 
 eq(handlingFor(GE[0] as any, gr, true, { o: { ...piece, mods: {} }, byId: byIdG as any }).bonus, 15, "without the scope");
 gr = computeSheet({}, GE as any, [{ ...piece, fx: [{ id: "f", target: "Geschick", op: "+", formula: "2" }] }]);
 eq(gr.get("Geschick")!.value, 12, "GM effect on an equipped weapon piece reaching another value counts for the character");
+
+// Factions (migration 0018): flags on gear, "taken for".
+import { factionOf, seenAs } from "@/modules/rules/factions";
+const FE = [
+  { id: "sov", kind: "faction", name: "Sowjetische Garde", ref: "Sowjetische Garde", icon_path: null, data: {} },
+  { id: "uni", kind: "armor", name: "Gardeuniform", ref: "Gardeuniform", icon_path: null, data: { slot: "outfit", faction: "Sowjetische Garde" } },
+  { id: "cap", kind: "armor", name: "Gardemütze", ref: "Gardemütze", icon_path: null, data: { slot: "head", faction: "sowjetische garde" } },
+  { id: "suit", kind: "item", name: "Konzernanzug", ref: "Konzernanzug", icon_path: null, data: { slot: "outfit", faction: "Unbekannt" } },
+] as any[];
+eq(factionOf(FE[1], FE)?.id, "sov", "faction flag found by name");
+eq(factionOf(FE[2], FE)?.id, "sov", "faction flag ignores case");
+eq(factionOf(FE[3], FE), undefined, "unknown faction: no flag");
+eq(JSON.stringify(seenAs([{ entryId: "uni", uid: "u", slot: "outfit" }, { entryId: "cap", uid: "c", slot: "head" }] as any, FE).map((x) => [x.faction.id, x.pieces.length])), '[["sov",2]]', "taken for: equipped pieces count");
+eq(seenAs([{ entryId: "uni", uid: "u" }] as any, FE).length, 0, "flagged gear in the inventory: not taken for anyone");
