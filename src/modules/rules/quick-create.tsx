@@ -70,7 +70,7 @@ export function QuickCreate({
 
   const fields = KIND_FIELDS[kind];
   const kindInfo = RULE_KINDS.find((k) => k.kind === kind)!;
-  const errText = (e: string) => (e === "type" ? t("Use a PNG, JPG, WebP or GIF picture.") : e === "size" ? t("Keep the picture under 3 MB.") : e);
+  const errText = (e: string) => (e === "type" ? t("Use a PNG, JPG, WebP or GIF picture.") : e === "size" ? t("Keep the picture under 3 MB.") : /row-level security/i.test(e) ? t("Only the GM can change the rules. If you are the GM, unlock the GM side with your GM password and reload the page.") : e);
 
   async function oneIcon(f: File) {
     setMsg(null);
