@@ -553,6 +553,25 @@ export function EntryEditor({
                   </div>
                 </div>
                 {m.effect && <FormulaInput value={m.effect.formula} onChange={(v) => setMs(i, { effect: { ...m.effect!, formula: v } })} names={names} placeholder="1" compact />}
+                {m.effect && !isSelfEffect({ name: d.name, ref: d.ref }, m.effect) && (
+                  <label className="flex items-start gap-2 text-sm" data-testid="milestone-replaces">
+                    <input type="checkbox" className="mt-1" checked={!!m.replaces} onChange={(x) => setMs(i, { replaces: x.target.checked || undefined })} />
+                    <span>
+                      {t("Replaces earlier steps")}
+                      <span className="block text-[0.8rem] text-muted">
+                        {m.replaces
+                          ? t("Once reached, the earlier steps on {target} stop counting: only this one does.", { target: m.effect.target || "—" })
+                          : t("Off: this adds up with the earlier steps on {target}.", { target: m.effect.target || "—" })}
+                      </span>
+                    </span>
+                  </label>
+                )}
+                {m.effect && d.kind === "skill" && ["treffsicherheit", "treffersicherheit", "accuracy", "schaden", "damage"].includes(m.effect.target.trim().toLowerCase())
+                  && others.some((o) => o.kind === "weapon" && [d.ref, d.name].some((n) => n.trim() && String(o.data?.skill ?? "").trim().toLowerCase() === n.trim().toLowerCase())) && (
+                  <p className="text-[0.8rem] text-accent" data-testid="milestone-weapon-hint">
+                    {t("Treffsicherheit / Schaden from this weapon skill's steps count only for weapons that use it as their Fertigkeit, on every range tile.")}
+                  </p>
+                )}
                 {m.effect && isSelfEffect({ name: d.name, ref: d.ref }, m.effect) && (
                   <p className="text-[0.8rem] text-accent" data-testid="milestone-check-hint">
                     {t("🎲 Points at this skill itself: added to its check roll while this is the highest step reached (the value stays as it is).")}
@@ -673,6 +692,7 @@ export function EntryEditor({
                 milestones={[...d.milestones].sort((a, b) => a.at - b.at)}
                 unlockName={unlockName}
                 reachedText={t("Reached")}
+                replacedText={t("replaced")}
                 nextText={t("Next")}
                 self={[d.name, d.ref]}
                 checkText={t("Check")}

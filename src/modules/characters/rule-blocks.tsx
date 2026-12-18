@@ -239,6 +239,7 @@ export function SkillBarsBlock({ block, mode }: { block: SheetBlock; mode: "over
                   milestones={e.milestones}
                   unlockName={(id) => data.entries.find((x) => x.id === id)?.name ?? null}
                   reachedText={t("Reached")}
+                replacedText={t("replaced")}
                   nextText={t("Next")}
                   self={[e.name, e.ref]}
                   checkText={t("Check")}

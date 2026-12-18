@@ -48,6 +48,22 @@ export function currentStep<M extends { at: number }>(milestones: M[] | undefine
   return best;
 }
 
+/** What a milestone's calculation changes: steps that replace others only replace ones on the same thing. */
+const effectKey = (fx: RuleEffect) => `${fx.on ?? ""}|${fx.tag ? refKey(fx.tag) : ""}|${refKey(fx.target)}`;
+
+/**
+ * The reached steps whose calculations count: a later reached step marked
+ * "replaces earlier steps" switches off the earlier ones on the same value.
+ */
+export function countingSteps<M extends Pick<RuleMilestone, "at" | "effect" | "replaces">>(reached: M[]): M[] {
+  return reached.filter((m) => !m.effect || !reached.some((n) => n !== m && n.replaces && n.effect && n.at > m.at && effectKey(n.effect) === effectKey(m.effect!)));
+}
+
+/** Sheet values that hold the attack bonus / extra damage; a weapon skill's steps aimed at them count only for its own weapons. */
+const WEAPON_ACC = ["Treffsicherheit", "Treffersicherheit", "Accuracy"].map(refKey);
+const WEAPON_DMG = ["Schaden", "Damage"].map(refKey);
+const isWeaponSkillTarget = (target: string) => { const k = refKey(target); return WEAPON_ACC.includes(k) || WEAPON_DMG.includes(k); };
+
 /** Whether a milestone's effect points back at its own skill (a check bonus, not a value change). */
 export function isSelfEffect(entry: Pick<RuleEntry, "name" | "ref">, effect: RuleEffect | null | undefined): boolean {
   if (!effect?.target.trim()) return false;
@@ -72,6 +88,11 @@ export type SheetResult = {
   gearBonuses(item: Pick<RuleEntry, "tags">): GearBonus[];
   /** Whether owned gear is equipped (not in the backpack). */
   equipped(entryId: string): boolean;
+  /**
+   * Steps of a skill aimed at Treffsicherheit or Schaden: they count only for
+   * weapons that use that skill as their Fertigkeit (tag = the skill's name).
+   */
+  skillBonuses(skill: string): GearBonus[];
 };
 
 type Base = Record<string, number | string>;
@@ -177,9 +198,14 @@ function runPass(
   };
   // Tag bonuses: "values" fan out to every attribute/skill with the tag; "gear" wait for gearBonuses().
   const gearSrcs: Src[] = [];
+  // A skill's steps on Treffsicherheit / Schaden: only for weapons using that skill.
+  const skillSrcs: Src[] = [];
+  const weaponSkills = new Set(entries.filter((e) => e.kind === "weapon").map((e) => refKey(String(e.data?.skill ?? ""))).filter(Boolean));
+  const isWeaponSkill = (e: RuleEntry) => e.kind === "skill" && (weaponSkills.has(refKey(e.ref || e.name)) || weaponSkills.has(refKey(e.name)));
   const route = (s: Src) => {
     const { on, tag } = s.effect;
     if (on === "gear" && tag) return void gearSrcs.push(s);
+    if (!on && s.milestone && isWeaponSkill(s.entry) && isWeaponSkillTarget(s.effect.target) && !isSelfEffect(s.entry, s.effect)) return void skillSrcs.push(s);
     if (on === "values" && tag) {
       for (const x of entries)
         if (TAG_VALUE_KINDS.has(x.kind) && hasTag(x, tag)) pushEffect({ ...s, effect: { ...s.effect, target: x.ref || x.name } });
@@ -285,7 +311,7 @@ function runPass(
       if (s.milestone) {
         // The skill's own milestone can't depend on the value it changes.
         if (refKey(s.entry.ref || s.entry.name) === k || isSelfEffect(s.entry, s.effect)) return false;
-        return milestonesReached(s.entry).includes(s.milestone);
+        return countingSteps(milestonesReached(s.entry)).includes(s.milestone);
       }
       return true;
     };
@@ -346,13 +372,25 @@ function runPass(
       const out: GearBonus[] = [];
       for (const s of gearSrcs) {
         if (!hasTag(item, s.effect.tag) || !active(s.entry)) continue;
-        if (s.milestone && !milestonesReached(s.entry).includes(s.milestone)) continue;
+        if (s.milestone && !countingSteps(milestonesReached(s.entry)).includes(s.milestone)) continue;
         const amount = run(s.effect.formula, `${s.entry.name} → ${s.effect.target} (${s.effect.tag})`);
         out.push({ target: s.effect.target, op: s.effect.op, amount, label: s.effect.label || s.milestone?.title || s.entry.name, tag: s.effect.tag!, from: s.entry.id });
       }
       return out;
     },
     equipped: (id) => places.get(id) ?? false,
+    skillBonuses: (skill) => {
+      const out: GearBonus[] = [];
+      const k = refKey(skill);
+      if (!k) return out;
+      for (const s of skillSrcs) {
+        if (refKey(s.entry.ref || s.entry.name) !== k && refKey(s.entry.name) !== k) continue;
+        if (!active(s.entry) || !countingSteps(milestonesReached(s.entry)).includes(s.milestone!)) continue;
+        const amount = run(s.effect.formula, `${s.entry.name} → ${s.effect.target}`);
+        out.push({ target: s.effect.target, op: s.effect.op, amount, label: s.effect.label || s.milestone?.title || s.entry.name, tag: s.entry.ref || s.entry.name, from: s.entry.id });
+      }
+      return out;
+    },
   };
 }
 
