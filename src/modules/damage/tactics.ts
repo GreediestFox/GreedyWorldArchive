@@ -53,8 +53,10 @@ export function damageFactors(s: DcsSettings, zone: Zone | null, pointBlank: boo
   return out;
 }
 
-/** Arm hit: the target keeps the weapon on d20 + Reflex ≥ DC. */
-export const reflexSave = (roll: number, reflex: number, dc: number) => roll + reflex >= dc;
+/** The save uses only the modifier: ROUNDDOWN((Reflex − 10) / 2) (Michael). */
+export const reflexMod = (reflex: number) => Math.floor((reflex - 10) / 2);
+/** Arm hit: the target keeps the weapon on d20 + Reflex modifier ≥ DC. */
+export const reflexSave = (roll: number, reflex: number, dc: number) => roll + reflexMod(reflex) >= dc;
 
 /** Sheet values the target's Reflex save uses, first found wins ("Fingerfertigkeit" until Michael renames it). */
 export const REFLEX_NAMES = ["Reflex", "Reflexe", "Fingerfertigkeit", "Sleight of Hand"] as const;

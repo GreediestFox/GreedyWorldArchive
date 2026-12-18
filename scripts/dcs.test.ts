@@ -241,8 +241,10 @@ eq(JSON.stringify(damageFactors(S0, "head", true).map((f) => f.factor)), "[2]", 
 eq(JSON.stringify(damageFactors(S0, "left_arm", true).map((f) => f.factor)), "[2,0.5]", "arm at point blank: ×2 then ×½");
 eq(damageFactors(S0, "left_leg", false).length, 0, "leg: no damage change");
 eq(zoneEffect("right_leg"), "leg", "leg effect");
-eq(reflexSave(10, 5, 15), true, "Reflex 10 + 5 ≥ 15 keeps the weapon");
-eq(reflexSave(9, 5, 15), false, "Reflex 9 + 5 < 15 drops it");
+eq(reflexSave(12, 16, 15), true, "d20 12 + mod(16)=3 ≥ 15 keeps the weapon");
+eq(reflexSave(11, 16, 15), false, "d20 11 + 3 < 15 drops it");
+eq(reflexSave(16, 9, 15), true, "Reflex 9: mod −1 (rounded down), 16 − 1 ≥ 15");
+eq(reflexSave(15, 9, 15), false, "Reflex 9: 15 − 1 < 15");
 r = resolveHit(hit({ raw: 10, items: [], factors: [{ title: "Head hit", factor: 2 }] }));
 eq(r.raw, 20, "head hit doubles D_raw");
 eq(cleanSettings({ armMult: "0,5", coverLow: 20 }).armMult, 0.5, "settings: decimal comma");

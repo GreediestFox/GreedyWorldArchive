@@ -44,7 +44,7 @@ export type DcsCharacter = {
   /** Dodge chance in percent: a value "Ausweichen %" on the sheet, else worked out from Ausweichen. */
   dodge: number | null;
   accuracy: number | null;
-  /** Reflex save (arm hits): the sheet's Reflex / Fingerfertigkeit plus its check bonus, null = none. */
+  /** The sheet's Reflex / Fingerfertigkeit value (the save uses its modifier), null = none. */
   reflex: number | null;
 };
 
@@ -144,8 +144,6 @@ export async function loadDcs(supabase: SupabaseClient, campaignId: string, opts
       accuracy: firstOf(MOD_NAMES.accuracy),
       reflex: (() => {
         for (const n of REFLEX_NAMES) {
-          const c = result.get(n);
-          if (c) return c.value + (c.check?.amount ?? 0);
           const v = get(n);
           if (v !== undefined) return v;
         }

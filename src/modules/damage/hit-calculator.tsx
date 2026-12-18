@@ -8,7 +8,7 @@ import { refKey } from "@/lib/formula";
 import type { RuleEntry } from "@/modules/rules/types";
 import { applyHit, recordShots, type Spend } from "./actions";
 import { ammoFits, isBallistic, magazineSize } from "@/modules/rules/ammo";
-import { damageFactors, hitPenalty, isPointBlank, RANGE_COVER, reflexSave, zoneEffect, type CoverKey } from "./tactics";
+import { damageFactors, hitPenalty, isPointBlank, RANGE_COVER, reflexMod, reflexSave, zoneEffect, type CoverKey } from "./tactics";
 import { FIRE_MODE_LABELS, fireModes, jamChance, recoilOf, resolveBullets, type FireMode } from "./ballistics";
 import { AMMO_EFFECT_INFO } from "./dcs-fields";
 import type { DcsCharacter } from "./data";
@@ -122,7 +122,7 @@ export function HitCalculator({
   const [rCover, setRCover] = useState<CoverKey>("none");
   const [flanked, setFlanked] = useState(false);
   const [reflexRoll, setReflexRoll] = useState("");
-  const [reflexManual, setReflexManual] = useState("0");
+  const [reflexManual, setReflexManual] = useState("10");
   // Attack by range: d100 against the zone chance of the weapon at this distance, less the target's dodge %.
   const byRange = settings.attack === "range";
   const [distance, setDistance] = useState("");
@@ -292,7 +292,7 @@ export function HitCalculator({
   const pointBlank = isPointBlank(settings, gun, dist);
   const factors = damageFactors(settings, zone, pointBlank);
   const zfx = zoneEffect(zone);
-  const reflexVal = ch ? ch.reflex : Number(reflexManual) || 0;
+  const reflexVal = ch ? ch.reflex ?? 10 : Number(reflexManual) || 0;
   const reflexOk = reflexRoll === "" ? null : reflexSave(Number(reflexRoll) || 0, reflexVal ?? 0, settings.reflexDc);
 
   const result = (() => {
@@ -695,19 +695,19 @@ export function HitCalculator({
           {zfx === "leg" && <p className="text-sm text-bad" data-testid="hit-leg">{t("Leg hit: the target's movement (Bewegungsrate) is halved next round.")}</p>}
           {zfx === "arm" && (
             <div className="space-y-2 border-l-2 border-accent/60 pl-3" data-testid="hit-reflex">
-              <p className="text-sm">{t("Arm hit: the target rolls a Reflex save (d20 + Reflex ≥ {dc}) or drops the weapon.", { dc: settings.reflexDc })}</p>
+              <p className="text-sm">{t("Arm hit: the target rolls a Reflex save (d20 + ROUNDDOWN((Reflex − 10) / 2) ≥ {dc}) or drops the weapon.", { dc: settings.reflexDc })}</p>
               <div className="grid grid-cols-2 gap-2">
                 <RollInput id={`${uid}-rfx`} label={t("Reflex save d20")} value={reflexRoll} onChange={setReflexRoll} onRoll={() => setReflexRoll(String(rollDie(20)))} sides="d20" testId="hit-reflex-roll" />
                 {ch ? (
-                  <div><p className="label">{t("Reflex")}</p><p className="font-head text-2xl font-bold" data-no-i18n>{ch.reflex === null ? "—" : fmt(ch.reflex)}</p></div>
+                  <div><p className="label">{t("Reflex")}</p><p className="font-head text-2xl font-bold" data-no-i18n>{ch.reflex === null ? "—" : `${fmt(ch.reflex)} (${reflexMod(ch.reflex) < 0 ? "−" : "+"}${Math.abs(reflexMod(ch.reflex))})`}</p></div>
                 ) : (
                   <div><label className="label" htmlFor={`${uid}-rfv`}>{t("Reflex")}</label><input id={`${uid}-rfv`} type="number" className="input" value={reflexManual} onChange={(e) => setReflexManual(e.target.value)} /></div>
                 )}
               </div>
-              {ch && ch.reflex === null && <p className="text-sm text-muted">{t("No Reflex value on this sheet: counted as 0.")}</p>}
+              {ch && ch.reflex === null && <p className="text-sm text-muted">{t("No Reflex value on this sheet: counted as 10 (modifier 0).")}</p>}
               {reflexOk !== null && (
                 <p className={`font-bold ${reflexOk ? "text-good" : "text-bad"}`} data-testid="hit-reflex-verdict">
-                  <span className="font-mono font-normal" data-no-i18n>{reflexRoll} + {fmt(reflexVal ?? 0)} = {fmt((Number(reflexRoll) || 0) + (reflexVal ?? 0))} {reflexOk ? "≥" : "<"} {settings.reflexDc} · </span>
+                  <span className="font-mono font-normal" data-no-i18n>{reflexRoll} {reflexMod(reflexVal ?? 0) < 0 ? "−" : "+"} {Math.abs(reflexMod(reflexVal ?? 0))} = {(Number(reflexRoll) || 0) + reflexMod(reflexVal ?? 0)} {reflexOk ? "≥" : "<"} {settings.reflexDc} · </span>
                   {reflexOk ? t("keeps the weapon") : t("drops the weapon")}
                 </p>
               )}
