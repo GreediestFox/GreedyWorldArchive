@@ -1,3 +1,4 @@
+import { REFLEX_NAMES } from "./tactics";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Character } from "@/lib/types";
 import { characterBase } from "@/modules/rules/base-values";
@@ -43,6 +44,8 @@ export type DcsCharacter = {
   /** Dodge chance in percent: a value "Ausweichen %" on the sheet, else worked out from Ausweichen. */
   dodge: number | null;
   accuracy: number | null;
+  /** The sheet's Reflex / Fingerfertigkeit value (the save uses its modifier), null = none. */
+  reflex: number | null;
 };
 
 export type DcsHit = { id: string; character_id: string | null; target_name: string; summary: string; detail: Record<string, unknown>; created_at: string };
@@ -139,6 +142,13 @@ export async function loadDcs(supabase: SupabaseClient, campaignId: string, opts
         return ev !== null ? dodgeChance(ev) : null;
       })(),
       accuracy: firstOf(MOD_NAMES.accuracy),
+      reflex: (() => {
+        for (const n of REFLEX_NAMES) {
+          const v = get(n);
+          if (v !== undefined) return v;
+        }
+        return null;
+      })(),
     };
   });
 

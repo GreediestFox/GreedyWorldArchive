@@ -8,6 +8,7 @@ import { refKey } from "@/lib/formula";
 import type { RuleEntry } from "@/modules/rules/types";
 import { applyHit, recordShots, type Spend } from "./actions";
 import { ammoFits, isBallistic, magazineSize } from "@/modules/rules/ammo";
+import { damageFactors, hitPenalty, isPointBlank, RANGE_COVER, reflexMod, reflexSave, zoneEffect, type CoverKey } from "./tactics";
 import { FIRE_MODE_LABELS, fireModes, jamChance, recoilOf, resolveBullets, type FireMode } from "./ballistics";
 import { AMMO_EFFECT_INFO } from "./dcs-fields";
 import type { DcsCharacter } from "./data";
@@ -117,6 +118,11 @@ export function HitCalculator({
   const [agility, setAgility] = useState<string>(ch?.agility != null ? String(ch.agility) : "0");
   const [evadeExtra, setEvadeExtra] = useState("0");
   const [cover, setCover] = useState("none");
+  // Range attack: cover takes hit % points off; flanking cancels it; an aimed shot costs some too.
+  const [rCover, setRCover] = useState<CoverKey>("none");
+  const [flanked, setFlanked] = useState(false);
+  const [reflexRoll, setReflexRoll] = useState("");
+  const [reflexManual, setReflexManual] = useState("10");
   // Attack by range: d100 against the zone chance of the weapon at this distance, less the target's dodge %.
   const byRange = settings.attack === "range";
   const [distance, setDistance] = useState("");
@@ -235,13 +241,18 @@ export function HitCalculator({
   const hpBefore = ch ? ch.hp : Math.min(hpMax, Number(manualHp) || 0);
 
   const armorEvade = worn.reduce((a, w) => a + (Number((w.entry.dcs as ArmorDcs)?.evade) || 0), 0);
-  const coverEvade = COVER.find((c) => c.key === cover)?.evade ?? 0;
+  const aimed = zonePick !== "";
+  const tac = hitPenalty(settings, { cover: rCover, flanked, aimed });
+  const coverEvade = byRange || flanked ? 0 : COVER.find((c) => c.key === cover)?.evade ?? 0;
+  // d20: an aimed shot costs its % / 5 in Accuracy points.
+  const aimPts = !byRange && aimed ? Math.round(settings.aim / 5) : 0;
   const baseEvade = ch?.evade != null ? ch.evade : 10 + (Number(agility) || 0) + armorEvade;
   const effEvade = baseEvade + coverEvade + (Number(evadeExtra) || 0);
-  const attackTotal = (Number(d20) || 0) + (Number(accuracy) || 0);
+  const accEff = (Number(accuracy) || 0) - aimPts;
+  const attackTotal = (Number(d20) || 0) + accEff;
   const nat20 = Number(d20) === 20;
   const nat1 = Number(d20) === 1;
-  const blocked = cover === "full";
+  const blocked = !byRange && !flanked && cover === "full";
   // Range: cover counts like d20 Evade points, 5 % each.
   const rangeZones = weapon ? prof!.zones : [];
   const dist = distNum;
@@ -249,14 +260,15 @@ export function HitCalculator({
   const outOfRange = rangeZones.length > 0 && dist !== null && !inZone;
   const zoneChance = rangeZones.length ? (inZone?.zone.chance ?? 0) : Number(zoneManual) || 0;
   const dodgeTotal = Math.min(100, Math.max(0, (Number(dodge) || 0) + coverEvade * 5 + (Number(evadeExtra) || 0)));
-  const chance = hitChance(zoneChance, dodgeTotal, Number(chanceBonus) || 0);
+  const bonusEff = (Number(chanceBonus) || 0) - tac.total;
+  const chance = hitChance(zoneChance, dodgeTotal, bonusEff);
   const rangeReady = rangeZones.length ? dist !== null : true;
   // One roll per bullet: the first is the old attack roll, the rest follow with recoil.
   const firstRoll = byRange ? atk100 : d20;
   const bulletRolls = suppress ? [] : [firstRoll, ...Array.from({ length: rounds - 1 }, (_, i) => extraRolls[i] ?? "")].map((r) => (r === "" ? null : Number(r)));
   const shots = resolveBullets({
     attack: byRange ? "range" : "d20", rolls: bulletRolls, maxHits: settings.maxHits, recoil: gun ? recoilOf(weapon) : 0,
-    zoneChance, dodge: dodgeTotal, bonus: Number(chanceBonus) || 0, accuracy: Number(accuracy) || 0, evade: effEvade,
+    zoneChance, dodge: dodgeTotal, bonus: bonusEff, accuracy: accEff, evade: effEvade,
   });
   const canFire = !noAmmo && !jammed && !blocked && !(byRange && (outOfRange || !rangeReady));
   const hitsCount = suppress || !canFire ? 0 : !useAttack ? Math.max(0, Math.min(settings.maxHits, rounds, Math.floor(Number(skipHits) || 0))) : shots.hits;
@@ -277,10 +289,16 @@ export function HitCalculator({
   })();
   const needCovRoll = items.filter((i) => i.coverage < 100 && !covRolls[i.id]);
 
+  const pointBlank = isPointBlank(settings, gun, dist);
+  const factors = damageFactors(settings, zone, pointBlank);
+  const zfx = zoneEffect(zone);
+  const reflexVal = ch ? ch.reflex ?? 10 : Number(reflexManual) || 0;
+  const reflexOk = reflexRoll === "" ? null : reflexSave(Number(reflexRoll) || 0, reflexVal ?? 0, settings.reflexDc);
+
   const result = (() => {
     if (!zone || raw === "" || !hits) return null;
     return resolveHit({
-      settings, zone, raw: Number(raw) || 0, parts, pen, penFlat, critMult: useCrit ? critMult : 1,
+      settings, zone, raw: Number(raw) || 0, parts, pen, penFlat, critMult: useCrit ? critMult : 1, factors,
       items, mods, hpBefore, hpMax,
     });
   })();
@@ -301,6 +319,7 @@ export function HitCalculator({
     const cr: Record<string, string> = {};
     for (const w of worn) if (coverageOf(w.entry, z, mods, w.own) > 0) cr[w.entry.id] = String(rollDie(100));
     setCovRolls(cr);
+    setReflexRoll(zoneEffect(z) === "arm" ? String(rollDie(20)) : "");
     setCritRoll("");
     setIgnite("");
   }
@@ -321,7 +340,13 @@ export function HitCalculator({
     if (!result || !zone) return;
     const who = ch?.name ?? (manualName.trim() || t("Someone else"));
     const hitTag = hitsCount > 1 ? ` (${t("hit {n} of {m}", { n: hitNo + 1, m: hitsCount })})` : "";
-    const summary = `${who}: ${t(ZONE_INFO[zone].label)}, ${weapon?.name ?? (mDice + " " + mType)}${ammoEntry ? ` · ${ammoEntry.name}` : ""}${hitTag} · ${result.raw} → ${result.final} ${t("damage")} · HP ${hpBefore} → ${result.hpAfter}`;
+    const extras = [
+      aimed ? t("aimed") : "",
+      ...factors.map((f) => `${t(f.title)} ×${fmt(f.factor)}`),
+      zfx === "arm" && reflexOk !== null ? (reflexOk ? t("keeps the weapon") : t("drops the weapon")) : "",
+      zfx === "leg" ? t("half movement next round") : "",
+    ].filter(Boolean).join(", ");
+    const summary = `${who}: ${t(ZONE_INFO[zone].label)}, ${weapon?.name ?? (mDice + " " + mType)}${ammoEntry ? ` · ${ammoEntry.name}` : ""}${hitTag} · ${result.raw} → ${result.final} ${t("damage")} · HP ${hpBefore} → ${result.hpAfter}${extras ? ` · ${extras}` : ""}`;
     const spendNow: Spend | null = fromMag && !spent && attacker && gunInfo ? { characterId: attacker.id, uid: gunInfo.uid, n: rounds } : null;
     startSaving(async () => {
       const res = await applyHit(campaignId, {
@@ -337,7 +362,8 @@ export function HitCalculator({
         detail: {
           zone, raw: result.raw, final: result.final, hpBefore, hpAfter: result.hpAfter, weapon: weapon?.name ?? null,
           d20: useAttack && !byRange ? Number(d20) || null : null, d100: Number(d100) || null, critical: !byRange && nat20,
-          ...(useAttack && byRange ? { range: { distance: dist, zone: zoneChance, dodge: dodgeTotal, bonus: Number(chanceBonus) || 0, chance, roll: Number(atk100) || null } } : {}),
+          ...(useAttack && byRange ? { range: { distance: dist, zone: zoneChance, dodge: dodgeTotal, bonus: Number(chanceBonus) || 0, cover: rCover, coverPenalty: tac.cover, flanked, aimPenalty: tac.aim, chance, roll: Number(atk100) || null } } : {}),
+          tactics: { aimed, flanked, pointBlank, factors, reflex: zfx === "arm" && reflexOk !== null ? { roll: Number(reflexRoll) || 0, value: reflexVal, dc: settings.reflexDc, kept: reflexOk } : null, halfMove: zfx === "leg" },
           ...ballisticDetail(),
           bullet: hitNo + 1,
           steps: result.steps,
@@ -346,7 +372,7 @@ export function HitCalculator({
       if (res.error) return setMsg({ error: res.error });
       setMsg({ ok: true });
       if (spendNow) setSpent(true);
-      setD100(""); setZonePick(""); setRaw(""); setRolls([]); setCovRolls({}); setCritRoll(""); setAddInjury(false); setUseCrit(false); setIgnite("");
+      setD100(""); setZonePick(""); setRaw(""); setRolls([]); setCovRolls({}); setCritRoll(""); setAddInjury(false); setUseCrit(false); setIgnite(""); setReflexRoll("");
       // A burst: the next hit, against the armour as this hit left it.
       if (hitNo + 1 < hitsCount) setHitNo(hitNo + 1);
       else resetAttack();
@@ -580,11 +606,18 @@ export function HitCalculator({
                 <div><label className="label" htmlFor={`${uid}-cb`}>{t("Hit chance bonus %")}</label><input id={`${uid}-cb`} type="number" className="input" value={chanceBonus} onChange={(e) => setChanceBonus(e.target.value)} /></div>
                 <div>
                   <label className="label" htmlFor={`${uid}-cov`}>{t("Cover")}</label>
-                  <select id={`${uid}-cov`} className="input" value={cover} onChange={(e) => setCover(e.target.value)}>
-                    {COVER.map((c) => <option key={c.key} value={c.key}>{t(c.label)}{c.evade ? ` (+${c.evade * 5} %)` : ""}</option>)}
+                  <select id={`${uid}-cov`} className="input" value={rCover} onChange={(e) => setRCover(e.target.value as CoverKey)} data-testid="hit-cover">
+                    {RANGE_COVER.map((c) => {
+                      const n = c.key === "low" ? settings.coverLow : c.key === "full" ? settings.coverFull : 0;
+                      return <option key={c.key} value={c.key}>{t(c.label)}{n ? ` (−${n} %)` : ""}</option>;
+                    })}
                   </select>
                 </div>
               </div>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={flanked} onChange={(e) => setFlanked(e.target.checked)} data-testid="hit-flanked" />
+                {t("Flanked: the cover isn't between attacker and target, it gives nothing")}
+              </label>
               {!suppress && <RollInput id={`${uid}-a100`} label={multi ? t("Bullet 1: attack roll d100") : t("Attack roll d100")} value={atk100} onChange={setAtk100} onRoll={() => setAtk100(String(rollDie(100)))} sides="d100" testId="hit-atk100" />}
               {multi && <BulletList shots={shots} extra={extraRolls} setExtra={setExtraRolls} sides={100} byRange />}
               <div className="border-l-2 border-accent/60 pl-3 text-sm">
@@ -592,8 +625,13 @@ export function HitCalculator({
                   <p className="text-bad">{t("Out of range: the weapon reaches {n} tiles.", { n: fmt(rangeZones.at(-1)!.to) })}</p>
                 ) : (
                   <>
-                    <p className="font-mono" data-no-i18n>{t("Dodge")} = {Number(dodge) || 0}{coverEvade ? ` + ${coverEvade * 5}` : ""}{Number(evadeExtra) ? ` ${Number(evadeExtra) > 0 ? "+" : "−"} ${Math.abs(Number(evadeExtra))}` : ""} = {fmt(dodgeTotal)} %</p>
-                    <p className="font-mono" data-no-i18n data-testid="hit-chance">{t("Hit chance")} = {Number(chanceBonus) ? `(${zoneChance} ${Number(chanceBonus) > 0 ? "+" : "−"} ${Math.abs(Number(chanceBonus))})` : zoneChance} × (1 − {fmt(dodgeTotal)} / 100) = <b className="text-accent">{fmt(chance)} %</b></p>
+                    {(tac.cover > 0 || tac.aim > 0 || (flanked && rCover !== "none")) && (
+                      <p className="font-mono" data-no-i18n data-testid="hit-tactics">
+                        {[tac.cover ? `${t("Cover")} −${tac.cover}` : "", flanked && rCover !== "none" ? `${t("Flanked")}: ${t("Cover")} 0` : "", tac.aim ? `${t("Aimed shot")} −${tac.aim}` : ""].filter(Boolean).join(" · ")}
+                      </p>
+                    )}
+                    <p className="font-mono" data-no-i18n>{t("Dodge")} = {Number(dodge) || 0}{Number(evadeExtra) ? ` ${Number(evadeExtra) > 0 ? "+" : "−"} ${Math.abs(Number(evadeExtra))}` : ""} = {fmt(dodgeTotal)} %</p>
+                    <p className="font-mono" data-no-i18n data-testid="hit-chance">{t("Hit chance")} = {bonusEff ? `(${zoneChance} ${bonusEff > 0 ? "+" : "−"} ${Math.abs(bonusEff)})` : zoneChance} × (1 − {fmt(dodgeTotal)} / 100) = <b className="text-accent">{fmt(chance)} %</b></p>
                     {atk100 && <p className="font-mono" data-no-i18n>d100 {atk100} {Number(atk100) <= chance ? "≤" : ">"} {fmt(chance)}</p>}
                   </>
                 )}
@@ -612,6 +650,10 @@ export function HitCalculator({
               <div className="grid grid-cols-2 gap-2">
                 {ch?.evade == null && <div><label className="label" htmlFor={`${uid}-agi`}>{t("Agility of the target")}</label><input id={`${uid}-agi`} type="number" className="input" value={agility} onChange={(e) => setAgility(e.target.value)} /></div>}
                 <div><label className="label" htmlFor={`${uid}-evx`}>{t("Other Evade modifiers")}</label><input id={`${uid}-evx`} type="number" className="input" value={evadeExtra} onChange={(e) => setEvadeExtra(e.target.value)} /></div>
+                <label className="col-span-2 flex items-center gap-2 text-sm">
+                  <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={flanked} onChange={(e) => setFlanked(e.target.checked)} />
+                  {t("Flanked: the cover isn't between attacker and target, it gives nothing")}
+                </label>
                 <div className="col-span-2">
                   <label className="label" htmlFor={`${uid}-cov`}>{t("Cover")}</label>
                   <select id={`${uid}-cov`} className="input" value={cover} onChange={(e) => setCover(e.target.value)}>
@@ -622,7 +664,8 @@ export function HitCalculator({
               <div className="border-l-2 border-accent/60 pl-3 text-sm">
                 <p className="font-mono">{ch?.evade != null ? `Evade ${baseEvade}` : `Base Evade = 10 + ${Number(agility) || 0} + ${armorEvade} = ${baseEvade}`}</p>
                 <p className="font-mono" data-no-i18n>Effective Evade = {baseEvade} {coverEvade ? `+ ${coverEvade} ` : ""}{Number(evadeExtra) ? `${Number(evadeExtra) > 0 ? "+" : "−"} ${Math.abs(Number(evadeExtra))} ` : ""}= {effEvade}</p>
-                {d20 && <p className="font-mono" data-no-i18n>Attack Total = {d20} + {Number(accuracy) || 0} = {attackTotal} {attackTotal >= effEvade ? "≥" : "<"} {effEvade}</p>}
+                {aimPts > 0 && <p className="font-mono" data-no-i18n>{t("Aimed shot")} −{aimPts}</p>}
+                {d20 && <p className="font-mono" data-no-i18n>Attack Total = {d20} + {accEff} = {attackTotal} {attackTotal >= effEvade ? "≥" : "<"} {effEvade}</p>}
                 {blocked && <p className="text-bad">{t("Full hard cover: a direct attack can't hit. The attacker has to move, break the cover or attack indirectly.")}</p>}
                 {multi && <BulletList shots={shots} extra={extraRolls} setExtra={setExtraRolls} sides={20} byRange={false} />}
                 {d20 && !blocked && !multi && <p className={hits ? "font-bold text-good" : "font-bold text-bad"} data-testid="hit-verdict">{hits ? t("Hit") : t("Miss")}{nat20 && ` · ${t("natural 20: critical candidate")}`}{nat1 && ` · ${t("natural 1: critical failure candidate")}`}</p>}
@@ -638,7 +681,7 @@ export function HitCalculator({
           <div className="grid grid-cols-2 gap-2">
             <RollInput id={`${uid}-d100`} label={t("Hit location d100")} value={d100} onChange={(v) => { setD100(v); setZonePick(""); setCovRolls({}); }} onRoll={() => { setD100(String(rollDie(100))); setZonePick(""); setCovRolls({}); }} sides="d100" testId="hit-d100" />
             <div>
-              <label className="label" htmlFor={`${uid}-zone`}>{t("…or aimed at")}</label>
+              <label className="label" htmlFor={`${uid}-zone`}>{byRange ? t("…or aimed at (−{n} % to hit)", { n: settings.aim }) : t("…or aimed at (−{n} Accuracy)", { n: Math.round(settings.aim / 5) })}</label>
               <select id={`${uid}-zone`} className="input" value={zonePick} onChange={(e) => { setZonePick(e.target.value as Zone | ""); setCovRolls({}); }}>
                 <option value="">—</option>
                 {ZONES.map((z) => <option key={z} value={z}>{t(ZONE_INFO[z].label)}</option>)}
@@ -646,6 +689,30 @@ export function HitCalculator({
             </div>
           </div>
           {zone && <p className="font-head text-2xl font-bold text-accent" data-testid="hit-zone">{t(ZONE_INFO[zone].label)}</p>}
+          {factors.length > 0 && (
+            <p className="text-sm" data-testid="hit-factors">{factors.map((f) => `${t(f.title)}: ${t("damage")} ×${fmt(f.factor)}`).join(" · ")}</p>
+          )}
+          {zfx === "leg" && <p className="text-sm text-bad" data-testid="hit-leg">{t("Leg hit: the target's movement (Bewegungsrate) is halved next round.")}</p>}
+          {zfx === "arm" && (
+            <div className="space-y-2 border-l-2 border-accent/60 pl-3" data-testid="hit-reflex">
+              <p className="text-sm">{t("Arm hit: the target rolls a Reflex save (d20 + ROUNDDOWN((Reflex − 10) / 2) ≥ {dc}) or drops the weapon.", { dc: settings.reflexDc })}</p>
+              <div className="grid grid-cols-2 gap-2">
+                <RollInput id={`${uid}-rfx`} label={t("Reflex save d20")} value={reflexRoll} onChange={setReflexRoll} onRoll={() => setReflexRoll(String(rollDie(20)))} sides="d20" testId="hit-reflex-roll" />
+                {ch ? (
+                  <div><p className="label">{t("Reflex")}</p><p className="font-head text-2xl font-bold" data-no-i18n>{ch.reflex === null ? "—" : `${fmt(ch.reflex)} (${reflexMod(ch.reflex) < 0 ? "−" : "+"}${Math.abs(reflexMod(ch.reflex))})`}</p></div>
+                ) : (
+                  <div><label className="label" htmlFor={`${uid}-rfv`}>{t("Reflex")}</label><input id={`${uid}-rfv`} type="number" className="input" value={reflexManual} onChange={(e) => setReflexManual(e.target.value)} /></div>
+                )}
+              </div>
+              {ch && ch.reflex === null && <p className="text-sm text-muted">{t("No Reflex value on this sheet: counted as 10 (modifier 0).")}</p>}
+              {reflexOk !== null && (
+                <p className={`font-bold ${reflexOk ? "text-good" : "text-bad"}`} data-testid="hit-reflex-verdict">
+                  <span className="font-mono font-normal" data-no-i18n>{reflexRoll} {reflexMod(reflexVal ?? 0) < 0 ? "−" : "+"} {Math.abs(reflexMod(reflexVal ?? 0))} = {(Number(reflexRoll) || 0) + reflexMod(reflexVal ?? 0)} {reflexOk ? "≥" : "<"} {settings.reflexDc} · </span>
+                  {reflexOk ? t("keeps the weapon") : t("drops the weapon")}
+                </p>
+              )}
+            </div>
+          )}
           {zone && items.length > 0 && (
             <ul className="space-y-2">
               {items.map((i) => (

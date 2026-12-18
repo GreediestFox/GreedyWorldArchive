@@ -2,6 +2,7 @@
 // fills from its base and its bonuses, and the progression track beside it.
 // Server- and client-safe (no hooks); text comes in already translated.
 import { refKey } from "@/lib/formula";
+import { countingSteps } from "./engine";
 import type { RuleMilestone } from "./types";
 
 const pct = (v: number, max: number) => (max > 0 ? Math.max(0, Math.min(100, (v / max) * 100)) : 0);
@@ -73,6 +74,7 @@ export function ProgressionTrack({
   nextText,
   self = [],
   checkText = "Check",
+  replacedText = "replaced",
 }: {
   value: number;
   base: number;
@@ -82,6 +84,8 @@ export function ProgressionTrack({
   self?: string[];
   /** "Check" (translated), the label for such a bonus. */
   checkText?: string;
+  /** "replaced" (translated): a reached step a later step replaces. */
+  replacedText?: string;
   /** Name of an unlocked entry, by id. */
   unlockName: (id: string) => string | null;
   reachedText: string;
@@ -92,6 +96,8 @@ export function ProgressionTrack({
   const next = [...milestones].sort((a, b) => a.at - b.at).find((m) => value < m.at);
   const selfKeys = new Set(self.filter((n) => n.trim()).map(refKey));
   const current = steps.find((m) => value >= m.at);
+  const reachedSteps = milestones.filter((m) => value >= m.at);
+  const counting = new Set(countingSteps(reachedSteps).map((m) => m.id));
   // Each step sits at its own height on the scale: a step's row reaches down to
   // the next lower step (or 0), so its line on the bar and its title line up.
   // The height leaves about 4rem for the closest two steps.
@@ -152,9 +158,15 @@ export function ProgressionTrack({
                       🎲 {checkText} {m.effect.op === "-" ? "−" : m.effect.op === "=" ? "=" : "+"} {m.effect.formula}
                     </span>
                   ) : m.effect ? (
-                    <span className="chip font-mono text-[0.8rem]">
-                      {m.effect.target} {m.effect.op} {m.effect.formula}
-                    </span>
+                    done && !counting.has(m.id) ? (
+                      <span className="chip font-mono text-[0.8rem] text-muted" data-testid="step-replaced">
+                        <s>{m.effect.target} {m.effect.op} {m.effect.formula}</s> · {replacedText}
+                      </span>
+                    ) : (
+                      <span className="chip font-mono text-[0.8rem]">
+                        {m.replaces ? "⇄ " : ""}{m.effect.target} {m.effect.op} {m.effect.formula}
+                      </span>
+                    )
                   ) : null}
                 </p>
               )}

@@ -222,3 +222,30 @@ import { pieceWeight } from "@/modules/rules/gear";
   eq(Math.abs(out.avgFinal - 13.5) < 0.3, true, `sim: 3d8 average ≈ 13.5 (${out.avgFinal})`);
   eq(out.zeroPct, 0, "sim: unarmoured never 0");
 }
+
+// Cover, flanking, aimed shots, point blank, head/arm/leg (thread "Let skill steps replace earlier steps", 2026-12-18).
+import { damageFactors, hitPenalty, isPointBlank, reflexSave, zoneEffect } from "@/modules/damage/tactics";
+import { cleanSettings } from "@/modules/damage/dcs";
+const S0 = DEFAULT_SETTINGS;
+const pen = (cover: any, flanked = false, aimed = false) => hitPenalty(S0, { cover, flanked, aimed }).total;
+eq(hitChance(65, 0, -pen("low")), 50, "low cover: 65 → 50");
+eq(hitChance(65, 0, -pen("full")), 35, "full cover: 65 → 35");
+eq(hitChance(65, 0, -pen("full", true)), 65, "flanked: cover gives nothing");
+eq(hitChance(65, 0, -pen("none", false, true)), 40, "aimed: −25");
+eq(hitChance(65, 0, -pen("low", false, true)), 25, "low cover + aimed: −40");
+eq(isPointBlank(S0, true, 0), true, "point blank: tile 1");
+eq(isPointBlank(S0, true, 1), true, "point blank: tile 2");
+eq(isPointBlank(S0, true, 2), false, "tile 3: not point blank");
+eq(isPointBlank(S0, false, 0), false, "point blank: guns only");
+eq(JSON.stringify(damageFactors(S0, "head", true).map((f) => f.factor)), "[2]", "head + point blank: ×2, not ×4");
+eq(JSON.stringify(damageFactors(S0, "left_arm", true).map((f) => f.factor)), "[2,0.5]", "arm at point blank: ×2 then ×½");
+eq(damageFactors(S0, "left_leg", false).length, 0, "leg: no damage change");
+eq(zoneEffect("right_leg"), "leg", "leg effect");
+eq(reflexSave(12, 16, 15), true, "d20 12 + mod(16)=3 ≥ 15 keeps the weapon");
+eq(reflexSave(11, 16, 15), false, "d20 11 + 3 < 15 drops it");
+eq(reflexSave(16, 9, 15), true, "Reflex 9: mod −1 (rounded down), 16 − 1 ≥ 15");
+eq(reflexSave(15, 9, 15), false, "Reflex 9: 15 − 1 < 15");
+r = resolveHit(hit({ raw: 10, items: [], factors: [{ title: "Head hit", factor: 2 }] }));
+eq(r.raw, 20, "head hit doubles D_raw");
+eq(cleanSettings({ armMult: "0,5", coverLow: 20 }).armMult, 0.5, "settings: decimal comma");
+eq(cleanSettings({}).coverFull, 30, "settings: defaults for old campaigns");
