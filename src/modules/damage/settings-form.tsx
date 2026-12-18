@@ -45,6 +45,22 @@ export function DcsSettingsForm({ campaignId, settings }: { campaignId: string; 
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2">
+          <div><label className="label" htmlFor={`${uid}-coverLow`}>{t("Low cover: − hit %")}</label><input id={`${uid}-coverLow`} type="number" step="1" className="input" value={s.coverLow} onChange={(e) => set({ coverLow: Number(e.target.value) })} data-testid="set-coverLow" /></div>
+          <div><label className="label" htmlFor={`${uid}-coverFull`}>{t("Full cover: − hit %")}</label><input id={`${uid}-coverFull`} type="number" step="1" className="input" value={s.coverFull} onChange={(e) => set({ coverFull: Number(e.target.value) })} data-testid="set-coverFull" /></div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div><label className="label" htmlFor={`${uid}-aim`}>{t("Aimed shot: − hit %")}</label><input id={`${uid}-aim`} type="number" step="1" className="input" value={s.aim} onChange={(e) => set({ aim: Number(e.target.value) })} data-testid="set-aim" /></div>
+          <div><label className="label" htmlFor={`${uid}-reflexDc`}>{t("Arm hit: Reflex save DC")}</label><input id={`${uid}-reflexDc`} type="number" step="1" className="input" value={s.reflexDc} onChange={(e) => set({ reflexDc: Number(e.target.value) })} data-testid="set-reflexDc" /></div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div><label className="label" htmlFor={`${uid}-pointBlank`}>{t("Point blank up to tile (guns)")}</label><input id={`${uid}-pointBlank`} type="number" step="1" className="input" value={s.pointBlank} onChange={(e) => set({ pointBlank: Number(e.target.value) })} data-testid="set-pointBlank" /></div>
+          <div><label className="label" htmlFor={`${uid}-pointBlankMult`}>{t("Point blank damage ×")}</label><input id={`${uid}-pointBlankMult`} type="number" step="0.1" className="input" value={s.pointBlankMult} onChange={(e) => set({ pointBlankMult: Number(e.target.value) })} data-testid="set-pointBlankMult" /></div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div><label className="label" htmlFor={`${uid}-headMult`}>{t("Head hit damage ×")}</label><input id={`${uid}-headMult`} type="number" step="0.1" className="input" value={s.headMult} onChange={(e) => set({ headMult: Number(e.target.value) })} data-testid="set-headMult" /></div>
+          <div><label className="label" htmlFor={`${uid}-armMult`}>{t("Arm hit damage ×")}</label><input id={`${uid}-armMult`} type="number" step="0.1" className="input" value={s.armMult} onChange={(e) => set({ armMult: Number(e.target.value) })} data-testid="set-armMult" /></div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
           <div><label className="label" htmlFor={`${uid}-rmin`}>{t("Lowest RES %")}</label><input id={`${uid}-rmin`} type="number" className="input" value={s.resMin} onChange={(e) => set({ resMin: Number(e.target.value) })} /></div>
           <div><label className="label" htmlFor={`${uid}-rmax`}>{t("Highest RES %")}</label><input id={`${uid}-rmax`} type="number" className="input" value={s.resMax} onChange={(e) => set({ resMax: Number(e.target.value) })} /></div>
         </div>

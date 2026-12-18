@@ -159,14 +159,35 @@ export type DcsSettings = {
   maxHits: number;
   /** Ballistics: guns can jam (reliability and the piece's condition). */
   jam: boolean;
+  /** Range attack: hit % points lost behind low / full cover (flanking cancels it). */
+  coverLow: number;
+  coverFull: number;
+  /** Hit % points lost when the attacker picks the body zone (aimed shot). */
+  aim: number;
+  /** Guns at this many tiles or closer (1 = next to the target) deal pointBlankMult × damage. */
+  pointBlank: number;
+  pointBlankMult: number;
+  /** Damage × on a head hit; × on an arm hit (and a Reflex save or the weapon drops). */
+  headMult: number;
+  armMult: number;
+  /** Arm hit: d20 + Reflex against this, or the target drops the weapon. */
+  reflexDc: number;
 };
-export const DEFAULT_SETTINGS: DcsSettings = { hp: 50, multi: "best", curve: "linear", wear: "simple", resMin: -50, resMax: 80, attack: "range", maxHits: 5, jam: true };
+export const DEFAULT_SETTINGS: DcsSettings = {
+  hp: 50, multi: "best", curve: "linear", wear: "simple", resMin: -50, resMax: 80, attack: "range", maxHits: 5, jam: true,
+  coverLow: 15, coverFull: 30, aim: 25, pointBlank: 2, pointBlankMult: 2, headMult: 2, armMult: 0.5, reflexDc: 15,
+};
 
 export function cleanSettings(v: unknown): DcsSettings {
   const s = (v ?? {}) as Partial<DcsSettings>;
   const n = (x: unknown, d: number, lo: number, hi: number) => {
     const k = Number(x);
     return Number.isFinite(k) ? Math.min(hi, Math.max(lo, Math.round(k))) : d;
+  };
+  // Multipliers: 0–10, two decimals.
+  const f = (x: unknown, d: number) => {
+    const k = Number(String(x ?? "").replace(",", "."));
+    return x === undefined || x === "" || x === null || !Number.isFinite(k) ? d : Math.min(10, Math.max(0, Math.round(k * 100) / 100));
   };
   return {
     hp: n(s.hp, 50, 1, 999),
@@ -178,6 +199,14 @@ export function cleanSettings(v: unknown): DcsSettings {
     attack: s.attack === "d20" ? "d20" : "range",
     maxHits: n(s.maxHits, 5, 1, 30),
     jam: s.jam === undefined ? true : s.jam === true || (s.jam as unknown) === "true",
+    coverLow: n(s.coverLow, 15, 0, 100),
+    coverFull: n(s.coverFull, 30, 0, 100),
+    aim: n(s.aim, 25, 0, 100),
+    pointBlank: n(s.pointBlank, 2, 0, 40),
+    pointBlankMult: f(s.pointBlankMult, 2),
+    headMult: f(s.headMult, 2),
+    armMult: f(s.armMult, 0.5),
+    reflexDc: n(s.reflexDc, 15, 0, 100),
   };
 }
 
@@ -660,6 +689,8 @@ export type HitIn = {
   penFlat: number;
   /** Critical multiplier, applied to D_raw when set (open decision). */
   critMult?: number;
+  /** More multipliers on D_raw after the critical one (point blank, head, arm; see tactics.ts). */
+  factors?: { title: string; factor: number }[];
   items: ItemIn[];
   mods: DcsMods;
   hpBefore: number;
@@ -754,8 +785,13 @@ export function resolveHit(h: HitIn): HitOut {
   const s = h.settings;
   const steps: Step[] = [];
   const crit = h.critMult && h.critMult !== 1 ? h.critMult : 1;
-  const raw = Math.max(0, h.raw * crit);
+  let raw = Math.max(0, h.raw * crit);
   if (crit !== 1) steps.push({ title: "Critical multiplier", formula: "D_raw × critical multiplier", calc: `${fmt(h.raw)} × ${fmt(crit)}`, result: fmt(raw) });
+  for (const f of h.factors ?? []) {
+    const before = raw;
+    raw = Math.max(0, raw * f.factor);
+    steps.push({ title: f.title, formula: "D_raw × multiplier", calc: `${fmt(before)} × ${fmt(f.factor)}`, result: fmt(raw) });
+  }
 
   const parts = h.parts.length ? h.parts : [{ type: "*", name: "—", share: 1, impact: 1 }];
   const shareSum = parts.reduce((a, p) => a + p.share, 0) || 1;
