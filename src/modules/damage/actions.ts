@@ -8,7 +8,9 @@ import { refKey } from "@/lib/formula";
 import { cleanEntryInput, newId } from "@/modules/rules/types";
 import { cleanSettings, cleanState, EMPTY_STATE, isZone, type CharacterDcs, type Injury } from "./dcs";
 import { DCS_DEFAULTS } from "./defaults";
-import { spend } from "@/modules/rules/ammo";
+import { autoReload, fillAllGuns, spend } from "@/modules/rules/ammo";
+import { loadEntries } from "@/modules/rules/data";
+import { turnOf, type Battle, type Combat } from "./combat";
 import type { Owned } from "@/modules/rules/gear";
 
 // The DCS tables are the GM's: Row Level Security (is_campaign_gm, so a
@@ -24,9 +26,12 @@ function paths(campaignId: string) {
 export async function saveDcsSettings(campaignId: string, input: unknown): Promise<{ error?: string }> {
   const t = await getT();
   const { supabase } = await requireUser();
+  // The battle isn't the form's: keep the one saved.
+  const { data: now } = await supabase.from("dcs_settings").select("settings").eq("campaign_id", campaignId).maybeSingle<{ settings: unknown }>();
+  const settings = { ...cleanSettings(input), battle: cleanSettings(now?.settings).battle };
   const { error } = await supabase
     .from("dcs_settings")
-    .upsert({ campaign_id: campaignId, settings: cleanSettings(input), updated_at: new Date().toISOString() });
+    .upsert({ campaign_id: campaignId, settings, updated_at: new Date().toISOString() });
   if (error) return { error: missing(error) ? t("The database update 0015 has not been run yet.") : error.code === "42501" ? t("Only the GM can change this.") : error.message };
   paths(campaignId);
   return {};
@@ -75,7 +80,7 @@ export type ApplyHit = {
   /** EP01 ballistics: rounds the attack fired, taken out of the attacker's gun (once per attack). */
   spend?: Spend | null;
 };
-export type Spend = { characterId: string; uid: string; n: number };
+export type Spend = { characterId: string; uid: string; n: number; /** In a battle: the shot costs an action; a bolt-action gun then needs cycling. */ turn?: { bolt: boolean } };
 
 /** Takes fired rounds out of a gun's magazine on the attacker's character (GM or owner, by RLS). */
 async function spendRounds(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], sp: Spend): Promise<string | null> {
@@ -85,7 +90,110 @@ async function spendRounds(supabase: Awaited<ReturnType<typeof requireUser>>["su
   if (!c) return null;
   const next = spend(Array.isArray(c.rule_owned) ? c.rule_owned : [], String(sp.uid).slice(0, 20), n);
   const { error } = await supabase.from("characters").update({ rule_owned: next, updated_at: new Date().toISOString() }).eq("id", sp.characterId);
-  return error ? error.message : null;
+  if (error) return error.message;
+  if (sp.turn) {
+    const uid = String(sp.uid).slice(0, 20);
+    return spendTurn(supabase, sp.characterId, "ap", (c) => (sp.turn!.bolt ? { ...c, cycle: [...new Set([...c.cycle, uid])] } : c));
+  }
+  return null;
+}
+
+type Sb = Awaited<ReturnType<typeof requireUser>>["supabase"];
+
+async function battleOf(supabase: Sb, campaignId: string) {
+  const { data } = await supabase.from("dcs_settings").select("settings").eq("campaign_id", campaignId).maybeSingle<{ settings: unknown }>();
+  return cleanSettings(data?.settings);
+}
+
+/**
+ * Spends one action ("ap") or movement point ("move") of a character in the
+ * running battle and applies change to their turn. Outside a battle it only
+ * applies the change. Returns an error text, or null.
+ */
+async function spendTurn(supabase: Sb, characterId: string, cost: "ap" | "move" | "none", change: (c: Combat) => Combat = (c) => c): Promise<string | null> {
+  const t = await getT();
+  const { data: ch } = await supabase.from("characters").select("campaign_id").eq("id", characterId).maybeSingle<{ campaign_id: string }>();
+  if (!ch) return null;
+  const s = await battleOf(supabase, ch.campaign_id);
+  if (!s.battle.active) return null;
+  const { state, error } = await readState(supabase, characterId);
+  if (error) return missing(error) ? t("The database update 0015 has not been run yet.") : error.message;
+  let turn = turnOf(state.tracks.combat, s.battle, s);
+  if (cost !== "none") {
+    if (turn[cost] <= 0) return cost === "ap" ? t("No action left this round.") : t("No movement left this round.");
+    turn = { ...turn, [cost]: turn[cost] - 1 };
+  }
+  turn = change(turn);
+  const { error: e2 } = await writeState(ch.campaign_id, characterId, cleanState({ ...state, tracks: { ...state.tracks, combat: turn } }));
+  return e2 ? (e2.code === "42501" ? t("Only the GM can change this.") : e2.message) : null;
+}
+
+/** Every character's guns of the campaign topped up from their inventory. */
+async function fillCampaignGuns(supabase: Sb, campaignId: string) {
+  const [{ entries }, { data: chars }] = await Promise.all([
+    loadEntries(supabase, campaignId),
+    supabase.from("characters").select("id, rule_owned").eq("campaign_id", campaignId).returns<{ id: string; rule_owned: Owned[] | null }[]>(),
+  ]);
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  for (const c of chars ?? []) {
+    const owned = Array.isArray(c.rule_owned) ? c.rule_owned : [];
+    const next = fillAllGuns(owned, byId);
+    if (JSON.stringify(next) !== JSON.stringify(owned))
+      await supabase.from("characters").update({ rule_owned: next, updated_at: new Date().toISOString() }).eq("id", c.id);
+  }
+}
+
+/**
+ * GM: start a battle (round 1, everyone full points, magazines filled from
+ * the inventory), go to the next round, or end it (magazines filled again,
+ * so nobody forgets to reload).
+ */
+export async function battleStep(campaignId: string, step: "start" | "next" | "end"): Promise<{ error?: string }> {
+  const t = await getT();
+  const { supabase } = await requireUser();
+  const s = await battleOf(supabase, campaignId);
+  let battle: Battle = s.battle;
+  if (step === "start") battle = { active: true, round: 1, id: newId() };
+  else if (step === "next") { if (!battle.active) return { error: t("No battle is running.") }; battle = { ...battle, round: battle.round + 1 }; }
+  else battle = { ...battle, active: false };
+  const { error } = await supabase.from("dcs_settings").upsert({ campaign_id: campaignId, settings: { ...s, battle }, updated_at: new Date().toISOString() });
+  if (error) return { error: missing(error) ? t("The database update 0015 has not been run yet.") : error.code === "42501" ? t("Only the GM can change this.") : error.message };
+  if (step !== "next") await fillCampaignGuns(supabase, campaignId);
+  paths(campaignId);
+  return {};
+}
+
+/**
+ * GM, in a battle: Nachladen (1 action: the same ammunition first, then
+ * another that fits; the rounds come out of the inventory), Repetieren
+ * (1 action, a bolt-action gun is ready again), a move, or another action.
+ */
+export async function combatStep(campaignId: string, characterId: string, step: "reload" | "cycle" | "move" | "act", uid?: string): Promise<{ error?: string; loaded?: number }> {
+  const t = await getT();
+  const { supabase } = await requireUser();
+  if (!/^[0-9a-f-]{36}$/i.test(characterId)) return { error: t("Not found.") };
+  const gunUid = String(uid ?? "").slice(0, 20);
+  if (step === "reload") {
+    const [{ entries }, { data: c }] = await Promise.all([
+      loadEntries(supabase, campaignId),
+      supabase.from("characters").select("rule_owned").eq("id", characterId).maybeSingle<{ rule_owned: Owned[] | null }>(),
+    ]);
+    if (!c) return { error: t("Not found.") };
+    const r = autoReload(Array.isArray(c.rule_owned) ? c.rule_owned : [], gunUid, new Map(entries.map((e) => [e.id, e])));
+    if (!r.loaded) return { error: t("No fitting ammunition left in the inventory.") };
+    const e0 = await spendTurn(supabase, characterId, "ap");
+    if (e0) return { error: e0 };
+    const { error } = await supabase.from("characters").update({ rule_owned: r.owned, updated_at: new Date().toISOString() }).eq("id", characterId);
+    if (error) return { error: error.message };
+    paths(campaignId);
+    return { loaded: r.loaded };
+  }
+  const e = step === "cycle"
+    ? await spendTurn(supabase, characterId, "ap", (x) => ({ ...x, cycle: x.cycle.filter((u) => u !== gunUid) }))
+    : await spendTurn(supabase, characterId, step === "move" ? "move" : "ap");
+  if (e) return { error: e };
+  paths(campaignId);
+  return {};
 }
 
 /**

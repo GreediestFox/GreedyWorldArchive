@@ -72,6 +72,12 @@ export type RuleMilestone = {
   unlock?: string | null;
   /** An extra calculation that applies from then on. */
   effect?: RuleEffect | null;
+  /**
+   * Replaces earlier steps: once reached, the earlier steps' calculations on
+   * the same value stop counting (level 10 "+5 Rückstoß" instead of level 5's
+   * "+10", not on top of it). Off = steps add up.
+   */
+  replaces?: boolean;
 };
 
 export type RuleEntry = {
@@ -248,6 +254,7 @@ export function cleanEntryInput(v: Record<string, unknown>) {
       text: str(m?.text, 1000),
       unlock: m?.unlock ? str(m.unlock, 40) : null,
       effect: m?.effect ? cleanEffect(m.effect) : null,
+      ...(m?.replaces ? { replaces: true } : {}),
     }))
     .filter((m) => m.title || m.text || m.unlock || m.effect)
     .sort((a, b) => a.at - b.at);

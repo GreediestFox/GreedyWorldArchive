@@ -88,6 +88,41 @@ export function reload(owned: Owned[], gunUid: string, ammoId: string, byId: Map
   return { owned: rest.map((o) => (o.uid === gunUid ? { ...o, mag } : o)) };
 }
 
+/**
+ * Nachladen without picking (Michael, 2026-12-18): the ammunition already in
+ * the gun first; once that is used up in the inventory and the magazine is
+ * empty, the first other ammunition that fits. Tops the magazine up to full.
+ */
+export function autoReload(owned: Owned[], gunUid: string, byId: Map<string, E>): { owned: Owned[]; loaded: number; ammoId: string | null } {
+  const piece = owned.find((o) => o.uid === gunUid);
+  const gun = piece ? byId.get(piece.entryId) : undefined;
+  if (!piece || !isBallistic(gun)) return { owned, loaded: 0, ammoId: null };
+  const before = piece.mag?.n ?? 0;
+  const cur = piece.mag?.entryId;
+  let pick: string | null = null;
+  if (cur && ammoInPack(owned, cur) > 0) pick = cur;
+  else if (!before) {
+    const seen = new Set<string>();
+    for (const o of owned) {
+      if (o.slot || seen.has(o.entryId)) continue;
+      seen.add(o.entryId);
+      if (ammoFits(gun, byId.get(o.entryId)) && ammoInPack(owned, o.entryId) > 0) { pick = o.entryId; break; }
+    }
+  }
+  if (!pick) return { owned, loaded: 0, ammoId: cur ?? null };
+  const r = reload(owned, gunUid, pick, byId);
+  if (r.error) return { owned, loaded: 0, ammoId: cur ?? null };
+  const after = r.owned.find((o) => o.uid === gunUid)?.mag?.n ?? 0;
+  return { owned: r.owned, loaded: Math.max(0, after - (pick === cur ? before : 0)), ammoId: pick };
+}
+
+/** Every gun the character owns topped up from the inventory (battle start and end). */
+export function fillAllGuns(owned: Owned[], byId: Map<string, E>): Owned[] {
+  let next = owned;
+  for (const o of owned) if (o.uid && isBallistic(byId.get(o.entryId))) next = autoReload(next, o.uid, byId).owned;
+  return next;
+}
+
 /** Entladen: the rounds in the gun go back into the inventory. */
 export function unload(owned: Owned[], gunUid: string): Owned[] {
   const piece = owned.find((o) => o.uid === gunUid);

@@ -38,6 +38,7 @@ export const characters: Dictionary = {
   Persuasion: "Überzeugen",
   Religion: "Religion",
   "Sleight of Hand": "Fingerfertigkeit",
+  "Reflex": "Fingerfertigkeit",
   Stealth: "Heimlichkeit",
   Survival: "Überlebenskunst",
   Barbarian: "Barbar",

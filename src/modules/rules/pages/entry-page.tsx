@@ -153,6 +153,7 @@ async function EntryView({ params }: PageProps<"/campaigns/[id]/rules/[entryId]"
                 milestones={entry.milestones}
                 unlockName={(uid) => all.find((e) => e.id === uid)?.name ?? null}
                 reachedText={t("Reached")}
+                replacedText={t("replaced")}
                 nextText={t("Next")}
                 self={[entry.name, entry.ref]}
                 checkText={t("Check")}

@@ -28,7 +28,7 @@ export const SKILLS: { key: string; name: string; ability: Ability }[] = [
   { key: "performance", name: "Performance", ability: "cha" },
   { key: "persuasion", name: "Persuasion", ability: "cha" },
   { key: "religion", name: "Religion", ability: "int" },
-  { key: "sleight_of_hand", name: "Sleight of Hand", ability: "dex" },
+  { key: "sleight_of_hand", name: "Reflex", ability: "dex" },
   { key: "stealth", name: "Stealth", ability: "dex" },
   { key: "survival", name: "Survival", ability: "wis" },
 ];
