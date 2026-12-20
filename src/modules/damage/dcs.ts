@@ -9,6 +9,7 @@
 // follow the formula sheet.
 
 import { refKey } from "@/lib/formula";
+import { cleanBattle, cleanCombat, NO_BATTLE, type Battle, type Combat } from "./combat";
 
 // ---------------------------------------------------------------------------
 // Hit zones
@@ -159,14 +160,47 @@ export type DcsSettings = {
   maxHits: number;
   /** Ballistics: guns can jam (reliability and the piece's condition). */
   jam: boolean;
+  /** Range attack: hit % points lost behind low / full cover (flanking cancels it). */
+  coverLow: number;
+  coverFull: number;
+  /** Hit % points lost when the attacker picks the body zone (aimed shot). */
+  aim: number;
+  /** Guns at this many tiles or closer (1 = next to the target) deal pointBlankMult × damage. */
+  pointBlank: number;
+  pointBlankMult: number;
+  /** Damage × on a head hit; × on an arm hit (and a Reflex save or the weapon drops). */
+  headMult: number;
+  armMult: number;
+  /** Arm hit: d20 + Reflex against this, or the target drops the weapon. */
+  reflexDc: number;
+  /** Combat rounds: action points and movement points per round. */
+  ap: number;
+  move: number;
+  /** Fire modes (Michael, 2026-12-18): Burst uses burstRounds, −burstPenalty % to hit, damage × burstMult; Automatic empties a full magazine, −autoPenalty %, × autoMult. */
+  burstRounds: number;
+  burstPenalty: number;
+  burstMult: number;
+  autoPenalty: number;
+  autoMult: number;
+  /** The running battle (kept here; the settings form never changes it). */
+  battle: Battle;
 };
-export const DEFAULT_SETTINGS: DcsSettings = { hp: 50, multi: "best", curve: "linear", wear: "simple", resMin: -50, resMax: 80, attack: "range", maxHits: 5, jam: true };
+export const DEFAULT_SETTINGS: DcsSettings = {
+  hp: 50, multi: "best", curve: "linear", wear: "simple", resMin: -50, resMax: 80, attack: "range", maxHits: 5, jam: true,
+  coverLow: 15, coverFull: 30, aim: 25, pointBlank: 2, pointBlankMult: 2, headMult: 2, armMult: 0.5, reflexDc: 15,
+  ap: 2, move: 1, burstRounds: 5, burstPenalty: 30, burstMult: 1.5, autoPenalty: 50, autoMult: 3.5, battle: NO_BATTLE,
+};
 
 export function cleanSettings(v: unknown): DcsSettings {
   const s = (v ?? {}) as Partial<DcsSettings>;
   const n = (x: unknown, d: number, lo: number, hi: number) => {
     const k = Number(x);
     return Number.isFinite(k) ? Math.min(hi, Math.max(lo, Math.round(k))) : d;
+  };
+  // Multipliers: 0–10, two decimals.
+  const f = (x: unknown, d: number) => {
+    const k = Number(String(x ?? "").replace(",", "."));
+    return x === undefined || x === "" || x === null || !Number.isFinite(k) ? d : Math.min(10, Math.max(0, Math.round(k * 100) / 100));
   };
   return {
     hp: n(s.hp, 50, 1, 999),
@@ -178,6 +212,22 @@ export function cleanSettings(v: unknown): DcsSettings {
     attack: s.attack === "d20" ? "d20" : "range",
     maxHits: n(s.maxHits, 5, 1, 30),
     jam: s.jam === undefined ? true : s.jam === true || (s.jam as unknown) === "true",
+    coverLow: n(s.coverLow, 15, 0, 100),
+    coverFull: n(s.coverFull, 30, 0, 100),
+    aim: n(s.aim, 25, 0, 100),
+    pointBlank: n(s.pointBlank, 2, 0, 40),
+    pointBlankMult: f(s.pointBlankMult, 2),
+    headMult: f(s.headMult, 2),
+    armMult: f(s.armMult, 0.5),
+    reflexDc: n(s.reflexDc, 15, 0, 100),
+    ap: n(s.ap, 2, 0, 20),
+    move: n(s.move, 1, 0, 20),
+    burstRounds: n(s.burstRounds, 5, 1, 200),
+    burstPenalty: n(s.burstPenalty, 30, 0, 100),
+    burstMult: f(s.burstMult, 1.5),
+    autoPenalty: n(s.autoPenalty, 50, 0, 100),
+    autoMult: f(s.autoMult, 3.5),
+    battle: cleanBattle(s.battle),
   };
 }
 
@@ -224,16 +274,22 @@ export type WeaponDcs = {
   /** Critical multiplier (open decision; only used when the GM ticks it). */
   crit?: number;
   accuracy?: number;
-  /** Treffersicherheit zones: the hit chance in percent up to each distance, nearest first. */
+  /** Range in tiles: the hit chance in percent on each tile, tile 1 (next to the attacker) first. The count is the range. */
+  tiles?: number[];
+  /** Old (before tiles): Treffersicherheit zones by distance. Read as one tile per zone until the weapon is saved again. */
   zones?: RangeZone[];
   /** Guns (EP01 ballistics): fire modes. single defaults to on; the others give the rounds they use (0 / missing = not possible). */
   modes?: FireModes;
+  /** Fire modes as Michael defined them (2026-12-18); when set, wins over modes (suppress stays there). */
+  fire?: FireFlags;
   /** Recoil: hit chance lost per follow-up shot of a burst, in % points (default 10). */
   recoil?: number;
   /** Reliability 0–100 (default 100): 100 − reliability = jam chance in %, plus the piece's wear. */
   reliability?: number;
 };
+/** Older guns: rounds per mode. Newer: fire = the weapon's fire modes (Semi, Bolt, Burst, Automatic). */
 export type FireModes = { single?: boolean; burst?: number; auto?: number; suppress?: number };
+export type FireFlags = { semi?: boolean; bolt?: boolean; burst?: boolean; auto?: boolean };
 
 /** EP01 ballistics: ammunition effect tags with a rule behind them. */
 export const AMMO_EFFECTS = ["bleeding", "fragmentation", "incendiary", "armour_piercing", "subsonic", "payload"] as const;
@@ -256,17 +312,40 @@ export type AmmoDcs = {
 // ---------------------------------------------------------------------------
 // Range zones and dodge (attack mode "range")
 // ---------------------------------------------------------------------------
-/** Up to `to` (metres or squares, as the GM measures) the weapon hits with `chance` %. */
+/** Up to `to` (tiles) the weapon hits with `chance` %. Built from a weapon's tiles: tile n = { to: n }. */
 export type RangeZone = { to: number; chance: number };
 
-/** The first number in a weapon's Range text ("30 m", "12/24" → 30, 12). */
+/** Most tiles a weapon's range can have. */
+export const MAX_TILES = 40;
+
+/** The first number in a weapon's Range text ("3 Felder", "12/24" → 3, 12). */
 export function rangeOf(text: unknown): number | null {
   const m = String(text ?? "").replace(",", ".").match(/\d+(?:\.\d+)?/);
   const n = m ? Number(m[0]) : NaN;
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-/** `count` equal zones up to `max`, the chance falling evenly from `near` to `far` %. */
+/**
+ * Hit % per tile for a range of `range` tiles, falling from `near` on tile 1
+ * to `far` on the last, a little faster towards the end:
+ * range 3 → 90, 75, 50.
+ */
+export function makeTiles(range: number, near = 90, far = 50): number[] {
+  const n = Math.max(1, Math.min(MAX_TILES, Math.round(range)));
+  return Array.from({ length: n }, (_, i) => Math.round(n === 1 ? near : near - (near - far) * Math.pow(i / (n - 1), 1.4)));
+}
+
+/** A weapon's hit % per tile: its tiles, or its old zones read as one tile each. */
+export function weaponTiles(d: WeaponDcs | null | undefined): { tiles: number[]; legacy: boolean } {
+  if (d?.tiles?.length) return { tiles: d.tiles, legacy: false };
+  if (d?.zones?.length) return { tiles: d.zones.slice(0, MAX_TILES).map((z) => z.chance), legacy: true };
+  return { tiles: [], legacy: false };
+}
+
+/** Tiles as zones: tile n reaches up to n. */
+export const tilesToZones = (tiles: number[]): RangeZone[] => tiles.map((chance, i) => ({ to: i + 1, chance }));
+
+/** The old metre zones (kept for the editor's "fill" helper and old data). */
 export function makeZones(max: number, count = 5, near = 90, far = 10): RangeZone[] {
   const n = Math.max(1, Math.min(12, Math.round(count)));
   return Array.from({ length: n }, (_, i) => ({
@@ -275,9 +354,13 @@ export function makeZones(max: number, count = 5, near = 90, far = 10): RangeZon
   }));
 }
 
-/** The zone a target at `distance` stands in (index + chance), or null when it is out of range. */
+/**
+ * The tile a target `distance` tiles away stands on (index + chance), or null
+ * when it is out of range. 0 (same tile) counts as tile 1; 2.5 as tile 3.
+ */
 export function zoneAt(zones: RangeZone[] | undefined, distance: number): { index: number; zone: RangeZone } | null {
   const list = zones ?? [];
+  if (!Number.isFinite(distance) || distance < 0) return null;
   for (let i = 0; i < list.length; i++) if (distance <= list[i]!.to) return { index: i, zone: list[i]! };
   return null;
 }
@@ -348,11 +431,16 @@ export function cleanDcs(kind: string, v: unknown): Record<string, unknown> {
     if (d.impact !== undefined && d.impact !== "") out.impact = clampN(d.impact, 0, 10);
     if (d.crit !== undefined && d.crit !== "") out.crit = clampN(d.crit, 0, 10);
     if (d.accuracy !== undefined && d.accuracy !== "") out.accuracy = clampN(d.accuracy, -100, 100);
-    const zones = (Array.isArray(d.zones) ? d.zones.slice(0, 12) : [])
-      .map((z: Record<string, unknown>) => ({ to: Math.round(clampN(z?.to, 0, 100000) * 10) / 10, chance: Math.round(clampN(z?.chance, 0, 100)) }))
-      .filter((z) => z.to > 0)
-      .sort((a, b) => a.to - b.to);
-    if (zones.length) out.zones = zones;
+    const tiles = (Array.isArray(d.tiles) ? d.tiles.slice(0, MAX_TILES) : []).map((x: unknown) => Math.round(clampN(x, 0, 100)));
+    if (tiles.length) out.tiles = tiles;
+    else {
+      // Old weapons not yet switched to tiles keep their zones.
+      const zones = (Array.isArray(d.zones) ? d.zones.slice(0, 12) : [])
+        .map((z: Record<string, unknown>) => ({ to: Math.round(clampN(z?.to, 0, 100000) * 10) / 10, chance: Math.round(clampN(z?.chance, 0, 100)) }))
+        .filter((z) => z.to > 0)
+        .sort((a, b) => a.to - b.to);
+      if (zones.length) out.zones = zones;
+    }
     const parts = (Array.isArray(d.parts) ? d.parts.slice(0, 6) : [])
       .map((p: Record<string, unknown>) => ({ type: s80(p?.type), share: clampN(p?.share, 0, 100) }))
       .filter((p) => p.type && p.share > 0);
@@ -366,6 +454,12 @@ export function cleanDcs(kind: string, v: unknown): Record<string, unknown> {
         if (v > 0) modes[k] = v;
       }
       if (Object.keys(modes).length) out.modes = modes;
+    }
+    if (d.fire && typeof d.fire === "object") {
+      const f = d.fire as Record<string, unknown>;
+      const fire: FireFlags = {};
+      for (const k of ["semi", "bolt", "burst", "auto"] as const) if (f[k] === true || f[k] === "true") fire[k] = true;
+      out.fire = fire;
     }
     if (d.recoil !== undefined && d.recoil !== "") out.recoil = clampN(d.recoil, 0, 100);
     if (d.reliability !== undefined && d.reliability !== "") out.reliability = clampN(d.reliability, 0, 100);
@@ -417,7 +511,7 @@ export type CharacterDcs = {
   /** null = the campaign's default. */
   hp_max: number | null;
   /** mind = current Verstand; null = full. Kept in tracks (jsonb), so no migration. */
-  tracks: { blood: number; rad: number; chem: number; fatigue: number; infection: number; mind?: number | null };
+  tracks: { blood: number; rad: number; chem: number; fatigue: number; infection: number; mind?: number | null; combat?: Combat };
   armor: Record<string, ArmorState>;
   injuries: Injury[];
 };
@@ -450,6 +544,7 @@ export function cleanState(v: unknown): CharacterDcs {
       fatigue: Math.round(clampN(t.fatigue, 0, 5)),
       infection: Math.round(clampN(t.infection, 0, INFECTION.length - 1)),
       mind: t.mind === null || t.mind === undefined ? null : Math.round(clampN(t.mind, 0, 9999)),
+      ...(t.combat ? { combat: cleanCombat(t.combat) } : {}),
     },
     armor,
     injuries: (Array.isArray(s.injuries) ? s.injuries.slice(0, 100) : []).map((i: Partial<Injury>) => ({
@@ -626,6 +721,8 @@ export type HitIn = {
   penFlat: number;
   /** Critical multiplier, applied to D_raw when set (open decision). */
   critMult?: number;
+  /** More multipliers on D_raw after the critical one (point blank, head, arm; see tactics.ts). */
+  factors?: { title: string; factor: number }[];
   items: ItemIn[];
   mods: DcsMods;
   hpBefore: number;
@@ -720,8 +817,13 @@ export function resolveHit(h: HitIn): HitOut {
   const s = h.settings;
   const steps: Step[] = [];
   const crit = h.critMult && h.critMult !== 1 ? h.critMult : 1;
-  const raw = Math.max(0, h.raw * crit);
+  let raw = Math.max(0, h.raw * crit);
   if (crit !== 1) steps.push({ title: "Critical multiplier", formula: "D_raw × critical multiplier", calc: `${fmt(h.raw)} × ${fmt(crit)}`, result: fmt(raw) });
+  for (const f of h.factors ?? []) {
+    const before = raw;
+    raw = Math.max(0, raw * f.factor);
+    steps.push({ title: f.title, formula: "D_raw × multiplier", calc: `${fmt(before)} × ${fmt(f.factor)}`, result: fmt(raw) });
+  }
 
   const parts = h.parts.length ? h.parts : [{ type: "*", name: "—", share: 1, impact: 1 }];
   const shareSum = parts.reduce((a, p) => a + p.share, 0) || 1;
@@ -948,7 +1050,7 @@ export function weaponProfile(e: EntryLike, cat: DcsCatalog) {
   const parts = d.parts?.length
     ? d.parts.map((p) => ({ ...typeOf(p.type), share: p.share / 100 }))
     : [{ ...typeOf(String(e.data?.damage_type ?? "")), share: 1 }];
-  return { dice: String(e.data?.damage ?? ""), parts, pen: (d.pen ?? 0) / 100, penFlat: d.penFlat ?? 0, crit: d.crit ?? 1, accuracy: d.accuracy ?? 0, zones: d.zones ?? [] };
+  return { dice: String(e.data?.damage ?? ""), parts, pen: (d.pen ?? 0) / 100, penFlat: d.penFlat ?? 0, crit: d.crit ?? 1, accuracy: d.accuracy ?? 0, zones: tilesToZones(weaponTiles(d).tiles) };
 }
 
 function typeIn(cat: DcsCatalog, impact?: number) {

@@ -77,7 +77,7 @@ export function weaponHandling(e: WeaponLike, get: Get, bonuses: GearBonus[] = [
   };
 }
 
-type R = { get(n: string): { value: number } | undefined; gearBonuses(i: Pick<RuleEntry, "tags">): GearBonus[]; equipped(id: string): boolean };
+type R = { get(n: string): { value: number } | undefined; gearBonuses(i: Pick<RuleEntry, "tags">): GearBonus[]; equipped(id: string): boolean; skillBonuses?(skill: string): GearBonus[] };
 
 /**
  * Bonuses one piece of a weapon carries for itself: fitted mods (Scope +10
@@ -103,5 +103,6 @@ export function pieceBonuses(e: WeaponLike, piece: Owned | undefined, byId: Map<
 export function handlingFor(e: Pick<RuleEntry, "id" | "data" | "tags">, r: R, owned = true, piece?: { o: Owned; byId: Map<string, Pick<RuleEntry, "id" | "effects" | "name">> }): Handling {
   const get = (n: string) => r.get(n)?.value;
   const own = piece ? pieceBonuses(e, piece.o, piece.byId, get) : [];
-  return weaponHandling(e, get, [...r.gearBonuses(e), ...own], owned ? (piece ? !!piece.o.slot || r.equipped(e.id) : r.equipped(e.id)) : true);
+  const steps = r.skillBonuses?.(weaponSkill(e)) ?? [];
+  return weaponHandling(e, get, [...r.gearBonuses(e), ...steps, ...own], owned ? (piece ? !!piece.o.slot || r.equipped(e.id) : r.equipped(e.id)) : true);
 }

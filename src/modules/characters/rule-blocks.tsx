@@ -12,7 +12,8 @@ import { refKey } from "@/lib/formula";
 import { characterBase } from "@/modules/rules/base-values";
 import { computeSheet, WEIGHT_NAMES, type Computed, type Owned, type SheetResult } from "@/modules/rules/engine";
 import { CARRY_NAMES, GEAR_KINDS, gearWeight, inventoryBoxes, loadOf, OVERLOAD_NAMES } from "@/modules/rules/gear";
-import { StatusIcons } from "./gear-ui";
+import { seenAs } from "@/modules/rules/factions";
+import { SeenAs, StatusIcons } from "./gear-ui";
 import { gearStatuses } from "./statuses";
 import { DODGE_PCT_NAMES, dodgeChance, HP_MAX_NAMES, MIND_MAX_NAMES, MOD_NAMES, type ArmorDcs } from "@/modules/damage/dcs";
 import type { RuleEntry } from "@/modules/rules/types";
@@ -238,6 +239,7 @@ export function SkillBarsBlock({ block, mode }: { block: SheetBlock; mode: "over
                   milestones={e.milestones}
                   unlockName={(id) => data.entries.find((x) => x.id === id)?.name ?? null}
                   reachedText={t("Reached")}
+                replacedText={t("replaced")}
                   nextText={t("Next")}
                   self={[e.name, e.ref]}
                   checkText={t("Check")}
@@ -350,7 +352,17 @@ export function OverviewStatus() {
     hp: data.body && hpNow !== undefined && hpMax !== undefined ? { now: hpNow, max: hpMax } : null,
     mind: mindNow !== undefined && mindMax !== undefined ? { now: mindNow, max: mindMax } : null,
   });
-  return <StatusIcons list={list} />;
+  const taken = seenAs(owned, data.entries).map((x) => ({
+    mark: { name: x.faction.name, icon: x.faction.icon_path ? data.icons?.[x.faction.icon_path] ?? null : null },
+    pieces: x.pieces,
+  }));
+  if (!taken.length) return <StatusIcons list={list} />;
+  return (
+    <div className="space-y-2">
+      <StatusIcons list={list} />
+      <SeenAs list={taken} />
+    </div>
+  );
 }
 
 /** The armour the character wears and the chance to dodge, from the value Ausweichen. */

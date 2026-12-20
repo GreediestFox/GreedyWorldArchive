@@ -5,11 +5,11 @@ import { useT } from "@/i18n/client";
 import { refKey } from "@/lib/formula";
 import type { RuleEntry, RuleKind } from "@/modules/rules/types";
 import {
-  AMMO_EFFECTS, DEFAULT_IMPACT, diceStats, fmt, makeZones, parseDice, rangeOf, ZONE_INFO, ZONES,
-  type AmmoDcs, type AmmoEffect, type ArmorDcs, type ArmorLayer, type DamageDcs, type MaterialDcs, type RangeZone, type WeaponDcs, type WeaponPart, type Zone,
+  AMMO_EFFECTS, DEFAULT_IMPACT, diceStats, makeTiles, MAX_TILES, parseDice, rangeOf, weaponTiles, ZONE_INFO, ZONES,
+  type AmmoDcs, type AmmoEffect, type ArmorDcs, type ArmorLayer, type DamageDcs, type MaterialDcs, type WeaponDcs, type WeaponPart, type Zone,
 } from "./dcs";
 import { calibers } from "@/modules/rules/ammo";
-import { DEFAULT_RECOIL } from "./ballistics";
+import { DEFAULT_RECOIL, fireFlags } from "./ballistics";
 
 /** What each ammunition effect does in the hit calculator. */
 export const AMMO_EFFECT_INFO: Record<AmmoEffect, { label: string; text: string }> = {
@@ -269,16 +269,16 @@ export function DcsFields({
         <PartsEditor parts={d.parts ?? []} types={types} noTypes={noTypes} hint={t("Incendiary rounds can be part Thermal. Each part is worked out against its own resistance. Leave empty to use the ammunition's one damage type.")} onChange={(parts) => onChange({ ...d, parts })} />
         <div className="space-y-2" data-testid="ammo-bands">
           <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Damage by distance (optional)")}</h3>
-          <p className="text-[0.85rem] text-muted">{t("For ammunition that changes with distance, like buckshot: 4d8 up to 10, 3d8 up to 25, 1d8 further. Beyond the last band its dice count. Empty = the damage above at every distance.")}</p>
+          <p className="text-[0.85rem] text-muted">{t("For ammunition that changes with distance, like buckshot: 4d8 up to tile 1, 3d8 up to tile 2, 1d8 further. Beyond the last band its dice count. Empty = the damage above at every distance.")}</p>
           {bands.map((b, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-muted">{t("up to")}</span>
-              <input aria-label={t("Up to distance")} type="number" className="input w-24 py-1" value={b.to} onChange={(e) => onChange({ ...d, bands: bands.map((x, j) => (j === i ? { ...x, to: Number(e.target.value.replace(",", ".")) || 0 } : x)) })} />
+              <span className="text-sm text-muted">{t("up to tile")}</span>
+              <input aria-label={t("Up to tile")} type="number" className="input w-24 py-1" value={b.to} onChange={(e) => onChange({ ...d, bands: bands.map((x, j) => (j === i ? { ...x, to: Number(e.target.value.replace(",", ".")) || 0 } : x)) })} />
               <input aria-label={t("Damage dice")} className="input w-24 py-1" value={b.dice} onChange={(e) => onChange({ ...d, bands: bands.map((x, j) => (j === i ? { ...x, dice: e.target.value } : x)) })} />
               <button type="button" className="btn-ghost btn-danger px-2 py-0.5 text-sm" onClick={() => onChange({ ...d, bands: bands.filter((_, j) => j !== i) })} aria-label={t("Remove")}>✕</button>
             </div>
           ))}
-          <button type="button" className="btn-ghost text-sm" onClick={() => onChange({ ...d, bands: [...bands, { to: (bands.at(-1)?.to ?? 0) + 10, dice: String(data.damage ?? "1d8") }] })}>{t("+ Band")}</button>
+          <button type="button" className="btn-ghost text-sm" onClick={() => onChange({ ...d, bands: [...bands, { to: (bands.at(-1)?.to ?? 0) + 1, dice: String(data.damage ?? "1d8") }] })}>{t("+ Band")}</button>
         </div>
       </section>
     );
@@ -292,6 +292,8 @@ export function DcsFields({
     const gun = calibers({ data }).length > 0;
     const modes = d.modes ?? {};
     const setModes = (p: Partial<NonNullable<WeaponDcs["modes"]>>) => onChange({ ...d, modes: { ...modes, ...p } });
+    // Older guns had rounds per mode: shown as the matching boxes until one is changed.
+    const fire = d.fire ?? fireFlags({ id: "", kind: "weapon", name: "", ref: "", data, dcs: { modes } });
     return (
       <section className="card space-y-4" data-testid="dcs-fields">
         <h2 className="text-2xl font-bold">{t("Damage calculation (EP01)")}</h2>
@@ -300,24 +302,22 @@ export function DcsFields({
             <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Gun (EP01 ballistics)")}</h3>
             <p className="text-[0.85rem] text-muted">{t("This weapon has a calibre, so it is a gun: damage, damage type and penetration come from the ammunition loaded in it. Its own Damage and Penetration below are not used.")}</p>
             <div className="grid gap-3 sm:grid-cols-3">
-              <label className="flex items-center gap-2 text-sm sm:col-span-3">
-                <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={modes.single !== false} onChange={(e) => setModes({ single: e.target.checked ? undefined : false })} data-testid="mode-single" />
-                {t("Single shot")}
-              </label>
-              <div>
-                <label className="label" htmlFor={`${uid}-burst`}>{t("Burst: rounds (0 = no burst)")}</label>
-                <input id={`${uid}-burst`} type="number" min={0} className="input" value={modes.burst ?? ""} placeholder="0" onChange={(e) => setModes({ burst: numOr(e.target.value) })} data-testid="mode-burst" />
-              </div>
-              <div>
-                <label className="label" htmlFor={`${uid}-auto`}>{t("Full auto: rounds (0 = none)")}</label>
-                <input id={`${uid}-auto`} type="number" min={0} className="input" value={modes.auto ?? ""} placeholder="0" onChange={(e) => setModes({ auto: numOr(e.target.value) })} data-testid="mode-auto" />
+              <div className="flex flex-wrap gap-x-4 gap-y-1 sm:col-span-3" data-testid="fire-flags">
+                <span className="label w-full">{t("Fire modes")}</span>
+                {([["semi", "Semi"], ["bolt", "Bolt"], ["burst", "Burst"], ["auto", "Automatic"]] as const).map(([k, label]) => (
+                  <label key={k} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={!!fire[k]} onChange={(e) => onChange({ ...d, fire: { ...fire, [k]: e.target.checked || undefined } })} data-testid={`fire-${k}`} />
+                    {t(label)}
+                  </label>
+                ))}
+                <p className="w-full text-[0.8rem] text-muted">{t("Semi: one shot, one round. Bolt: after a shot it needs Repetieren (1 action). Burst: several rounds, less hit chance, more damage. Automatic: needs a full magazine and empties it. The numbers are in the damage settings; tags with these names work too.")}</p>
               </div>
               <div>
                 <label className="label" htmlFor={`${uid}-sup`}>{t("Suppressive fire: rounds (0 = none)")}</label>
                 <input id={`${uid}-sup`} type="number" min={0} className="input" value={modes.suppress ?? ""} placeholder="0" onChange={(e) => setModes({ suppress: numOr(e.target.value) })} />
               </div>
               <div>
-                <label className="label" htmlFor={`${uid}-rec`}>{t("Recoil: % less per follow-up shot")}</label>
+                <label className="label" htmlFor={`${uid}-rec`}>{t("Recoil (not used in the hit calculator for now)")}</label>
                 <input id={`${uid}-rec`} type="number" min={0} className="input" value={d.recoil ?? ""} placeholder={String(DEFAULT_RECOIL)} onChange={(e) => onChange({ ...d, recoil: numOr(e.target.value) })} data-testid="gun-recoil" />
               </div>
               <div>
@@ -356,7 +356,7 @@ export function DcsFields({
           </div>
         </div>
         {!gun && <PartsEditor parts={parts} types={types} noTypes={noTypes} hint={t("A grenade can be 60% explosive and 40% ballistic. Each part is worked out against its own resistance; flat penetration is split by share. Leave empty to use the weapon's one damage type.")} onChange={(p) => onChange({ ...d, parts: p.length ? p : undefined })} />}
-        <RangeZonesEditor zones={d.zones ?? []} range={rangeOf(data.range)} onChange={(zones) => onChange({ ...d, zones: zones.length ? zones : undefined })} />
+        <RangeTilesEditor d={d} range={rangeOf(data.range)} onChange={(tiles) => onChange({ ...d, tiles: tiles.length ? tiles : undefined, zones: undefined })} />
       </section>
     );
   }
@@ -388,46 +388,49 @@ function PartsEditor({ parts, types, noTypes, hint, onChange }: { parts: WeaponP
 }
 
 /**
- * Treffersicherheit zones of a weapon: the hit chance falls from the zone
- * right in front of the attacker to the last one at the edge of its range.
- * Used by the hit calculator when the campaign attacks by range.
+ * A weapon's range in tiles: the GM types the range (e.g. 3) and gets one hit %
+ * per tile (90, 75, 50), each one can be changed. Beyond the last tile the
+ * weapon can't hit. Used by the hit calculator when the campaign attacks by range.
  */
-function RangeZonesEditor({ zones, range, onChange }: { zones: RangeZone[]; range: number | null; onChange: (z: RangeZone[]) => void }) {
+function RangeTilesEditor({ d, range, onChange }: { d: WeaponDcs; range: number | null; onChange: (tiles: number[]) => void }) {
   const t = useT();
   const uid = useId();
-  const [max, setMax] = useState(String(range ?? zones.at(-1)?.to ?? 30));
-  const [count, setCount] = useState(String(zones.length || 5));
-  const [near, setNear] = useState(String(zones[0]?.chance ?? 90));
-  const [far, setFar] = useState(String(zones.at(-1)?.chance ?? 10));
-  const set = (i: number, p: Partial<RangeZone>) => onChange(zones.map((z, j) => (j === i ? { ...z, ...p } : z)));
+  const { tiles, legacy } = weaponTiles(d);
+  const [near, setNear] = useState(String(tiles[0] ?? 90));
+  const [far, setFar] = useState(String(tiles.length > 1 ? tiles.at(-1) : 50));
+  const [count, setCount] = useState(String(tiles.length || (range ? Math.min(MAX_TILES, Math.round(range)) : "")));
+  const fill = (n: number, nr = near, fr = far) => onChange(n > 0 ? makeTiles(n, Number(nr) || 0, Number(fr) || 0) : []);
+  const set = (i: number, v: number) => onChange(tiles.map((x, j) => (j === i ? v : x)));
   return (
     <div className="space-y-2" data-testid="range-zones">
-      <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Hit chance by distance")}</h3>
-      <p className="text-[0.85rem] text-muted">{t("The Treffersicherheit zones from the attacker to the edge of the weapon's range. The target's dodge % lowers the chance of the zone it stands in. Only used when the campaign attacks by range (DCS settings).")}</p>
+      <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Range in tiles")}</h3>
+      <p className="text-[0.85rem] text-muted">{t("Type the range in tiles: every tile gets its own hit chance, tile 1 is right next to the attacker. Beyond the last tile the weapon can't hit. The target's dodge % lowers the chance of the tile it stands on. Only used when the campaign attacks by range (DCS settings).")}</p>
+      {legacy && <p className="text-sm text-warn" data-testid="range-legacy">{t("This weapon still has the old zones by distance. Each zone counts as one tile for now; change a tile or set the range to switch it to tiles.")}</p>}
       <div className="flex flex-wrap items-end gap-2">
-        <div><label className="label" htmlFor={`${uid}-max`}>{t("Range")}</label><input id={`${uid}-max`} type="number" className="input w-24" value={max} onChange={(e) => setMax(e.target.value)} /></div>
-        <div><label className="label" htmlFor={`${uid}-n`}>{t("Zones")}</label><input id={`${uid}-n`} type="number" min={1} max={12} className="input w-20" value={count} onChange={(e) => setCount(e.target.value)} /></div>
-        <div><label className="label" htmlFor={`${uid}-near`}>{t("Closest %")}</label><input id={`${uid}-near`} type="number" className="input w-20" value={near} onChange={(e) => setNear(e.target.value)} /></div>
-        <div><label className="label" htmlFor={`${uid}-far`}>{t("At max range %")}</label><input id={`${uid}-far`} type="number" className="input w-20" value={far} onChange={(e) => setFar(e.target.value)} /></div>
-        <button type="button" className="btn-ghost" data-testid="range-zones-fill" onClick={() => { const m = Number(max.replace(",", ".")); if (m > 0) onChange(makeZones(m, Number(count) || 5, Number(near) || 0, Number(far) || 0)); }}>
-          {zones.length ? t("Fill again") : t("Make zones")}
-        </button>
+        <div>
+          <label className="label" htmlFor={`${uid}-n`}>{t("Range (tiles)")}</label>
+          <input id={`${uid}-n`} type="number" min={0} max={MAX_TILES} className="input w-24" value={count} data-testid="range-tiles-count"
+            onChange={(e) => { setCount(e.target.value); const n = Math.min(MAX_TILES, Math.max(0, Math.round(Number(e.target.value) || 0))); if (e.target.value !== "") fill(n); }} />
+        </div>
+        <div><label className="label" htmlFor={`${uid}-near`}>{t("Tile 1 %")}</label><input id={`${uid}-near`} type="number" className="input w-20" value={near} onChange={(e) => setNear(e.target.value)} /></div>
+        <div><label className="label" htmlFor={`${uid}-far`}>{t("Last tile %")}</label><input id={`${uid}-far`} type="number" className="input w-20" value={far} onChange={(e) => setFar(e.target.value)} /></div>
+        <button type="button" className="btn-ghost" data-testid="range-zones-fill" onClick={() => fill(Math.round(Number(count) || 0))}>{tiles.length ? t("Fill again") : t("Make tiles")}</button>
       </div>
-      {zones.length > 0 && (
-        <ol className="space-y-1">
-          {zones.map((z, i) => (
-            <li key={i} className="grid grid-cols-[3.5rem_6rem_auto_5rem_minmax(0,1fr)_auto] items-center gap-2 text-sm" data-testid="range-zone">
-              <span className="text-muted" data-no-i18n>{fmt(i ? zones[i - 1]!.to : 0)} –</span>
-              <input aria-label={t("Up to distance")} type="number" className="input py-1" value={z.to} onChange={(e) => set(i, { to: Number(e.target.value.replace(",", ".")) || 0 })} />
-              <span className="text-muted">→</span>
-              <input aria-label={t("Hit chance %")} type="number" className="input py-1" value={z.chance} onChange={(e) => set(i, { chance: Number(e.target.value) || 0 })} />
-              <span className="h-2 border border-border" aria-hidden><span className="block h-full bg-crimson" style={{ width: `${Math.min(100, Math.max(0, z.chance))}%` }} /></span>
-              <button type="button" className="btn-ghost btn-danger px-2 py-0.5 text-sm" onClick={() => onChange(zones.filter((_, j) => j !== i))} aria-label={t("Remove")}>✕</button>
+      {tiles.length > 0 && (
+        <ol className="flex flex-wrap gap-2">
+          {tiles.map((c, i) => (
+            <li key={i} className="w-20 border border-border p-1.5 text-center text-sm" data-testid="range-zone">
+              <span className="block text-[0.75rem] text-muted">{t("Tile {n}", { n: i + 1 })}</span>
+              <input aria-label={t("Hit chance on tile {n} %", { n: i + 1 })} type="number" min={0} max={100} className="input px-1 py-0.5 text-center" value={c} onChange={(e) => set(i, Number(e.target.value) || 0)} />
+              <span className="mt-1 block h-1.5 border border-border" aria-hidden><span className="block h-full bg-crimson" style={{ width: `${Math.min(100, Math.max(0, c))}%` }} /></span>
             </li>
           ))}
         </ol>
       )}
-      <button type="button" className="btn-ghost text-sm" onClick={() => { const last = zones.at(-1); onChange([...zones, { to: (last?.to ?? 0) + 5, chance: Math.max(0, (last?.chance ?? 90) - 10) }]); }}>{t("+ Zone")}</button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn-ghost text-sm" disabled={tiles.length >= MAX_TILES} onClick={() => { onChange([...tiles, Math.max(0, (tiles.at(-1) ?? 100) - 10)]); setCount(String(tiles.length + 1)); }}>{t("+ Tile")}</button>
+        {tiles.length > 0 && <button type="button" className="btn-ghost btn-danger text-sm" onClick={() => { onChange(tiles.slice(0, -1)); setCount(String(tiles.length - 1)); }}>{t("− Last tile")}</button>}
+      </div>
     </div>
   );
 }

@@ -114,7 +114,7 @@ eq(gearMods([{ target: "Treffsicherheit", op: "+", amount: 3 }], ["Schnitt"]), n
 eq(coverageOf({ dcs: { coverage: { chest: 80 } } } as any, "chest", NO_MODS, tagMods({ coverage: 10 })), 90, "tagged coverage +10");
 
 // Attack by range: Treffersicherheit zones and dodge %.
-import { hitChance, makeZones, rangeOf, zoneAt, cleanDcs as cleanW, cleanSettings as cleanS } from "@/modules/damage/dcs";
+import { catalog as catalogT, hitChance, makeTiles, makeZones, rangeOf, weaponProfile, weaponTiles, zoneAt, cleanDcs as cleanW, cleanSettings as cleanS } from "@/modules/damage/dcs";
 {
   eq(hitChance(90, 30), 63, "90 % zone, 30 % dodge → 90 × (1 − 0.3) = 63");
   eq(hitChance(10, 30), 7, "10 % zone, 30 % dodge → 7");
@@ -130,6 +130,19 @@ import { hitChance, makeZones, rangeOf, zoneAt, cleanDcs as cleanW, cleanSetting
   eq(rangeOf("30 m"), 30, "range text"); eq(rangeOf(""), null, "no range");
   const w = cleanW("weapon", { zones: [{ to: 12, chance: 50 }, { to: 6, chance: 90 }, { to: 0, chance: 5 }] }) as { zones: { to: number }[] };
   eq(w.zones.map((x) => x.to).join(","), "6,12", "zones sorted, empty dropped");
+  // Range in tiles: pistol range 3 → 90 / 75 / 50.
+  eq(makeTiles(3).join(","), "90,75,50", "range 3 tiles: 90, 75, 50");
+  eq(makeTiles(1).join(","), "90", "range 1 tile: 90");
+  const pistol = { dcs: { tiles: [90, 75, 50] } } as any;
+  const pz = weaponProfile(pistol, catalogT([])).zones;
+  eq(zoneAt(pz, 1)?.zone.chance, 90, "tile 1: 90"); eq(zoneAt(pz, 2)?.zone.chance, 75, "tile 2: 75");
+  eq(zoneAt(pz, 3)?.zone.chance, 50, "tile 3: 50"); eq(zoneAt(pz, 4), null, "tile 4: out of range");
+  eq(zoneAt(pz, 0)?.zone.chance, 90, "same tile counts as tile 1");
+  eq(hitChance(zoneAt(pz, 2)!.zone.chance, 20), 60, "tile 2 (75 %), dodge 20 % → 60");
+  const old = weaponTiles({ zones: [{ to: 10, chance: 85 }, { to: 25, chance: 65 }, { to: 50, chance: 35 }] });
+  eq(old.tiles.join(",") + (old.legacy ? " legacy" : ""), "85,65,35 legacy", "old metre zones: one tile each");
+  const wt = cleanW("weapon", { tiles: [90, "75", 150, -5], zones: [{ to: 12, chance: 50 }] }) as { tiles: number[]; zones?: unknown };
+  eq(wt.tiles.join(",") + (wt.zones ? " +zones" : ""), "90,75,100,0", "tiles clamped, old zones dropped");
   eq(cleanS({}).attack, "range", "default attack is the d100 by range"); eq(cleanS({ attack: "d20" }).attack, "d20", "old d20 mode kept");
 }
 
@@ -168,7 +181,7 @@ import { pieceWeight } from "@/modules/rules/gear";
   eq(sp.dice, "3d8", "damage from the ammunition, not the gun's 9d9"); eq(sp.pen, 0.25, "P 25 % from the ammunition"); eq(sp.penFlat, 1, "P_flat 1");
   eq(ammoProfile(buck, cat, 3).dice, "4W8", "buckshot close 4d8"); eq(ammoProfile(buck, cat, 20).dice, "3W8", "medium 3d8");
   eq(ammoProfile(buck, cat, 99).dice, "3W8", "beyond the last band: its dice"); eq(ammoProfile(buck, cat, null).dice, "4W8", "no distance: base dice");
-  eq(fireModes(rifle).map((m) => `${m.mode}:${m.rounds}`).join(","), "single:1,burst:3,auto:10", "rifle fire modes");
+  eq(fireModes(rifle).map((m) => `${m.mode}:${m.rounds}`).join(","), "single:1,burst:5,auto:30", "older rifle: Semi, Burst 5, Automatic = full magazine (30)");
   eq(fireModes(knife).map((m) => m.mode).join(), "single", "melee: single only");
 
   // Inventory: load, top up, switch, unload, fire
@@ -208,4 +221,79 @@ import { pieceWeight } from "@/modules/rules/gear";
   eq(out.hitPct, 100, "sim: no zones, 100 % chance");
   eq(Math.abs(out.avgFinal - 13.5) < 0.3, true, `sim: 3d8 average ≈ 13.5 (${out.avgFinal})`);
   eq(out.zeroPct, 0, "sim: unarmoured never 0");
+}
+
+// Cover, flanking, aimed shots, point blank, head/arm/leg (thread "Let skill steps replace earlier steps", 2026-12-18).
+import { damageFactors, hitPenalty, isPointBlank, reflexSave, zoneEffect } from "@/modules/damage/tactics";
+import { cleanSettings } from "@/modules/damage/dcs";
+const S0 = DEFAULT_SETTINGS;
+const pen = (cover: any, flanked = false, aimed = false) => hitPenalty(S0, { cover, flanked, aimed }).total;
+eq(hitChance(65, 0, -pen("low")), 50, "low cover: 65 → 50");
+eq(hitChance(65, 0, -pen("full")), 35, "full cover: 65 → 35");
+eq(hitChance(65, 0, -pen("full", true)), 65, "flanked: cover gives nothing");
+eq(hitChance(65, 0, -pen("none", false, true)), 40, "aimed: −25");
+eq(hitChance(65, 0, -pen("low", false, true)), 25, "low cover + aimed: −40");
+eq(isPointBlank(S0, true, 0), true, "point blank: tile 1");
+eq(isPointBlank(S0, true, 1), true, "point blank: tile 2");
+eq(isPointBlank(S0, true, 2), false, "tile 3: not point blank");
+eq(isPointBlank(S0, false, 0), false, "point blank: guns only");
+eq(JSON.stringify(damageFactors(S0, "head", true).map((f) => f.factor)), "[2]", "head + point blank: ×2, not ×4");
+eq(JSON.stringify(damageFactors(S0, "left_arm", true).map((f) => f.factor)), "[2,0.5]", "arm at point blank: ×2 then ×½");
+eq(damageFactors(S0, "left_leg", false).length, 0, "leg: no damage change");
+eq(zoneEffect("right_leg"), "leg", "leg effect");
+eq(reflexSave(12, 16, 15), true, "d20 12 + mod(16)=3 ≥ 15 keeps the weapon");
+eq(reflexSave(11, 16, 15), false, "d20 11 + 3 < 15 drops it");
+eq(reflexSave(16, 9, 15), true, "Reflex 9: mod −1 (rounded down), 16 − 1 ≥ 15");
+eq(reflexSave(15, 9, 15), false, "Reflex 9: 15 − 1 < 15");
+r = resolveHit(hit({ raw: 10, items: [], factors: [{ title: "Head hit", factor: 2 }] }));
+eq(r.raw, 20, "head hit doubles D_raw");
+eq(cleanSettings({ armMult: "0,5", coverLow: 20 }).armMult, 0.5, "settings: decimal comma");
+eq(cleanSettings({}).coverFull, 30, "settings: defaults for old campaigns");
+
+// Fire modes, battle turns, forced reload (2026-12-20).
+import { fireBlock, turnOf, cleanCombat } from "@/modules/damage/combat";
+import { autoReload, fillAllGuns } from "@/modules/rules/ammo";
+{
+  const W = (id: string, data: any, dcs: any = {}, tags: string[] = []) => ({ id, kind: "weapon", name: id, ref: id, data, dcs, tags });
+  const bolt = W("bolt", { caliber: "Gewehr", magazine: 5 }, { fire: { bolt: true } });
+  const tagged = W("ak", { caliber: "Gewehr", magazine: 30 }, {}, ["Semi", "automatic"]);
+  eq(fireModes(bolt).map((m) => `${m.mode}:${m.rounds}:${!!m.bolt}`).join(), "single:1:true", "Bolt: one round, needs cycling");
+  eq(fireModes(tagged).map((m) => `${m.mode}:${m.rounds}:${m.penalty}`).join(), "single:1:0,auto:30:50", "tags Semi + Automatic work like the boxes");
+  eq(fireModes(W("x", { caliber: "G" }, { fire: { semi: true, burst: true } })).map((m) => `${m.mode}:${m.rounds}:${m.penalty}`).join(), "single:1:0,burst:5:30", "Burst: 5 rounds, −30 %");
+  // Multipliers: Automatic takes the highest with head / point blank; Burst stacks.
+  const f = (z: any, pb: boolean, m: any) => damageFactors(S0, z, pb, m).map((x) => x.factor).join("*");
+  eq(f("head", false, "auto"), "3.5", "Auto head shot: ×3.5 (highest)");
+  eq(f("chest", true, "auto"), "3.5", "Auto point blank: ×3.5");
+  eq(f("head", false, "burst"), "2*1.5", "Burst head shot: ×2 × 1.5");
+  eq(f("chest", false, "burst"), "1.5", "Burst: ×1.5");
+  eq(f("left_arm", false, "auto"), "3.5*0.5", "Auto arm: ×3.5 then ×½");
+  eq(hitChance(65, 0, -(pen("low") + S0.autoPenalty)), 0, "Auto + low cover: 65 − 65 = 0");
+  // Turns
+  const B = { active: true, round: 3, id: "b1" };
+  eq(turnOf(undefined, B, S0).ap, 2, "new battle: 2 actions");
+  eq(turnOf(cleanCombat({ battle: "b1", round: 3, ap: 0, move: 0, cycle: ["g"] }), B, S0).ap, 0, "same round: spent stays spent");
+  const nx = turnOf(cleanCombat({ battle: "b1", round: 2, ap: 0, move: 0, cycle: ["g"] }), B, S0);
+  eq(`${nx.ap}/${nx.move}/${nx.cycle.join()}`, "2/1/g", "next round: points back, the bolt still needs cycling");
+  eq(turnOf(cleanCombat({ battle: "old", round: 3, ap: 0, cycle: ["g"] }), B, S0).cycle.length, 0, "new battle: fresh");
+  const G = (n: number, cap = 30, b = false, cycle = false) => ({ n, cap, bolt: b, cycle });
+  eq(fireBlock({ battle: true, ap: 0, gun: G(10), rounds: 1, needsFull: false }), "no-ap", "no action left");
+  eq(fireBlock({ battle: true, ap: 1, gun: G(4, 5, true, true), rounds: 1, needsFull: false }), "cycle", "bolt fired: Repetieren first");
+  eq(fireBlock({ battle: true, ap: 2, gun: G(0), rounds: 1, needsFull: false }), "reload", "empty: Nachladen first (also when it emptied last round)");
+  eq(fireBlock({ battle: true, ap: 2, gun: G(4), rounds: 5, needsFull: false }), "reload", "Burst with 4 rounds: Nachladen");
+  eq(fireBlock({ battle: true, ap: 2, gun: G(29), rounds: 30, needsFull: true }), "full", "Automatic needs a full magazine");
+  eq(fireBlock({ battle: true, ap: 2, gun: G(30), rounds: 30, needsFull: true }), null, "full magazine: Automatic fires");
+  eq(fireBlock({ battle: false, ap: 0, gun: G(1), rounds: 1, needsFull: false }), null, "outside a battle: no actions counted");
+  // Nachladen without picking: same ammunition first, then another that fits.
+  const R = W("r", { caliber: "Gewehr", magazine: 10 }, { fire: { semi: true } });
+  const A = (id: string) => ({ id, kind: "ammo", name: id, ref: id, data: { caliber: "Gewehr" } });
+  const by = new Map<string, any>([["r", R], ["fmj", A("fmj")], ["ap", A("ap")]]);
+  let o: any[] = [{ entryId: "r", uid: "g", slot: "hand_r", mag: { entryId: "fmj", n: 2 } }, { entryId: "ap", uid: "x", qty: 20 }, { entryId: "fmj", uid: "y", qty: 3 }];
+  let rr = autoReload(o, "g", by as any);
+  eq(`${rr.ammoId}:${rr.owned.find((x) => x.uid === "g")!.mag!.n}:${rr.loaded}`, "fmj:5:3", "same ammunition first (2 + 3 left)");
+  o = spend(rr.owned, "g", 5);
+  rr = autoReload(o, "g", by as any);
+  eq(`${rr.ammoId}:${rr.owned.find((x) => x.uid === "g")!.mag!.n}`, "ap:10", "used up: swaps to the other fitting ammunition");
+  eq(rr.owned.filter((x) => x.entryId === "ap").reduce((a, x) => a + (x.qty ?? 1), 0), 10, "the rounds come out of the inventory");
+  const filled = fillAllGuns([{ entryId: "r", uid: "g" }, { entryId: "fmj", uid: "y", qty: 50 }] as any, by as any);
+  eq(filled.find((x) => x.uid === "g")!.mag!.n, 10, "battle start/end: magazines fill from the inventory");
 }
