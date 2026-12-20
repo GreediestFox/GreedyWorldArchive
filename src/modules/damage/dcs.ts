@@ -9,6 +9,7 @@
 // follow the formula sheet.
 
 import { refKey } from "@/lib/formula";
+import { cleanBattle, cleanCombat, NO_BATTLE, type Battle, type Combat } from "./combat";
 
 // ---------------------------------------------------------------------------
 // Hit zones
@@ -172,10 +173,22 @@ export type DcsSettings = {
   armMult: number;
   /** Arm hit: d20 + Reflex against this, or the target drops the weapon. */
   reflexDc: number;
+  /** Combat rounds: action points and movement points per round. */
+  ap: number;
+  move: number;
+  /** Fire modes (Michael, 2026-12-18): Burst uses burstRounds, −burstPenalty % to hit, damage × burstMult; Automatic empties a full magazine, −autoPenalty %, × autoMult. */
+  burstRounds: number;
+  burstPenalty: number;
+  burstMult: number;
+  autoPenalty: number;
+  autoMult: number;
+  /** The running battle (kept here; the settings form never changes it). */
+  battle: Battle;
 };
 export const DEFAULT_SETTINGS: DcsSettings = {
   hp: 50, multi: "best", curve: "linear", wear: "simple", resMin: -50, resMax: 80, attack: "range", maxHits: 5, jam: true,
   coverLow: 15, coverFull: 30, aim: 25, pointBlank: 2, pointBlankMult: 2, headMult: 2, armMult: 0.5, reflexDc: 15,
+  ap: 2, move: 1, burstRounds: 5, burstPenalty: 30, burstMult: 1.5, autoPenalty: 50, autoMult: 3.5, battle: NO_BATTLE,
 };
 
 export function cleanSettings(v: unknown): DcsSettings {
@@ -207,6 +220,14 @@ export function cleanSettings(v: unknown): DcsSettings {
     headMult: f(s.headMult, 2),
     armMult: f(s.armMult, 0.5),
     reflexDc: n(s.reflexDc, 15, 0, 100),
+    ap: n(s.ap, 2, 0, 20),
+    move: n(s.move, 1, 0, 20),
+    burstRounds: n(s.burstRounds, 5, 1, 200),
+    burstPenalty: n(s.burstPenalty, 30, 0, 100),
+    burstMult: f(s.burstMult, 1.5),
+    autoPenalty: n(s.autoPenalty, 50, 0, 100),
+    autoMult: f(s.autoMult, 3.5),
+    battle: cleanBattle(s.battle),
   };
 }
 
@@ -259,12 +280,16 @@ export type WeaponDcs = {
   zones?: RangeZone[];
   /** Guns (EP01 ballistics): fire modes. single defaults to on; the others give the rounds they use (0 / missing = not possible). */
   modes?: FireModes;
+  /** Fire modes as Michael defined them (2026-12-18); when set, wins over modes (suppress stays there). */
+  fire?: FireFlags;
   /** Recoil: hit chance lost per follow-up shot of a burst, in % points (default 10). */
   recoil?: number;
   /** Reliability 0–100 (default 100): 100 − reliability = jam chance in %, plus the piece's wear. */
   reliability?: number;
 };
+/** Older guns: rounds per mode. Newer: fire = the weapon's fire modes (Semi, Bolt, Burst, Automatic). */
 export type FireModes = { single?: boolean; burst?: number; auto?: number; suppress?: number };
+export type FireFlags = { semi?: boolean; bolt?: boolean; burst?: boolean; auto?: boolean };
 
 /** EP01 ballistics: ammunition effect tags with a rule behind them. */
 export const AMMO_EFFECTS = ["bleeding", "fragmentation", "incendiary", "armour_piercing", "subsonic", "payload"] as const;
@@ -430,6 +455,12 @@ export function cleanDcs(kind: string, v: unknown): Record<string, unknown> {
       }
       if (Object.keys(modes).length) out.modes = modes;
     }
+    if (d.fire && typeof d.fire === "object") {
+      const f = d.fire as Record<string, unknown>;
+      const fire: FireFlags = {};
+      for (const k of ["semi", "bolt", "burst", "auto"] as const) if (f[k] === true || f[k] === "true") fire[k] = true;
+      out.fire = fire;
+    }
     if (d.recoil !== undefined && d.recoil !== "") out.recoil = clampN(d.recoil, 0, 100);
     if (d.reliability !== undefined && d.reliability !== "") out.reliability = clampN(d.reliability, 0, 100);
     return out;
@@ -480,7 +511,7 @@ export type CharacterDcs = {
   /** null = the campaign's default. */
   hp_max: number | null;
   /** mind = current Verstand; null = full. Kept in tracks (jsonb), so no migration. */
-  tracks: { blood: number; rad: number; chem: number; fatigue: number; infection: number; mind?: number | null };
+  tracks: { blood: number; rad: number; chem: number; fatigue: number; infection: number; mind?: number | null; combat?: Combat };
   armor: Record<string, ArmorState>;
   injuries: Injury[];
 };
@@ -513,6 +544,7 @@ export function cleanState(v: unknown): CharacterDcs {
       fatigue: Math.round(clampN(t.fatigue, 0, 5)),
       infection: Math.round(clampN(t.infection, 0, INFECTION.length - 1)),
       mind: t.mind === null || t.mind === undefined ? null : Math.round(clampN(t.mind, 0, 9999)),
+      ...(t.combat ? { combat: cleanCombat(t.combat) } : {}),
     },
     armor,
     injuries: (Array.isArray(s.injuries) ? s.injuries.slice(0, 100) : []).map((i: Partial<Injury>) => ({

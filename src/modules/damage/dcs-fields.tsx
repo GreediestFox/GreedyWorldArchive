@@ -9,7 +9,7 @@ import {
   type AmmoDcs, type AmmoEffect, type ArmorDcs, type ArmorLayer, type DamageDcs, type MaterialDcs, type WeaponDcs, type WeaponPart, type Zone,
 } from "./dcs";
 import { calibers } from "@/modules/rules/ammo";
-import { DEFAULT_RECOIL } from "./ballistics";
+import { DEFAULT_RECOIL, fireFlags } from "./ballistics";
 
 /** What each ammunition effect does in the hit calculator. */
 export const AMMO_EFFECT_INFO: Record<AmmoEffect, { label: string; text: string }> = {
@@ -292,6 +292,8 @@ export function DcsFields({
     const gun = calibers({ data }).length > 0;
     const modes = d.modes ?? {};
     const setModes = (p: Partial<NonNullable<WeaponDcs["modes"]>>) => onChange({ ...d, modes: { ...modes, ...p } });
+    // Older guns had rounds per mode: shown as the matching boxes until one is changed.
+    const fire = d.fire ?? fireFlags({ id: "", kind: "weapon", name: "", ref: "", data, dcs: { modes } });
     return (
       <section className="card space-y-4" data-testid="dcs-fields">
         <h2 className="text-2xl font-bold">{t("Damage calculation (EP01)")}</h2>
@@ -300,24 +302,22 @@ export function DcsFields({
             <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Gun (EP01 ballistics)")}</h3>
             <p className="text-[0.85rem] text-muted">{t("This weapon has a calibre, so it is a gun: damage, damage type and penetration come from the ammunition loaded in it. Its own Damage and Penetration below are not used.")}</p>
             <div className="grid gap-3 sm:grid-cols-3">
-              <label className="flex items-center gap-2 text-sm sm:col-span-3">
-                <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={modes.single !== false} onChange={(e) => setModes({ single: e.target.checked ? undefined : false })} data-testid="mode-single" />
-                {t("Single shot")}
-              </label>
-              <div>
-                <label className="label" htmlFor={`${uid}-burst`}>{t("Burst: rounds (0 = no burst)")}</label>
-                <input id={`${uid}-burst`} type="number" min={0} className="input" value={modes.burst ?? ""} placeholder="0" onChange={(e) => setModes({ burst: numOr(e.target.value) })} data-testid="mode-burst" />
-              </div>
-              <div>
-                <label className="label" htmlFor={`${uid}-auto`}>{t("Full auto: rounds (0 = none)")}</label>
-                <input id={`${uid}-auto`} type="number" min={0} className="input" value={modes.auto ?? ""} placeholder="0" onChange={(e) => setModes({ auto: numOr(e.target.value) })} data-testid="mode-auto" />
+              <div className="flex flex-wrap gap-x-4 gap-y-1 sm:col-span-3" data-testid="fire-flags">
+                <span className="label w-full">{t("Fire modes")}</span>
+                {([["semi", "Semi"], ["bolt", "Bolt"], ["burst", "Burst"], ["auto", "Automatic"]] as const).map(([k, label]) => (
+                  <label key={k} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" className="size-4 accent-[var(--crimson)]" checked={!!fire[k]} onChange={(e) => onChange({ ...d, fire: { ...fire, [k]: e.target.checked || undefined } })} data-testid={`fire-${k}`} />
+                    {t(label)}
+                  </label>
+                ))}
+                <p className="w-full text-[0.8rem] text-muted">{t("Semi: one shot, one round. Bolt: after a shot it needs Repetieren (1 action). Burst: several rounds, less hit chance, more damage. Automatic: needs a full magazine and empties it. The numbers are in the damage settings; tags with these names work too.")}</p>
               </div>
               <div>
                 <label className="label" htmlFor={`${uid}-sup`}>{t("Suppressive fire: rounds (0 = none)")}</label>
                 <input id={`${uid}-sup`} type="number" min={0} className="input" value={modes.suppress ?? ""} placeholder="0" onChange={(e) => setModes({ suppress: numOr(e.target.value) })} />
               </div>
               <div>
-                <label className="label" htmlFor={`${uid}-rec`}>{t("Recoil: % less per follow-up shot")}</label>
+                <label className="label" htmlFor={`${uid}-rec`}>{t("Recoil (not used in the hit calculator for now)")}</label>
                 <input id={`${uid}-rec`} type="number" min={0} className="input" value={d.recoil ?? ""} placeholder={String(DEFAULT_RECOIL)} onChange={(e) => onChange({ ...d, recoil: numOr(e.target.value) })} data-testid="gun-recoil" />
               </div>
               <div>

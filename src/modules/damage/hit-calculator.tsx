@@ -6,10 +6,11 @@ import { useId, useMemo, useState, useTransition } from "react";
 import { useT } from "@/i18n/client";
 import { refKey } from "@/lib/formula";
 import type { RuleEntry } from "@/modules/rules/types";
-import { applyHit, recordShots, type Spend } from "./actions";
+import { applyHit, combatStep, recordShots, type Spend } from "./actions";
 import { ammoFits, isBallistic, magazineSize } from "@/modules/rules/ammo";
 import { damageFactors, hitPenalty, isPointBlank, RANGE_COVER, reflexMod, reflexSave, zoneEffect, type CoverKey } from "./tactics";
-import { FIRE_MODE_LABELS, fireModes, jamChance, recoilOf, resolveBullets, type FireMode } from "./ballistics";
+import { FIRE_MODE_LABELS, fireModes, jamChance, resolveBullets, type FireMode } from "./ballistics";
+import { fireBlock } from "./combat";
 import { AMMO_EFFECT_INFO } from "./dcs-fields";
 import type { DcsCharacter } from "./data";
 import {
@@ -175,13 +176,22 @@ export function HitCalculator({
   const fromMag = gun && !!gunInfo && ammoChoice === "";
   const ammoEntry = !gun ? null : fromMag ? cat.ammo.find((a) => a.id === gunInfo!.mag?.entryId) ?? null : fitting.find((a) => a.id === ammoChoice) ?? (gunInfo ? null : fitting[0] ?? null);
   const magLeft = fromMag ? gunInfo!.mag?.n ?? 0 : Infinity;
-  const modes = fireModes(gun ? weapon : null);
+  const modes = fireModes(gun ? weapon : null, settings);
   const [fireMode, setFireMode] = useState<FireMode>("single");
   const mode = modes.find((m) => m.mode === fireMode) ?? modes[0]!;
   const [roundsOverride, setRoundsOverride] = useState("");
-  const rounds = Math.max(1, Math.min(200, Math.floor(Number(roundsOverride) || mode.rounds)));
+  const cap = gun ? magazineSize(weapon!) : 0;
+  // Automatic empties the magazine: its size (or, with none set, what is in it).
+  const modeRounds = mode.mode === "auto" ? cap || (Number.isFinite(magLeft) ? magLeft : 1) : mode.rounds;
+  const rounds = Math.max(1, Math.min(999, Math.floor((mode.mode === "suppress" && Number(roundsOverride)) || modeRounds)));
   const suppress = mode.mode === "suppress";
-  const noAmmo = gun && (!ammoEntry || magLeft < rounds);
+  // Battle (GM runs it here for now): actions, Repetieren, forced Nachladen.
+  const battle = settings.battle.active && !!attacker;
+  const turn = attacker?.turn ?? null;
+  const block = gun && fromMag
+    ? fireBlock({ battle, ap: turn?.ap ?? 0, gun: { n: magLeft, cap, bolt: !!mode.bolt, cycle: !!gunInfo && !!turn?.cycle.includes(gunInfo.uid) }, rounds, needsFull: !!mode.full })
+    : battle && (turn?.ap ?? 0) <= 0 ? "no-ap" : null;
+  const noAmmo = gun && (!ammoEntry || magLeft < rounds || block === "reload" || block === "full");
   const jamPct = gun && settings.jam ? jamChance(weapon, gunInfo?.cond ?? null) : 0;
   const [jamRoll, setJamRoll] = useState("");
   const jammed = jamPct > 0 && jamRoll !== "" && Number(jamRoll) <= jamPct;
@@ -243,9 +253,10 @@ export function HitCalculator({
   const armorEvade = worn.reduce((a, w) => a + (Number((w.entry.dcs as ArmorDcs)?.evade) || 0), 0);
   const aimed = zonePick !== "";
   const tac = hitPenalty(settings, { cover: rCover, flanked, aimed });
+  const modePenalty = gun ? mode.penalty : 0;
   const coverEvade = byRange || flanked ? 0 : COVER.find((c) => c.key === cover)?.evade ?? 0;
   // d20: an aimed shot costs its % / 5 in Accuracy points.
-  const aimPts = !byRange && aimed ? Math.round(settings.aim / 5) : 0;
+  const aimPts = byRange ? 0 : Math.round(((aimed ? settings.aim : 0) + modePenalty) / 5);
   const baseEvade = ch?.evade != null ? ch.evade : 10 + (Number(agility) || 0) + armorEvade;
   const effEvade = baseEvade + coverEvade + (Number(evadeExtra) || 0);
   const accEff = (Number(accuracy) || 0) - aimPts;
@@ -260,21 +271,22 @@ export function HitCalculator({
   const outOfRange = rangeZones.length > 0 && dist !== null && !inZone;
   const zoneChance = rangeZones.length ? (inZone?.zone.chance ?? 0) : Number(zoneManual) || 0;
   const dodgeTotal = Math.min(100, Math.max(0, (Number(dodge) || 0) + coverEvade * 5 + (Number(evadeExtra) || 0)));
-  const bonusEff = (Number(chanceBonus) || 0) - tac.total;
+  const bonusEff = (Number(chanceBonus) || 0) - tac.total - modePenalty;
   const chance = hitChance(zoneChance, dodgeTotal, bonusEff);
   const rangeReady = rangeZones.length ? dist !== null : true;
   // One roll per bullet: the first is the old attack roll, the rest follow with recoil.
   const firstRoll = byRange ? atk100 : d20;
   const bulletRolls = suppress ? [] : [firstRoll, ...Array.from({ length: rounds - 1 }, (_, i) => extraRolls[i] ?? "")].map((r) => (r === "" ? null : Number(r)));
   const shots = resolveBullets({
-    attack: byRange ? "range" : "d20", rolls: bulletRolls, maxHits: settings.maxHits, recoil: gun ? recoilOf(weapon) : 0,
+    attack: byRange ? "range" : "d20", rolls: bulletRolls.slice(0, 1), maxHits: 1, recoil: 0,
     zoneChance, dodge: dodgeTotal, bonus: bonusEff, accuracy: accEff, evade: effEvade,
   });
-  const canFire = !noAmmo && !jammed && !blocked && !(byRange && (outOfRange || !rangeReady));
+  const canFire = !noAmmo && !jammed && !blocked && !block && !(byRange && (outOfRange || !rangeReady));
   const hitsCount = suppress || !canFire ? 0 : !useAttack ? Math.max(0, Math.min(settings.maxHits, rounds, Math.floor(Number(skipHits) || 0))) : shots.hits;
   const hits = hitNo < hitsCount;
   const attackRolled = suppress ? true : !useAttack ? true : shots.rolled || (rounds === 1 && !!firstRoll);
-  const multi = rounds > 1 && !suppress;
+  // Burst and Automatic: one attack roll with a flat penalty (Michael, 2026-12-18), not one per bullet.
+  const multi = false;
 
   const items: ItemIn[] = (() => {
     if (!zone) return [];
@@ -290,7 +302,7 @@ export function HitCalculator({
   const needCovRoll = items.filter((i) => i.coverage < 100 && !covRolls[i.id]);
 
   const pointBlank = isPointBlank(settings, gun, dist);
-  const factors = damageFactors(settings, zone, pointBlank);
+  const factors = damageFactors(settings, zone, pointBlank, gun ? mode.mode : "single");
   const zfx = zoneEffect(zone);
   const reflexVal = ch ? ch.reflex ?? 10 : Number(reflexManual) || 0;
   const reflexOk = reflexRoll === "" ? null : reflexSave(Number(reflexRoll) || 0, reflexVal ?? 0, settings.reflexDc);
@@ -347,7 +359,7 @@ export function HitCalculator({
       zfx === "leg" ? t("half movement next round") : "",
     ].filter(Boolean).join(", ");
     const summary = `${who}: ${t(ZONE_INFO[zone].label)}, ${weapon?.name ?? (mDice + " " + mType)}${ammoEntry ? ` · ${ammoEntry.name}` : ""}${hitTag} · ${result.raw} → ${result.final} ${t("damage")} · HP ${hpBefore} → ${result.hpAfter}${extras ? ` · ${extras}` : ""}`;
-    const spendNow: Spend | null = fromMag && !spent && attacker && gunInfo ? { characterId: attacker.id, uid: gunInfo.uid, n: rounds } : null;
+    const spendNow: Spend | null = fromMag && !spent && attacker && gunInfo ? { characterId: attacker.id, uid: gunInfo.uid, n: rounds, ...(battle ? { turn: { bolt: !!mode.bolt } } : {}) } : null;
     startSaving(async () => {
       const res = await applyHit(campaignId, {
         spend: spendNow,
@@ -392,6 +404,18 @@ export function HitCalculator({
   }
 
   /** An attack that did no damage: rounds out of the gun, a line in the hit log. */
+  /** Nachladen / Repetieren for the attacker's gun (costs an action in a battle). */
+  function turnStep(step: "reload" | "cycle") {
+    if (!attacker || !gunInfo) return;
+    startSaving(async () => {
+      const r = await combatStep(campaignId, attacker.id, step, gunInfo.uid);
+      if (r.error) return setMsg({ error: r.error });
+      setMsg(null);
+      resetAttack();
+      router.refresh();
+    });
+  }
+
   function recordNoHit() {
     const who = ch?.name ?? (manualName.trim() || t("Someone else"));
     const why = noAmmo ? t("no ammunition") : jammed ? t("jammed") : suppress ? t("suppressive fire") : t("missed");
@@ -402,7 +426,7 @@ export function HitCalculator({
         targetName: who,
         summary: `${who}: ${weapon?.name ?? "?"}${ammoEntry ? ` · ${ammoEntry.name}` : ""} · ${why}${n ? ` · ${t("{n} rounds", { n })}` : ""}`,
         detail: { weapon: weapon?.name ?? null, ...ballisticDetail(), miss: true },
-        spend: fromMag && !spent && n && attacker && gunInfo ? { characterId: attacker.id, uid: gunInfo.uid, n } : null,
+        spend: fromMag && !spent && n && attacker && gunInfo ? { characterId: attacker.id, uid: gunInfo.uid, n, ...(battle ? { turn: { bolt: !!mode.bolt } } : {}) } : null,
       });
       if (res.error) return setMsg({ error: res.error });
       setMsg({ ok: true });
@@ -560,16 +584,39 @@ export function HitCalculator({
                 <div>
                   <label className="label" htmlFor={`${uid}-mode`}>{t("Fire mode")}</label>
                   <select id={`${uid}-mode`} className="input" value={mode.mode} disabled={hitNo > 0 || spent} onChange={(e) => { setFireMode(e.target.value as FireMode); setRoundsOverride(""); resetAttack(); }} data-testid="hit-mode">
-                    {modes.map((m) => <option key={m.mode} value={m.mode}>{t(FIRE_MODE_LABELS[m.mode])} ({t("{n} rounds", { n: m.rounds })})</option>)}
+                    {modes.map((m) => <option key={m.mode} value={m.mode}>{m.bolt ? t("Bolt") : t(FIRE_MODE_LABELS[m.mode])} ({m.mode === "auto" ? t("full magazine") : t("{n} rounds", { n: m.rounds })}{m.penalty ? `, −${m.penalty} %` : ""})</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="label" htmlFor={`${uid}-rounds`}>{t("Rounds fired")}</label>
-                  <input id={`${uid}-rounds`} type="number" min={1} className="input" value={roundsOverride === "" ? String(mode.rounds) : roundsOverride} disabled={mode.mode === "single" || mode.mode === "burst" || hitNo > 0} onChange={(e) => { setRoundsOverride(e.target.value); setExtraRolls([]); }} data-testid="hit-rounds" />
+                  <input id={`${uid}-rounds`} type="number" min={1} className="input" value={mode.mode === "suppress" && roundsOverride !== "" ? roundsOverride : String(rounds)} disabled={mode.mode !== "suppress" || hitNo > 0} onChange={(e) => { setRoundsOverride(e.target.value); setExtraRolls([]); }} data-testid="hit-rounds" />
                 </div>
               </div>
               {suppress && <p className="text-sm">{t("Suppressive fire: no damage roll. The targets in the area must take cover or test their nerve; the GM decides.")}</p>}
-              {multi && <p className="text-[0.8rem] text-muted">{t("Each bullet rolls on its own; every follow-up shot loses {n} % hit chance (recoil). At most {m} hits count.", { n: fmt(recoilOf(weapon)), m: settings.maxHits })}</p>}
+              {(mode.mode === "burst" || mode.mode === "auto") && (
+                <p className="text-[0.8rem] text-muted">{t("One attack roll for all {n} rounds: −{p} % to hit, damage ×{m}.", { n: rounds, p: mode.penalty, m: fmt(mode.mode === "auto" ? settings.autoMult : settings.burstMult) })}</p>
+              )}
+              {battle && turn && (
+                <p className="text-sm" data-testid="hit-turn">{t("{name}: {ap} of {max} actions left this round.", { name: attacker!.name, ap: turn.ap, max: settings.ap })}</p>
+              )}
+              {block && (
+                <div className="space-y-2 border border-crimson/60 p-2" data-testid="hit-block">
+                  <p className="text-sm font-bold text-bad">
+                    {block === "no-ap" ? t("No action left this round: the attack waits for the next round.")
+                      : block === "cycle" ? t("Bolt action: Repetieren first (1 action).")
+                      : block === "full" ? t("Automatic needs a full magazine: Nachladen first (1 action).")
+                      : t("Magazine empty: Nachladen first (1 action).")}
+                  </p>
+                  {battle && attacker && gunInfo && (block === "cycle" || block === "reload" || block === "full") && (turn?.ap ?? 0) > 0 && (
+                    <button type="button" className="btn" disabled={saving} onClick={() => turnStep(block === "cycle" ? "cycle" : "reload")} data-testid="hit-block-fix">
+                      {block === "cycle" ? t("Repetieren (1 action)") : t("Nachladen (1 action)")}
+                    </button>
+                  )}
+                  {!battle && attacker && gunInfo && (block === "reload" || block === "full") && (
+                    <button type="button" className="btn" disabled={saving} onClick={() => turnStep("reload")}>{t("Nachladen")}</button>
+                  )}
+                </div>
+              )}
               {jamPct > 0 && (
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
                   <RollInput id={`${uid}-jam`} label={t("Jam check d100 (jams at {n} or less)", { n: jamPct })} value={jamRoll} onChange={setJamRoll} onRoll={() => setJamRoll(String(rollDie(100)))} sides="d100" testId="hit-jam" />
@@ -625,9 +672,9 @@ export function HitCalculator({
                   <p className="text-bad">{t("Out of range: the weapon reaches {n} tiles.", { n: fmt(rangeZones.at(-1)!.to) })}</p>
                 ) : (
                   <>
-                    {(tac.cover > 0 || tac.aim > 0 || (flanked && rCover !== "none")) && (
+                    {(tac.cover > 0 || tac.aim > 0 || modePenalty > 0 || (flanked && rCover !== "none")) && (
                       <p className="font-mono" data-no-i18n data-testid="hit-tactics">
-                        {[tac.cover ? `${t("Cover")} −${tac.cover}` : "", flanked && rCover !== "none" ? `${t("Flanked")}: ${t("Cover")} 0` : "", tac.aim ? `${t("Aimed shot")} −${tac.aim}` : ""].filter(Boolean).join(" · ")}
+                        {[tac.cover ? `${t("Cover")} −${tac.cover}` : "", flanked && rCover !== "none" ? `${t("Flanked")}: ${t("Cover")} 0` : "", tac.aim ? `${t("Aimed shot")} −${tac.aim}` : "", modePenalty ? `${t(FIRE_MODE_LABELS[mode.mode])} −${modePenalty}` : ""].filter(Boolean).join(" · ")}
                       </p>
                     )}
                     <p className="font-mono" data-no-i18n>{t("Dodge")} = {Number(dodge) || 0}{Number(evadeExtra) ? ` ${Number(evadeExtra) > 0 ? "+" : "−"} ${Math.abs(Number(evadeExtra))}` : ""} = {fmt(dodgeTotal)} %</p>
@@ -664,7 +711,7 @@ export function HitCalculator({
               <div className="border-l-2 border-accent/60 pl-3 text-sm">
                 <p className="font-mono">{ch?.evade != null ? `Evade ${baseEvade}` : `Base Evade = 10 + ${Number(agility) || 0} + ${armorEvade} = ${baseEvade}`}</p>
                 <p className="font-mono" data-no-i18n>Effective Evade = {baseEvade} {coverEvade ? `+ ${coverEvade} ` : ""}{Number(evadeExtra) ? `${Number(evadeExtra) > 0 ? "+" : "−"} ${Math.abs(Number(evadeExtra))} ` : ""}= {effEvade}</p>
-                {aimPts > 0 && <p className="font-mono" data-no-i18n>{t("Aimed shot")} −{aimPts}</p>}
+                {aimPts > 0 && <p className="font-mono" data-no-i18n>{[aimed ? t("Aimed shot") : "", modePenalty ? t(FIRE_MODE_LABELS[mode.mode]) : ""].filter(Boolean).join(" + ")} −{aimPts}</p>}
                 {d20 && <p className="font-mono" data-no-i18n>Attack Total = {d20} + {accEff} = {attackTotal} {attackTotal >= effEvade ? "≥" : "<"} {effEvade}</p>}
                 {blocked && <p className="text-bad">{t("Full hard cover: a direct attack can't hit. The attacker has to move, break the cover or attack indirectly.")}</p>}
                 {multi && <BulletList shots={shots} extra={extraRolls} setExtra={setExtraRolls} sides={20} byRange={false} />}

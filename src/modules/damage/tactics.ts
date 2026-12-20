@@ -38,17 +38,20 @@ export const isPointBlank = (s: DcsSettings, gun: boolean, distance: number | nu
   gun && s.pointBlank > 0 && distance !== null && Number.isFinite(distance) && Math.floor(distance) + 1 <= s.pointBlank;
 
 /**
- * Damage multipliers for this hit. The raising ones (point blank, head) don't
- * stack: only the highest counts. An arm hit's lowering one comes on top.
+ * Damage multipliers for this hit. The raising ones (point blank, head,
+ * Automatic) don't stack: only the highest counts. Burst multiplies on top
+ * (Michael: "only for automatic"), and so does an arm hit's lowering one.
  */
-export function damageFactors(s: DcsSettings, zone: Zone | null, pointBlank: boolean): { title: string; factor: number }[] {
+export function damageFactors(s: DcsSettings, zone: Zone | null, pointBlank: boolean, mode: "single" | "burst" | "auto" | "suppress" = "single"): { title: string; factor: number }[] {
   const ups: { title: string; factor: number }[] = [];
   if (pointBlank && s.pointBlankMult !== 1) ups.push({ title: "Point blank", factor: s.pointBlankMult });
   const z = zoneEffect(zone);
   if (z === "head" && s.headMult !== 1) ups.push({ title: "Head hit", factor: s.headMult });
+  if (mode === "auto" && s.autoMult !== 1) ups.push({ title: "Automatic", factor: s.autoMult });
   const out: { title: string; factor: number }[] = [];
   const best = ups.sort((a, b) => b.factor - a.factor)[0];
   if (best) out.push(best);
+  if (mode === "burst" && s.burstMult !== 1) out.push({ title: "Burst", factor: s.burstMult });
   if (z === "arm" && s.armMult !== 1) out.push({ title: "Arm hit", factor: s.armMult });
   return out;
 }

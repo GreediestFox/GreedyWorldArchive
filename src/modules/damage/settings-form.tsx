@@ -61,6 +61,19 @@ export function DcsSettingsForm({ campaignId, settings }: { campaignId: string; 
           <div><label className="label" htmlFor={`${uid}-armMult`}>{t("Arm hit damage ×")}</label><input id={`${uid}-armMult`} type="number" step="0.1" className="input" value={s.armMult} onChange={(e) => set({ armMult: Number(e.target.value) })} data-testid="set-armMult" /></div>
         </div>
         <div className="grid grid-cols-2 gap-2">
+          <div><label className="label" htmlFor={`${uid}-ap`}>{t("Actions per round")}</label><input id={`${uid}-ap`} type="number" step="1" className="input" value={s.ap} onChange={(e) => set({ ap: Number(e.target.value) })} data-testid="set-ap" /></div>
+          <div><label className="label" htmlFor={`${uid}-move`}>{t("Moves per round")}</label><input id={`${uid}-move`} type="number" step="1" className="input" value={s.move} onChange={(e) => set({ move: Number(e.target.value) })} data-testid="set-move" /></div>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <div><label className="label" htmlFor={`${uid}-burstRounds`}>{t("Burst: rounds")}</label><input id={`${uid}-burstRounds`} type="number" step="1" className="input" value={s.burstRounds} onChange={(e) => set({ burstRounds: Number(e.target.value) })} data-testid="set-burstRounds" /></div>
+          <div><label className="label" htmlFor={`${uid}-burstPenalty`}>{t("Burst: − hit %")}</label><input id={`${uid}-burstPenalty`} type="number" step="1" className="input" value={s.burstPenalty} onChange={(e) => set({ burstPenalty: Number(e.target.value) })} data-testid="set-burstPenalty" /></div>
+          <div><label className="label" htmlFor={`${uid}-burstMult`}>{t("Burst: damage ×")}</label><input id={`${uid}-burstMult`} type="number" step="0.1" className="input" value={s.burstMult} onChange={(e) => set({ burstMult: Number(e.target.value) })} data-testid="set-burstMult" /></div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div><label className="label" htmlFor={`${uid}-autoPenalty`}>{t("Automatic: − hit %")}</label><input id={`${uid}-autoPenalty`} type="number" step="1" className="input" value={s.autoPenalty} onChange={(e) => set({ autoPenalty: Number(e.target.value) })} data-testid="set-autoPenalty" /></div>
+          <div><label className="label" htmlFor={`${uid}-autoMult`}>{t("Automatic: damage ×")}</label><input id={`${uid}-autoMult`} type="number" step="0.1" className="input" value={s.autoMult} onChange={(e) => set({ autoMult: Number(e.target.value) })} data-testid="set-autoMult" /></div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
           <div><label className="label" htmlFor={`${uid}-rmin`}>{t("Lowest RES %")}</label><input id={`${uid}-rmin`} type="number" className="input" value={s.resMin} onChange={(e) => set({ resMin: Number(e.target.value) })} /></div>
           <div><label className="label" htmlFor={`${uid}-rmax`}>{t("Highest RES %")}</label><input id={`${uid}-rmax`} type="number" className="input" value={s.resMax} onChange={(e) => set({ resMax: Number(e.target.value) })} /></div>
         </div>

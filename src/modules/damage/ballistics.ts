@@ -3,34 +3,63 @@
 // and a balance simulator. The damage of every hit still goes through
 // resolveHit, one hit at a time. Pure; runs in the browser and in tests.
 
-import { calibers } from "@/modules/rules/ammo";
+import { refKey } from "@/lib/formula";
+import { calibers, magazineSize } from "@/modules/rules/ammo";
 import {
   ammoProfile, armorLayers, coverageOf, hitChance, NO_MODS, parseDice, resolveHit, rollDice, rollDie, weaponProfile, zoneAt, zoneForRoll,
-  type DcsCatalog, type DcsSettings, type ItemIn, type WeaponDcs,
+  type DcsCatalog, type DcsSettings, type FireFlags, type ItemIn, type WeaponDcs,
 } from "./dcs";
 
 type EntryLike = Parameters<typeof weaponProfile>[0];
 
 export type FireMode = "single" | "burst" | "auto" | "suppress";
 export const FIRE_MODE_LABELS: Record<FireMode, string> = {
-  single: "Single shot",
+  single: "Semi",
   burst: "Burst",
-  auto: "Full auto",
+  auto: "Automatic",
   suppress: "Suppressive fire",
 };
 
-/** Recoil when a gun sets none: −10 % points per follow-up shot. */
+/** Recoil when a gun sets none: −10 % points per follow-up shot (no longer used in the hit calculator). */
 export const DEFAULT_RECOIL = 10;
 
-/** The fire modes a weapon allows and the rounds each uses. Melee, bows and old guns: single only. */
-export function fireModes(e: EntryLike | null | undefined): { mode: FireMode; rounds: number }[] {
-  const m = ((e?.dcs ?? {}) as WeaponDcs).modes ?? {};
-  const out: { mode: FireMode; rounds: number }[] = [];
-  if (m.single !== false) out.push({ mode: "single", rounds: 1 });
-  if (m.burst) out.push({ mode: "burst", rounds: m.burst });
-  if (m.auto) out.push({ mode: "auto", rounds: m.auto });
-  if (m.suppress) out.push({ mode: "suppress", rounds: m.suppress });
-  return out.length ? out : [{ mode: "single", rounds: 1 }];
+/** Tags that give a weapon a fire mode, like the checkboxes. */
+const FIRE_TAGS: Record<string, keyof FireFlags> = { semi: "semi", bolt: "bolt", burst: "burst", automatic: "auto", auto: "auto" };
+
+/** The weapon's fire modes: its checkboxes, its tags, else (older guns) the rounds per mode. */
+export function fireFlags(e: (EntryLike & { tags?: string[] }) | null | undefined): FireFlags {
+  const d = (e?.dcs ?? {}) as WeaponDcs;
+  const out: FireFlags = { ...(d.fire ?? {}) };
+  for (const tg of e?.tags ?? []) { const k = FIRE_TAGS[refKey(tg)]; if (k) out[k] = true; }
+  if (!d.fire && !Object.values(out).some(Boolean)) {
+    const m = d.modes ?? {};
+    if (m.single !== false) out.semi = true;
+    if (m.burst) out.burst = true;
+    if (m.auto) out.auto = true;
+  }
+  return out;
+}
+
+export type ModeInfo = { mode: FireMode; rounds: number; bolt?: boolean; full?: boolean; penalty: number };
+
+/**
+ * The fire modes a weapon allows and the rounds each uses (Michael,
+ * 2026-12-18). Semi / Bolt: one round; Bolt then needs cycling. Burst:
+ * burstRounds. Automatic: the whole magazine, which has to be full.
+ * Melee, bows and old guns: single only.
+ */
+export function fireModes(e: (EntryLike & { tags?: string[] }) | null | undefined, s: Pick<DcsSettings, "burstRounds" | "burstPenalty" | "autoPenalty"> = { burstRounds: 5, burstPenalty: 30, autoPenalty: 50 }): ModeInfo[] {
+  const f = fireFlags(e);
+  const out: ModeInfo[] = [];
+  if (f.semi || f.bolt) out.push({ mode: "single", rounds: 1, bolt: !!f.bolt && !f.semi, penalty: 0 });
+  if (f.burst) out.push({ mode: "burst", rounds: s.burstRounds, penalty: s.burstPenalty });
+  if (f.auto) {
+    const cap = magazineSize(e as Parameters<typeof magazineSize>[0]);
+    out.push({ mode: "auto", rounds: cap || 1, full: true, penalty: s.autoPenalty });
+  }
+  const sup = ((e?.dcs ?? {}) as WeaponDcs).modes?.suppress;
+  if (sup) out.push({ mode: "suppress", rounds: sup, penalty: 0 });
+  return out.length ? out : [{ mode: "single", rounds: 1, penalty: 0 }];
 }
 
 export const recoilOf = (e: EntryLike | null | undefined) => {

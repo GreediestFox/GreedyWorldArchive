@@ -6,6 +6,7 @@ import { getT } from "@/i18n/server";
 import { loadCampaign } from "@/lib/campaign";
 import { DCS_KINDS } from "@/modules/rules/types";
 import { loadDcs } from "../data";
+import { BattlePanel } from "../battle-panel";
 import { HitCalculator } from "../hit-calculator";
 
 export const metadata: Metadata = { title: "Register a hit · Greedy World Archive" };
@@ -27,6 +28,7 @@ async function Hit({ params, searchParams }: PageProps<"/campaigns/[id]/damage/h
         <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{t("Register a hit")}</h1>
       </section>
       {missing && <p className="border border-crimson/60 p-3 text-bad">{t("The database update 0015 has not been run yet.")}</p>}
+      {!missing && <BattlePanel campaignId={id} settings={settings} characters={characters} entries={entries} />}
       <HitCalculator campaignId={id} settings={settings} entries={entries.filter((e) => DCS_KINDS.has(e.kind))} characters={characters} initialTarget={target} />
     </div>
   );
