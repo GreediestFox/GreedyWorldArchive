@@ -68,6 +68,7 @@ export const rules: Dictionary = {
   "That reference name is already taken.": "Dieser Referenzname ist schon vergeben.",
   "That picture can't be used.": "Dieses Bild kann nicht verwendet werden.",
   "Only the GM can change the rules.": "Nur die Spielleitung kann die Regeln ändern.",
+  "Only the GM can change the rules. If you are the GM, unlock the GM side with your GM password and reload the page.": "Nur die Spielleitung kann die Regeln ändern. Wenn du die Spielleitung bist: Entsperre die SL-Seite mit deinem SL-Passwort und lade die Seite neu.",
   // editor
   "Use a PNG, JPG, WebP or GIF picture.": "Nimm ein PNG-, JPG-, WebP- oder GIF-Bild.",
   "Keep the picture under 3 MB.": "Das Bild muss unter 3 MB bleiben.",
