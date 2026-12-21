@@ -9,6 +9,7 @@ import { battleStep, combatStep } from "./actions";
 import { fireModes } from "./ballistics";
 import type { DcsSettings } from "./dcs";
 import type { DcsCharacter } from "./data";
+import { StatusChip } from "./status-ui";
 
 /**
  * GM: the running battle. Start it (magazines fill from the inventory), go
@@ -48,7 +49,7 @@ export function BattlePanel({ campaignId, settings, characters, entries }: { cam
           )}
         </div>
       </div>
-      <p className="text-[0.85rem] text-muted">{t("Every round: {ap} actions and {move} move. A shot, Nachladen and Repetieren cost an action.", { ap: settings.ap, move: settings.move })}</p>
+      <p className="text-[0.85rem] text-muted">{t("Every round: {ap} actions and {move} move. A shot, Nachladen and Repetieren cost an action.", { ap: settings.ap, move: settings.move })} {t("Next round also does the status effects' damage and counts them down.")}</p>
       {msg?.error && <p className="text-sm text-bad">{msg.error}</p>}
       {msg?.ok && <p className="text-sm text-good">{msg.ok}</p>}
       {b.active && (
@@ -63,6 +64,11 @@ export function BattlePanel({ campaignId, settings, characters, entries }: { cam
                     {t("Actions")} <b className="text-accent">{dots(c.turn.ap, settings.ap, "●")}</b> · {t("Move")} <b className="text-accent">{dots(c.turn.move, settings.move, "●")}</b>
                   </p>
                 </div>
+                {c.statuses.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5" data-testid="battle-statuses">
+                    {c.statuses.map((s) => <StatusChip key={s.entryId} s={s} />)}
+                  </div>
+                )}
                 {guns.map(({ e, g }) => {
                   const cap = magazineSize(e!);
                   const n = g.mag?.n ?? 0;

@@ -12,6 +12,7 @@ import { autoReload, fillAllGuns, spend } from "@/modules/rules/ammo";
 import { loadEntries } from "@/modules/rules/data";
 import { turnOf, type Battle, type Combat } from "./combat";
 import type { Owned } from "@/modules/rules/gear";
+import { bleedingEntry, putStatuses, tickCampaignStatuses, type StatusAdd } from "./status-store";
 
 // The DCS tables are the GM's: Row Level Security (is_campaign_gm, so a
 // locked GM side can't write either) decides; these shape input and report.
@@ -79,6 +80,8 @@ export type ApplyHit = {
   detail: Record<string, unknown>;
   /** EP01 ballistics: rounds the attack fired, taken out of the attacker's gun (once per attack). */
   spend?: Spend | null;
+  /** Status effects the hit causes (saves already rolled on the page). */
+  statuses?: StatusAdd[];
 };
 export type Spend = { characterId: string; uid: string; n: number; /** In a battle: the shot costs an action; a bolt-action gun then needs cycling. */ turn?: { bolt: boolean } };
 
@@ -159,6 +162,8 @@ export async function battleStep(campaignId: string, step: "start" | "next" | "e
   const { error } = await supabase.from("dcs_settings").upsert({ campaign_id: campaignId, settings: { ...s, battle }, updated_at: new Date().toISOString() });
   if (error) return { error: missing(error) ? t("The database update 0015 has not been run yet.") : error.code === "42501" ? t("Only the GM can change this.") : error.message };
   if (step !== "next") await fillCampaignGuns(supabase, campaignId);
+  // Status effects: a new round does their damage and counts them down; every round (and round 1) loses their points.
+  if (step !== "end") await tickCampaignStatuses(supabase, campaignId, step === "next");
   paths(campaignId);
   return {};
 }
@@ -229,6 +234,22 @@ export async function applyHit(campaignId: string, hit: ApplyHit): Promise<{ err
     if (hit.injury) next.injuries = [...state.injuries, { ...hit.injury, id: newId(), at: new Date().toISOString() } as Injury];
     const { error } = await writeState(campaignId, hit.characterId, cleanState(next));
     if (error) return { error: error.code === "42501" ? t("Only the GM can change this.") : error.message };
+  }
+  if (hit.characterId) {
+    // Status effects: what the weapon / ammunition causes, and the wound's bleeding into the bleeding status.
+    const adds: StatusAdd[] = Array.isArray(hit.statuses) ? hit.statuses.slice(0, 20) : [];
+    const bleed = Math.max(0, Math.round(Number(hit.injury?.bleed) || 0));
+    if (bleed > 0 || adds.length) {
+      const { entries } = await loadEntries(supabase, campaignId);
+      if (bleed > 0) {
+        const b = await bleedingEntry(supabase, campaignId, entries);
+        if ("error" in b) return { error: b.error };
+        if (!entries.some((e) => e.id === b.id)) entries.push(b);
+        adds.push({ entryId: b.id, amount: bleed, from: String(hit.injury?.type ?? "").slice(0, 80) });
+      }
+      const e3 = await putStatuses(supabase, campaignId, hit.characterId, adds, entries);
+      if (e3) return { error: e3 };
+    }
   }
   const { error: e2 } = await supabase.from("dcs_hits").insert({
     campaign_id: campaignId,
@@ -310,6 +331,12 @@ export async function addDcsDefaults(campaignId: string, _prev: FormState): Prom
     }),
   }));
   let { error } = await supabase.from("rule_entries").insert(rows);
+  if (error?.code === "23514" && rows.some((r) => r.kind === "status")) {
+    // Without 0019 the status effects can't be stored: add the rest and say why they're missing.
+    const rest = rows.filter((r) => r.kind !== "status");
+    ({ error } = rest.length ? await supabase.from("rule_entries").insert(rest) : { error: null });
+    if (!error) { paths(campaignId); return { error: t("The database update 0019 has not been run yet."), added: rest.length }; }
+  }
   if (error?.code === "23514" && rows.some((r) => r.kind === "ammo")) {
     // Without 0017 the ammunition can't be stored: add the rest and say why it's missing.
     const rest = rows.filter((r) => r.kind !== "ammo");
@@ -319,6 +346,17 @@ export async function addDcsDefaults(campaignId: string, _prev: FormState): Prom
   if (error) {
     if (missing(error) || error.code === "23514") return { error: t("The database update 0015 has not been run yet.") };
     return { error: error.code === "42501" ? t("Only the GM can change the rules.") : error.message };
+  }
+  // What new items cause, by the statuses' names (they have ids only now).
+  const withApplies = fresh.filter((p) => p.applies?.length);
+  if (withApplies.length) {
+    const { entries } = await loadEntries(supabase, campaignId);
+    const idOf = (n: string) => entries.find((e) => e.kind === "status" && refKey(e.name) === refKey(n))?.id;
+    for (const p of withApplies) {
+      const me = entries.find((e) => e.kind === p.kind && refKey(e.name) === refKey(p.name));
+      const applies = p.applies!.flatMap(([n, rounds, save, dc]) => { const id = idOf(n); return id ? [{ id: newId(), status: id, rounds, amount: null, save, dc }] : []; });
+      if (me && applies.length) await supabase.from("rule_entries").update({ applies }).eq("id", me.id);
+    }
   }
   paths(campaignId);
   return { ok: true, added: rows.length };

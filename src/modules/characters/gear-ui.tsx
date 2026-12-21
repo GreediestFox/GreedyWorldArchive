@@ -28,6 +28,7 @@ const GLYPHS: Record<string, ReactNode> = {
   grip: <path d="M8 4h8l-1 6h-6zM9 10l-2 10h5l1-10" />,
   ammo: <path d="M7 20V9l2-5 2 5v11zM13 20V9l2-5 2 5v11zM7 15h4M13 15h4" />,
   muzzle: <path d="M3 10h10v4H3zM13 9h6v6h-6zM16 9v6M21 8v8" />,
+  effect: <><circle cx="12" cy="12" r="3" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3" /></>,
   scope: <><rect x="3" y="9" width="18" height="6" rx="3" /><circle cx="17" cy="12" r="1.5" /><path d="M8 15v3M12 15v3" /></>,
 };
 
@@ -155,7 +156,7 @@ export function SeenAs({ list, empty }: { list: { mark: FactionMark; pieces: str
   );
 }
 
-export type Status = { id: string; glyph: string; label: string; detail?: string; tone: "bad" | "orange" | "warn" };
+export type Status = { id: string; glyph: string; label: string; detail?: string; tone: "bad" | "orange" | "warn"; /** Shown instead of the glyph (a status effect's own symbol). */ emoji?: string };
 
 const TONE_TEXT = { bad: "text-bad border-bad/60", orange: "text-orange border-orange/60", warn: "text-warn border-warn/60" } as const;
 
@@ -166,7 +167,7 @@ export function StatusIcons({ list, empty }: { list: Status[]; empty?: string })
     <ul className="flex flex-wrap gap-1.5" data-testid="status-icons">
       {list.map((s) => (
         <li key={s.id} title={s.detail ? `${s.label}: ${s.detail}` : s.label} className={`flex items-center gap-1.5 border bg-shade/30 px-2 py-1 ${TONE_TEXT[s.tone]}`} data-testid={`status-${s.id}`}>
-          <Glyph name={s.glyph} className="size-5" />
+          {s.emoji ? <span className="text-base leading-none" aria-hidden>{s.emoji}</span> : <Glyph name={s.glyph} className="size-5" />}
           <span className="font-sc text-[0.8rem] tracking-wide">{s.label}</span>
         </li>
       ))}

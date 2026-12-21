@@ -12,9 +12,10 @@ import { computeSheet, GEAR_KINDS, isSelfEffect, TAG_VALUE_KINDS } from "./engin
 import { FormulaInput, type NameOption } from "./formula-input";
 import { RuleCard } from "./rule-card";
 import { DcsFields } from "@/modules/damage/dcs-fields";
-import { CHOICE_LABELS, DCS_KINDS, hasTag, KIND_FIELDS, RULE_KINDS, newId, type RuleEffect, type RuleEntry, type RuleKind, type RuleMilestone, type RuleReq } from "./types";
+import { APPLY_KINDS, type StatusApply } from "./status";
+import { CHOICE_LABELS, DCS_KINDS, hasTag, KIND_FIELDS, REQ_KINDS, RULE_KINDS, newId, type RuleEffect, type RuleEntry, type RuleKind, type RuleMilestone, type RuleReq } from "./types";
 
-type BlockId = "effects" | "progression" | "reqs" | "unlocks" | "dcs" | "formula" | "requires" | "desc";
+type BlockId = "effects" | "progression" | "reqs" | "applies" | "unlocks" | "dcs" | "formula" | "requires" | "desc";
 
 type Draft = Omit<RuleEntry, "campaign_id" | "created_at" | "updated_at" | "sort"> & { full_desc: string; tagsText: string };
 
@@ -111,8 +112,11 @@ export function EntryEditor({
 
   function save() {
     startSaving(async () => {
+      const { applies, ...rest } = d;
       const res = await saveEntry(campaignId, entry.id, {
-        ...d,
+        ...rest,
+        // Only sent when used, so other entries still save before migration 0019.
+        ...(applies.length || entry.applies.length ? { applies } : {}),
         tags: d.tagsText.split(","),
         icon_path: icon.path,
       });
@@ -124,6 +128,8 @@ export function EntryEditor({
 
   // --- bonuses and milestones -------------------------------------------
   const setEffect = (i: number, patch: Partial<RuleEffect>) => set({ effects: d.effects.map((e, j) => (j === i ? { ...e, ...patch } : e)) });
+  const setApply = (i: number, patch: Partial<StatusApply>) => set({ applies: d.applies.map((a, j) => (j === i ? { ...a, ...patch } : a)) });
+  const statuses = others.filter((o) => o.kind === "status");
   const setReq = (i: number, patch: Partial<RuleReq>) => set({ reqs: d.reqs.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   const setMs = (i: number, patch: Partial<RuleMilestone>) => set({ milestones: d.milestones.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
   const max = d.max_value ?? 20;
@@ -135,7 +141,8 @@ export function EntryEditor({
   const BLOCKS: { id: BlockId; title: string; hint: string; can: boolean; has: boolean; clear: Partial<Draft> }[] = [
     { id: "effects", title: t("Bonuses and penalties"), hint: t("+5 Revolver, +2 for weapons with a tag…"), can: true, has: d.effects.length > 0, clear: { effects: [] } },
     { id: "progression", title: t("Progression"), hint: t("Steps on the skill's bar"), can: d.kind === "skill", has: d.milestones.length > 0, clear: { milestones: [] } },
-    { id: "reqs", title: t("Requirements"), hint: t("e.g. Revolver 15 before it can be picked"), can: d.kind === "perk", has: d.reqs.length > 0, clear: { reqs: [] } },
+    { id: "reqs", title: t("Requirements"), hint: d.kind === "perk" ? t("e.g. Revolver 15 before it can be picked") : t("e.g. Stärke 13 before it can be equipped"), can: REQ_KINDS.has(d.kind), has: d.reqs.length > 0, clear: { reqs: [] } },
+    { id: "applies", title: t("Causes status effects"), hint: t("Blinded for 2 rounds, Bleeding…"), can: APPLY_KINDS.has(d.kind), has: d.applies.length > 0, clear: { applies: [] } },
     { id: "unlocks", title: t("Unlocks"), hint: t("Entries a character gets with it"), can: !valueKind, has: d.unlocks.length > 0, clear: { unlocks: [] } },
     { id: "dcs", title: t("Armour and damage values (EP01)"), hint: t("Layers, coverage, penetration, resistances"), can: DCS_KINDS.has(d.kind), has: Object.keys(d.dcs ?? {}).length > 0, clear: { dcs: {} } },
     { id: "formula", title: t("Value (formula)"), hint: t("A number or formula for this entry"), can: !valueKind, has: !!d.formula, clear: { formula: "" } },
@@ -364,7 +371,9 @@ export function EntryEditor({
 
         {isOpen("reqs") && shell("reqs", (
           <>
-            <p className="text-sm text-muted">{t("A player can only pick this perk once every value here is reached, e.g. Revolver 15 and Dexterity 13. The GM can always give it.")}</p>
+            <p className="text-sm text-muted">{d.kind === "perk"
+              ? t("A player can only pick this perk once every value here is reached, e.g. Revolver 15 and Dexterity 13. The GM can always give it.")
+              : t("A player can carry it, but only equip it or take it in hand once every value here is reached, e.g. Stärke 13. The GM can always equip it.")}</p>
             {d.reqs.map((r, i) => (
               <div key={r.id} className="flex flex-wrap items-end gap-2 border border-line/15 bg-shade/20 p-2" data-testid="req-row">
                 <div className="min-w-40 flex-1">
@@ -397,6 +406,60 @@ export function EntryEditor({
             </button>
           </>
         ), "reqs")}
+
+        {/* --- status effects it causes (weapons, ammunition, items) ------- */}
+        {isOpen("applies") && shell("applies", (
+          <>
+            <p className="text-sm text-muted">{t("What a hit or use of this causes, e.g. a flashbang: Blinded for 2 rounds unless the target makes a Reflex save. Empty fields use the status's own values.")}</p>
+            {statuses.length === 0 && <p className="text-sm text-bad">{t("There are no status effects yet. Make one first (kind: Status effect).")}</p>}
+            {d.applies.map((a, i) => (
+              <div key={a.id} className="grid gap-2 border border-line/15 bg-shade/20 p-2 sm:grid-cols-[minmax(0,1.4fr)_6rem_6rem_minmax(0,1fr)_5rem_auto] sm:items-end" data-testid="apply-row">
+                <div>
+                  <label className="label" htmlFor={`${uid}-as-${a.id}`}>{t("Status effect")}</label>
+                  <select id={`${uid}-as-${a.id}`} className="input py-1.5" value={a.status} onChange={(x) => setApply(i, { status: x.target.value })}>
+                    <option value="">—</option>
+                    {statuses.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="label" htmlFor={`${uid}-ar-${a.id}`}>{t("Rounds")}</label>
+                  <input id={`${uid}-ar-${a.id}`} type="number" min={0} className="input py-1.5" value={a.rounds ?? ""} placeholder={String(statuses.find((o) => o.id === a.status)?.data?.rounds ?? "")} onChange={(x) => setApply(i, { rounds: x.target.value === "" ? null : Number(x.target.value) })} />
+                </div>
+                <div>
+                  <label className="label" htmlFor={`${uid}-aa-${a.id}`}>{t("Per round")}</label>
+                  <input id={`${uid}-aa-${a.id}`} type="number" min={0} className="input py-1.5" value={a.amount ?? ""} placeholder={String(statuses.find((o) => o.id === a.status)?.data?.damage ?? "")} onChange={(x) => setApply(i, { amount: x.target.value === "" ? null : Number(x.target.value) })} />
+                </div>
+                <div>
+                  <label className="label" htmlFor={`${uid}-av-${a.id}`}>{t("Save with")}</label>
+                  <select id={`${uid}-av-${a.id}`} className="input py-1.5" value={a.save} onChange={(x) => setApply(i, { save: x.target.value })}>
+                    <option value="">{t("No save")}</option>
+                    {(["attribute", "skill"] as const).map((k) => {
+                      const list = others.filter((o) => o.kind === k);
+                      return list.length ? (
+                        <optgroup key={k} label={t(RULE_KINDS.find((x) => x.kind === k)!.plural)}>
+                          {list.map((o) => <option key={o.id} value={o.ref || o.name}>{o.name}</option>)}
+                        </optgroup>
+                      ) : null;
+                    })}
+                    <optgroup label={t("Sheet values")}>
+                      {sheetNames.map((n) => <option key={n} value={n}>{n}</option>)}
+                    </optgroup>
+                    {a.save && !names.some((n) => n.name.toLowerCase() === a.save.toLowerCase()) && <option value={a.save}>{a.save}</option>}
+                  </select>
+                </div>
+                <div>
+                  <label className="label" htmlFor={`${uid}-ad-${a.id}`}>{t("DC")}</label>
+                  <input id={`${uid}-ad-${a.id}`} type="number" className="input py-1.5" value={a.dc} disabled={!a.save} onChange={(x) => setApply(i, { dc: Number(x.target.value) })} />
+                </div>
+                <button type="button" className="btn-ghost btn-danger px-2 py-1 text-sm" onClick={() => set({ applies: d.applies.filter((_, j) => j !== i) })} aria-label={t("Remove")}>×</button>
+              </div>
+            ))}
+            {d.applies.some((a) => a.save) && <p className="text-[0.85rem] text-muted">{t("Save: d20 + ROUNDDOWN((value − 10) / 2) ≥ DC avoids the status.")}</p>}
+            <button type="button" className="btn-ghost text-sm" onClick={() => set({ applies: [...d.applies, { id: newId(), status: statuses[0]?.id ?? "", rounds: null, amount: null, save: "", dc: 15 }] })} disabled={!statuses.length} data-testid="apply-add">
+              {t("+ Status effect")}
+            </button>
+          </>
+        ), "applies")}
 
         {/* --- unlocks ---------------------------------------------------- */}
         {isOpen("unlocks") && shell("unlocks", (

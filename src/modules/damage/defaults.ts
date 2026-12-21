@@ -7,12 +7,14 @@
 import type { AmmoDcs, ArmorDcs, WeaponDcs } from "./dcs";
 
 export type DcsDefault = {
-  kind: "damage" | "material" | "armor" | "weapon" | "ammo" | "perk";
+  kind: "damage" | "material" | "armor" | "weapon" | "ammo" | "perk" | "status" | "item";
   name: string;
   short_desc: string;
   data?: Record<string, string | number>;
   dcs?: Record<string, unknown>;
   effects?: [string, "+" | "-", string][];
+  /** Status effects it causes: [status name, rounds (null = its own), save value ("" = none), DC]. */
+  applies?: [string, number | null, string, number][];
 };
 
 const T = { sl: "Schnitt", pi: "Stich", bl: "Wucht", ba: "Ballistisch", ex: "Explosiv", th: "Thermisch", en: "Energie", ch: "Chemisch" };
@@ -113,4 +115,11 @@ export const DCS_DEFAULTS: DcsDefault[] = [
   { kind: "perk", name: "Ballistik-Experte", short_desc: "+10% Widerstand gegen Ballistisch.", effects: [[`${T.ba} RES %`, "+", "10"]] },
   { kind: "perk", name: "Stoßdämpfung", short_desc: "+15% Widerstand gegen Wucht.", effects: [[`${T.bl} RES %`, "+", "15"]] },
   { kind: "perk", name: "Feldingenieur", short_desc: "−20% Zustandsverlust der Rüstung.", effects: [["CON loss %", "-", "20"]] },
+
+  // Status effects (migration 0019). Their bonuses work like a perk's while they last.
+  { kind: "status", name: "Blutung", short_desc: "Offene Wunden bluten jede Runde in den Blutverlust. Hält an, bis die Wunde versorgt ist.", data: { rounds: 0, hits: "blood", stack: "add", icon: "🩸" } },
+  { kind: "status", name: "Geblendet", short_desc: "Sieht nichts: eine Aktion weniger, schlechter im Treffen und Ausweichen.", data: { rounds: 2, ap: 1, stack: "refresh", icon: "😵" }, effects: [["Treffsicherheit", "-", "20"], ["Ausweichen", "-", "5"]] },
+  { kind: "status", name: "Betäubt", short_desc: "Benommen: keine Bewegung, eine Aktion weniger.", data: { rounds: 1, ap: 1, move: 1, stack: "refresh", icon: "💫" } },
+  { kind: "status", name: "Brennend", short_desc: "Steht in Flammen: Schaden jede Runde, bis gelöscht oder abgebrannt.", data: { rounds: 3, damage: "1W6", hits: "hp", damage_type: T.th, stack: "refresh", icon: "🔥" } },
+  { kind: "item", name: "Blendgranate", short_desc: "Greller Blitz und Knall: Wer im Umkreis nicht rechtzeitig wegsieht, ist geblendet.", data: { weight: 0.4 }, applies: [["Geblendet", 2, "Reflex", 15]] },
 ];

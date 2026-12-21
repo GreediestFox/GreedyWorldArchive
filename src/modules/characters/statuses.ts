@@ -4,7 +4,8 @@
 
 import type { SheetResult } from "@/modules/rules/engine";
 import { durabilityOf, GEAR_KINDS, type Owned } from "@/modules/rules/gear";
-import type { RuleEntry } from "@/modules/rules/types";
+import { gearNeeds, type RuleEntry } from "@/modules/rules/types";
+import { activeStatuses } from "@/modules/rules/status";
 import { handlingFor } from "@/modules/rules/weapons";
 import type { Status } from "./gear-ui";
 
@@ -39,6 +40,19 @@ export function gearStatuses(
   if (tired.length) out.push({ id: "worn-out", glyph: "broken", tone: "orange", label: t("Worn-out gear"), detail: tired.map(name).join(", ") });
   const heavy = worn.filter((o) => { const e = byId.get(o.entryId); return e?.kind === "weapon" && !handlingFor(e, x.result, true, { o, byId }).ok; });
   if (heavy.length) out.push({ id: "too-hard", glyph: "heavy", tone: "bad", label: t("Weapon too hard to hold"), detail: heavy.map(name).join(", ") });
+  const unmet = worn.filter((o) => { const e = byId.get(o.entryId); return !!e && gearNeeds(e, x.result).length > 0; });
+  if (unmet.length) out.push({ id: "reqs", glyph: "heavy", tone: "orange", label: t("Requirements not met"), detail: unmet.map((o) => `${name(o)} (${gearNeeds(byId.get(o.entryId)!, x.result).map((m) => `${m.ref} ${m.min}`).join(", ")})`).join("; ") });
+  // Status effects (Geblendet, Blutung…), with rounds left and damage per round.
+  for (const s of activeStatuses(x.owned, byId)) {
+    const bits = [
+      s.line.rounds ? t("{n} rounds left", { n: s.line.rounds }) : t("until removed"),
+      s.damage && s.damage !== "0" ? t("{n} per round", { n: s.damage }) : "",
+      s.info.ap ? t("Actions −{n}", { n: s.info.ap }) : "",
+      s.info.move ? t("Movement −{n}", { n: s.info.move }) : "",
+      s.line.from ? s.line.from : "",
+    ].filter(Boolean);
+    out.push({ id: `fx-${s.entry.id}`, glyph: "effect", tone: "bad", emoji: s.info.icon || undefined, label: s.entry.name, detail: [s.entry.short_desc, bits.join(" · ")].filter(Boolean).join(" · ") });
+  }
   if (x.hp && x.hp.max > 0) {
     if (x.hp.now <= 0) out.push({ id: "down", glyph: "wounded", tone: "bad", label: t("Down"), detail: `${fmt(x.hp.now)} / ${fmt(x.hp.max)}` });
     else if (x.hp.now / x.hp.max <= 0.25) out.push({ id: "wounded", glyph: "wounded", tone: "orange", label: t("Badly wounded"), detail: `${fmt(x.hp.now)} / ${fmt(x.hp.max)}` });

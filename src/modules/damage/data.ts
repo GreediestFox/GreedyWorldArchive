@@ -9,6 +9,7 @@ import type { RuleEntry } from "@/modules/rules/types";
 import { handlingFor, type Handling } from "@/modules/rules/weapons";
 import { durabilityOf, normalizeGear, type Magazine } from "@/modules/rules/gear";
 import { isBallistic } from "@/modules/rules/ammo";
+import { activeStatuses, appliesOf, type StatusHits } from "@/modules/rules/status";
 import { cleanLayout, type SheetTemplate } from "@/modules/characters/templates";
 import {
   catalog, cleanSettings, cleanState, DODGE_PCT_NAMES, dodgeChance, EMPTY_STATE, gearMods, HP_MAX_NAMES, MIND_MAX_NAMES, MOD_NAMES, modBaseNames, readMods,
@@ -49,7 +50,13 @@ export type DcsCharacter = {
   turn: Combat;
   /** The sheet's Reflex / Fingerfertigkeit value (the save uses its modifier), null = none. */
   reflex: number | null;
+  /** Active status effects (Geblendet, Blutung…). */
+  statuses: StatusView[];
+  /** The values status saves use (by the name the save names), where the sheet has them. */
+  saves: Record<string, number>;
 };
+
+export type StatusView = { entryId: string; name: string; icon: string; short: string; rounds: number | null; damage: string; hits: StatusHits; ap: number; move: number; from: string };
 
 export type DcsHit = { id: string; character_id: string | null; target_name: string; summary: string; detail: Record<string, unknown>; created_at: string };
 
@@ -81,6 +88,7 @@ export async function loadDcs(supabase: SupabaseClient, campaignId: string, opts
   const layouts = new Map((tplRes.data ?? []).map((x) => [x.id, cleanLayout(x.layout)]));
   const states = new Map((statesRes.data ?? []).map((r: Record<string, unknown>) => [String(r.character_id), cleanState(r)]));
   const byId = new Map(entries.map((e) => [e.id, e]));
+  const saveRefs = [...new Set(entries.flatMap((e) => appliesOf(e).map((a) => a.save)).filter(Boolean))];
 
   const characters: DcsCharacter[] = (charsRes.data ?? []).map((c) => {
     const saved = states.get(c.id) ?? EMPTY_STATE;
@@ -153,6 +161,17 @@ export async function loadDcs(supabase: SupabaseClient, campaignId: string, opts
         }
         return null;
       })(),
+      statuses: activeStatuses(owned, byId).map((x) => ({
+        entryId: x.entry.id, name: x.entry.name, icon: x.info.icon, short: x.entry.short_desc, rounds: x.line.rounds ?? null,
+        damage: x.damage, hits: x.info.hits, ap: x.info.ap, move: x.info.move, from: x.line.from ?? "",
+      })),
+      saves: Object.fromEntries(saveRefs.flatMap((n) => {
+        let v = get(n);
+        // A save on "Reflex" also finds Reflexe / Fingerfertigkeit, as the arm-hit save does.
+        if (v === undefined && (REFLEX_NAMES as readonly string[]).some((r) => r.toLowerCase() === n.toLowerCase()))
+          for (const r of REFLEX_NAMES) { v = get(r); if (v !== undefined) break; }
+        return v === undefined ? [] : [[n, v] as const];
+      })),
     };
   });
 

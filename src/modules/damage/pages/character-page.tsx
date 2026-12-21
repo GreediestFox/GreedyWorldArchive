@@ -5,8 +5,10 @@ import { Suspense } from "react";
 import { getT } from "@/i18n/server";
 import { loadCampaign } from "@/lib/campaign";
 import { DCS_KINDS } from "@/modules/rules/types";
+import { BLEED_NAMES } from "@/modules/rules/status";
 import { BodyEditor } from "../body-editor";
 import { BodySummary } from "../body-summary";
+import { StatusBox } from "../status-ui";
 import { loadDcs } from "../data";
 
 export const metadata: Metadata = { title: "Body & armour · Greedy World Archive" };
@@ -34,8 +36,9 @@ async function Body({ params }: PageProps<"/campaigns/[id]/damage/[characterId]"
         </div>
       </section>
       {missing && <p className="border border-crimson/60 p-3 text-bad">{t("The database update 0015 has not been run yet.")}</p>}
+      {isGm && <StatusBox campaignId={id} characterId={c.id} statuses={c.statuses} all={entries.filter((e) => e.kind === "status")} />}
       {isGm ? (
-        <BodyEditor campaignId={id} characterId={c.id} settings={settings} entries={entries.filter((e) => DCS_KINDS.has(e.kind))} armor={c.armor} initial={c.state} hpFormula={c.hpFormula} mindMax={c.mindMax} />
+        <BodyEditor campaignId={id} characterId={c.id} settings={settings} entries={entries.filter((e) => DCS_KINDS.has(e.kind))} armor={c.armor} initial={c.state} hpFormula={c.hpFormula} mindMax={c.mindMax} bleedStatus={(() => { const b = c.statuses.find((x) => BLEED_NAMES.some((n) => n.toLowerCase() === x.name.toLowerCase())); return b ? Number(b.damage) || 0 : null; })()} />
       ) : (
         <div className="card"><BodySummary c={c} /></div>
       )}
