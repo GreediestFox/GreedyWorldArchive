@@ -7,10 +7,11 @@ import type { Character } from "@/lib/types";
 import { characterBase } from "@/modules/rules/base-values";
 import { entriesForLayout, loadEntries } from "@/modules/rules/data";
 import { computeSheet, defaultPlace, GEAR_KINDS, GEAR_PLACES, type Owned } from "@/modules/rules/engine";
-import { entrySlot, EQUIP_SLOTS, MOD_SLOTS, newUid, normalizeGear, type FittedMod, type ModSlot } from "@/modules/rules/gear";
+import { entrySlot, EQUIP_SLOTS, isEquippedPiece, MOD_SLOTS, newUid, normalizeGear, type FittedMod, type ModSlot } from "@/modules/rules/gear";
 import { handlingFor, weaponSkillMin } from "@/modules/rules/weapons";
 import { cleanMag } from "@/modules/rules/ammo";
-import { cleanEffect, PLAYER_PICKS, PLAYER_POINTS, type RuleEffect, type RuleEntry } from "@/modules/rules/types";
+import { cleanStatusLine } from "@/modules/rules/status";
+import { cleanEffect, REQ_KINDS, PLAYER_PICKS, PLAYER_POINTS, type RuleEffect, type RuleEntry } from "@/modules/rules/types";
 import { layoutOf, type SheetTemplate } from "./templates";
 
 // What a character has from the rules database, plus the values of the
@@ -83,7 +84,7 @@ export async function saveCharacterRules(
   for (const o of Array.isArray(input.owned) ? input.owned.slice(0, 400) : []) {
     const id = String(o?.entryId ?? "");
     if (!known.has(id)) continue;
-    const gear = gearOf(byId.get(id)!.kind, o, byId);
+    const gear = { ...gearOf(byId.get(id)!.kind, o, byId), ...(byId.get(id)!.kind === "status" ? cleanStatusLine(o) : {}) };
     const key = gear.uid ? `g:${gear.uid}` : id;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -121,6 +122,8 @@ export async function saveCharacterRules(
         const old = before.get(o.entryId);
         if (!old && !PLAYER_PICKS.has(e.kind) && !PLAYER_POINTS.has(e.kind)) return null;
         if (!old && PLAYER_PICKS.has(e.kind)) fresh.add(e.id);
+        // Statuses are the GM's: a player can't shorten or remove them.
+        if (e.kind === "status") return old ?? null;
         const points = PLAYER_POINTS.has(e.kind) ? o.points : old?.points;
         const out: Owned = { ...o, ...(points ? { points } : {}) };
         if (!points) delete out.points;
@@ -168,6 +171,23 @@ export async function saveCharacterRules(
         const e = byId.get(o.entryId)!;
         const h = handlingFor(e, result);
         if (!h.ok) return { error: t("{name} needs {skill} {min} to be held in the hands.", { name: e.name, skill: h.skill || "?", min: h.min }) };
+      }
+    }
+    // Requirements on weapons, armour and items (Stärke 13): a piece can only be newly equipped or taken in hand once they are met.
+    const wasOn = new Set((Array.isArray(c.rule_owned) ? c.rule_owned : []).filter((o) => o.uid && isEquippedPiece(byId.get(o.entryId)?.kind ?? "", o)).map((o) => o.uid!));
+    const newlyOn = normalizeGear(finalOwned, all).filter((o) => {
+      const e = byId.get(o.entryId);
+      return !!e && REQ_KINDS.has(e.kind) && e.kind !== "perk" && e.reqs.length > 0 && !!o.uid && !wasOn.has(o.uid) && isEquippedPiece(e.kind, o);
+    });
+    if (newlyOn.length) {
+      const layoutNow = layoutOf(tplRes.data ? { layout: tplRes.data.layout } : null);
+      // Worked out without the pieces themselves, so a piece can't lift its own requirement.
+      const ids = new Set(newlyOn.map((o) => o.uid));
+      const result = computeSheet(characterBase({ ...c, sheet_data: sheetData }, layoutNow), entriesForLayout(all, layoutNow), finalOwned.filter((o) => !ids.has(o.uid)));
+      for (const o of newlyOn) {
+        const e = byId.get(o.entryId)!;
+        const m = result.meets(e);
+        if (!m.ok) return { error: t("{name} needs {list} to be equipped.", { name: e.name, list: m.missing.map((x) => `${x.ref} ${x.min}`).join(", ") }) };
       }
     }
   }

@@ -1,4 +1,5 @@
 import { cleanDcs } from "@/modules/damage/dcs";
+import { APPLY_KINDS, cleanApplies, type StatusApply } from "./status";
 // The GM's rules database ("Rules"): attributes, skills, perks, abilities,
 // weapon types, damage types, armor types, items… kept in
 // public.rule_entries (migrations 0012, 0014). Every entry has a reference
@@ -9,7 +10,7 @@ import { cleanDcs } from "@/modules/damage/dcs";
 // requirements (attribute and skill levels) are met; abilities are unlocked
 // by perks or by steps on a skill's progression.
 
-export type RuleKind = "attribute" | "skill" | "perk" | "ability" | "weapon" | "ammo" | "damage" | "armor" | "item" | "material" | "faction";
+export type RuleKind = "attribute" | "skill" | "perk" | "ability" | "weapon" | "ammo" | "damage" | "armor" | "item" | "material" | "faction" | "status";
 
 export const RULE_KINDS: { kind: RuleKind; title: string; plural: string; hint: string }[] = [
   { kind: "attribute", title: "Attribute", plural: "Attributes", hint: "A base value every character has (e.g. Strength). Players raise it with points; skills use it in their formulas." },
@@ -22,6 +23,7 @@ export const RULE_KINDS: { kind: RuleKind; title: string; plural: string; hint: 
   { kind: "armor", title: "Armor type", plural: "Armor types", hint: "Layers of materials with their armour rating, coverage per hit zone and what it costs to wear." },
   { kind: "material", title: "Material", plural: "Materials", hint: "What armour layers are made of: resistance per damage type and durability (EP01 DCS)." },
   { kind: "item", title: "Item", plural: "Items", hint: "Things characters can carry; can give bonuses while held." },
+  { kind: "status", title: "Status effect", plural: "Status effects", hint: "A state a character is in for some rounds, e.g. Blinded from a flashbang or Bleeding: damage per round, lost action or movement points and bonuses or penalties. Weapons, ammunition and items cause it (migration 0019)." },
   { kind: "faction", title: "Faction", plural: "Factions", hint: "A group of your world with its symbol or flag (the picture) and its lore. Weapons, armour and items can carry its flag: whoever wears them is taken for one of them (migration 0018)." },
 ];
 
@@ -98,8 +100,10 @@ export type RuleEntry = {
   requires: string;
   effects: RuleEffect[];
   milestones: RuleMilestone[];
-  /** Perks: needed before a character can pick it (migration 0014). */
+  /** Perks: needed before a character can pick it (migration 0014). Weapons, armour, items: needed to equip or hold it. */
   reqs: RuleReq[];
+  /** Weapons, ammunition, items: the statuses they cause (migration 0019). */
+  applies: StatusApply[];
   /** Entry ids a character gets while it has this one (migration 0014). */
   unlocks: string[];
   /** Attributes: the modifier, "<ref> Mod"; [Value] stands for the attribute (migration 0014). */
@@ -166,6 +170,16 @@ export const KIND_FIELDS: Record<RuleKind, { key: string; label: string; type: "
     { key: "faction", label: "Faction", type: "ref", refKind: "faction" },
   ],
   faction: [],
+  status: [
+    { key: "rounds", label: "Rounds (0 = until removed)", type: "number" },
+    { key: "damage", label: "Damage per round", type: "text" },
+    { key: "hits", label: "Damage goes to", type: "choice", options: ["hp", "blood", "mind", "rad", "chem", "fatigue"] },
+    { key: "damage_type", label: "Damage type", type: "ref", refKind: "damage" },
+    { key: "ap", label: "Action points lost per round", type: "number" },
+    { key: "move", label: "Movement points lost per round", type: "number" },
+    { key: "stack", label: "Caused again", type: "choice", options: ["refresh", "add"] },
+    { key: "icon", label: "Symbol (emoji)", type: "text" },
+  ],
 };
 
 /** Shown for the values of "choice" fields (English; t() gives German). */
@@ -182,6 +196,14 @@ export const CHOICE_LABELS: Record<string, string> = {
   ammo: "Weapon mod: ammo",
   muzzle: "Weapon mod: muzzle",
   scope: "Weapon mod: scope",
+  hp: "HP",
+  blood: "Blood loss (BP)",
+  mind: "Mind",
+  rad: "Radiation (RP)",
+  chem: "Chemical exposure",
+  fatigue: "Fatigue",
+  refresh: "Longer duration and higher damage win",
+  add: "Damage adds up (bleeding, poison)",
   "1": "One-handed",
   "2": "Two-handed (both hands)",
 };
@@ -222,6 +244,14 @@ export function modFormula(mod: string, label: string): string {
 
 /** Kinds always present on every character (the others only when owned). */
 export const ALWAYS_PRESENT = new Set<RuleKind>(["attribute", "skill"]);
+/** Kinds whose requirements (reqs) count: perks to pick, gear to equip or hold. */
+export const REQ_KINDS = new Set<RuleKind>(["perk", "weapon", "armor", "item"]);
+
+/** What a character still lacks to equip or hold a piece of gear (empty = all met, or no requirements). */
+export function gearNeeds(e: Pick<RuleEntry, "kind" | "reqs">, r: { meets(e: Pick<RuleEntry, "reqs">): { missing: { ref: string; min: number; have: number }[] } }) {
+  return e.kind !== "perk" && REQ_KINDS.has(e.kind) && e.reqs?.length ? r.meets(e).missing : [];
+}
+
 /** Kinds players may add to their own character themselves. */
 export const PLAYER_PICKS = new Set<RuleKind>(["perk", "weapon", "armor", "item", "ammo"]);
 /** Kinds whose value players may raise with their own points. */
@@ -267,6 +297,8 @@ export function cleanEntryInput(v: Record<string, unknown>) {
   const unlocks = [...new Set((Array.isArray(v.unlocks) ? v.unlocks : []).map((x) => str(x, 40)).filter((x) => /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 30);
   return {
     ...(DCS_KINDS.has(kind) && v.dcs !== undefined ? { dcs: cleanDcs(kind, v.dcs) } : {}),
+    // Only sent when the entry uses it, so saving works before migration 0019.
+    ...(APPLY_KINDS.has(kind) && Array.isArray(v.applies) ? { applies: cleanApplies(v.applies) } : {}),
     kind,
     name,
     reqs,

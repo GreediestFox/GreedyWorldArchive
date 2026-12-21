@@ -10,7 +10,7 @@ import { handlingFor } from "@/modules/rules/weapons";
 import { computeSheet, GEAR_KINDS, type Owned } from "@/modules/rules/engine";
 import { newUid, normalizeGear, pieceName, SLOT_LABELS } from "@/modules/rules/gear";
 import Link from "next/link";
-import { ALWAYS_PRESENT, effectText, PLAYER_PICKS, PLAYER_POINTS, RULE_KINDS, type RuleEntry, type RuleKind } from "@/modules/rules/types";
+import { ALWAYS_PRESENT, effectText, gearNeeds, PLAYER_PICKS, PLAYER_POINTS, RULE_KINDS, type RuleEntry, type RuleKind } from "@/modules/rules/types";
 import { saveCharacterRules } from "./rules-actions";
 import type { SheetLayout } from "./templates";
 
@@ -53,7 +53,7 @@ export function CharacterRulesEditor({
   const skills = entries.filter((e) => e.kind === "skill");
   const attributes = entries.filter((e) => e.kind === "attribute");
   // Players add perks and gear; abilities come from perks and skills. The GM may add anything.
-  const kinds = RULE_KINDS.filter((k) => !ALWAYS_PRESENT.has(k.kind) && (isGm || PLAYER_PICKS.has(k.kind)) && entries.some((e) => e.kind === k.kind));
+  const kinds = RULE_KINDS.filter((k) => !ALWAYS_PRESENT.has(k.kind) && k.kind !== "status" && (isGm || PLAYER_PICKS.has(k.kind)) && entries.some((e) => e.kind === k.kind));
   const addKindShown = kinds.some((k) => k.kind === addKind) ? addKind : kinds[0]?.kind;
   const reqText = (m: { ref: string; min: number; have: number }) => `${m.ref} ${fmt(m.min)} (${fmt(m.have)})`;
 
@@ -250,6 +250,11 @@ export function CharacterRulesEditor({
                             {h && !h.ok && (
                               <span className={`mt-0.5 block text-sm ${o.slot ? "text-bad" : "text-muted"}`} data-testid="weapon-too-hard">
                                 {t("Needs {skill} {min} to be held in the hands (has {have}).", { skill: h.skill, min: fmt(h.min), have: fmt(h.skillValue) })}
+                              </span>
+                            )}
+                            {gearNeeds(e, result).length > 0 && (
+                              <span className={`mt-0.5 block text-sm ${o.slot ? "text-bad" : "text-muted"}`} data-testid="gear-needs">
+                                {t("Needs {list} to be equipped.", { list: gearNeeds(e, result).map((m) => t("{ref} {min} (has {have})", { ref: m.ref, min: fmt(m.min), have: fmt(m.have) })).join(", ") })}
                               </span>
                             )}
                           </>

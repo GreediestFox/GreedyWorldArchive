@@ -219,3 +219,39 @@ eq(hitChance(70, 0, hp(ws, 0).bonus), 40, "tile 70 % → 40 %");
 eq(hitChance(40, 0, hp(ws, 0).bonus), 10, "tile 40 % → 10 %");
 ws = computeSheet({}, WS(1) as any, [{ entryId: "pis1", uid: "a", slot: "hand_r" }]);
 eq(hp(ws, 1).bonus, 1, "Pistolen 1: the −30 is replaced (0 + skill 1)");
+
+// --- status effects (status.ts) and gear requirements ---------------------
+import { addStatus, statusLoss, tickStatuses, saveMade, cleanApplies } from "@/modules/rules/status";
+import { gearNeeds } from "@/modules/rules/types";
+const ST = [
+  E({ id: "bleed", kind: "status", name: "Blutung", data: { rounds: 0, hits: "blood", stack: "add" } }),
+  E({ id: "blind", kind: "status", name: "Geblendet", data: { rounds: 2, ap: 1, stack: "refresh" }, effects: [{ id: "x", target: "Treffsicherheit", op: "-", formula: "20" }] }),
+  E({ id: "fire", kind: "status", name: "Brennend", data: { rounds: 3, damage: "1W6", hits: "hp" } }),
+  E({ id: "ts", name: "Treffsicherheit", formula: "30" }),
+  E({ id: "st", kind: "attribute", name: "Stärke", formula: "11" }),
+  E({ id: "mg", kind: "weapon", name: "MG", reqs: [{ id: "r", ref: "Stärke", min: 13 }], data: {} }),
+];
+const stBy = new Map(ST.map((x: any) => [x.id, x]));
+let so: any[] = addStatus([], stBy.get("bleed") as any, { amount: 2 });
+so = addStatus(so, stBy.get("bleed") as any, { amount: 4 });
+eq(so.length, 1, "bleeding twice: one status");
+eq(so[0].amount, 6, "bleeding adds up: 2 + 4");
+eq(so[0].rounds, undefined, "bleeding lasts until treated");
+so = addStatus(so, stBy.get("blind") as any);
+so = addStatus(so, stBy.get("blind") as any, { rounds: 1 });
+eq(so.find((x: any) => x.entryId === "blind")!.rounds, 2, "blinded again for less: the longer stays");
+eq(statusLoss(so, stBy as any).ap, 1, "blinded: one action less");
+eq(computeSheet({}, ST as any, so).get("Treffsicherheit")?.value, 10, "blinded: Treffsicherheit 30 − 20");
+let tk = tickStatuses(so, stBy as any, () => 0);
+eq(tk.damage.blood, 6, "tick: 6 BP into blood loss");
+eq(tk.owned.find((x: any) => x.entryId === "blind")!.rounds, 1, "tick: blinded 2 → 1");
+tk = tickStatuses(tk.owned, stBy as any, () => 0);
+eq(tk.owned.some((x: any) => x.entryId === "blind"), false, "tick: blinded ends");
+eq(tk.owned.some((x: any) => x.entryId === "bleed"), true, "bleeding stays");
+tk = tickStatuses(addStatus([], stBy.get("fire") as any), stBy as any, () => 4);
+eq(tk.damage.hp, 4, "burning: dice rolled into HP");
+eq(saveMade(13, 14, 15), true, "save: 13 + 2 ≥ 15");
+eq(saveMade(12, 11, 15), false, "save: 12 + 0 < 15");
+eq(cleanApplies([{ status: "nope" }, { status: "00000000-0000-0000-0000-000000000000", rounds: "", dc: "" }]).length, 1, "applies: only real status ids");
+const rsGear = computeSheet({}, ST as any, []);
+eq(gearNeeds(stBy.get("mg") as any, rsGear).map((m: any) => `${m.ref} ${m.min} ${m.have}`).join(), "Stärke 13 11", "MG needs Stärke 13 (has 11)");

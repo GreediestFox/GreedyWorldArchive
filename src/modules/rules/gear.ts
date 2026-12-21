@@ -62,6 +62,12 @@ export type Owned = {
   mods?: Partial<Record<ModSlot, FittedMod>>;
   /** Guns with a calibre: the ammunition loaded and the rounds left in the magazine (EP01 ballistics). */
   mag?: Magazine;
+  /** Statuses (status.ts): rounds left; missing = until the GM removes it. */
+  rounds?: number;
+  /** Statuses: damage per round, when it differs from the status's own (bleeding adds up). */
+  amount?: number;
+  /** Statuses: what caused it ("Blendgranate"). */
+  from?: string;
 };
 
 /** What a gun has loaded: an ammunition entry and the rounds left. */

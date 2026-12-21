@@ -13,6 +13,7 @@ import { FIRE_MODE_LABELS, fireModes, jamChance, resolveBullets, type FireMode }
 import { fireBlock } from "./combat";
 import { AMMO_EFFECT_INFO } from "./dcs-fields";
 import type { DcsCharacter } from "./data";
+import { linesOf, SaveRows, StatusChip, sticking } from "./status-ui";
 import {
   ammoProfile, armorLayers, BLEEDING, catalog, COVER, coverageOf, critEffect, diceStats, fmt, hitChance, hpBand, NO_MODS, parseDice, resolveHit, zoneAt,
   rollDice, rollDie, SEVERITIES, weaponProfile, ZONE_INFO, ZONES, zoneForRoll,
@@ -91,12 +92,15 @@ export function HitCalculator({
   entries,
   characters,
   initialTarget,
+  statuses = [],
 }: {
   campaignId: string;
   settings: DcsSettings;
   entries: RuleEntry[];
   characters: DcsCharacter[];
   initialTarget: string | null;
+  /** The campaign's status effects (for what weapons and ammunition cause). */
+  statuses?: RuleEntry[];
 }) {
   const t = useT();
   const uid = useId();
@@ -226,6 +230,7 @@ export function HitCalculator({
   const [injEffect, setInjEffect] = useState("");
 
   const [msg, setMsg] = useState<{ ok?: boolean; error?: string } | null>(null);
+  const [statusRolls, setStatusRolls] = useState<Record<string, string>>({});
   const [saving, startSaving] = useTransition();
 
   const distNum = distance === "" ? null : Number(distance.replace(",", "."));
@@ -348,6 +353,9 @@ export function HitCalculator({
     if (fx.includes("bleeding")) setInjBleed(({ Minor: 2, Moderate: 4, Severe: 6, Critical: 6 } as Record<string, number>)[sev] ?? 2);
   }
 
+  // Status effects the weapon and its ammunition cause, with the target's saves.
+  const statusLines = [...linesOf(weapon, statuses), ...linesOf(ammoEntry, statuses)].map((l) => ({ ...l, roll: statusRolls[l.apply.id] ?? "" }));
+
   function apply() {
     if (!result || !zone) return;
     const who = ch?.name ?? (manualName.trim() || t("Someone else"));
@@ -370,7 +378,8 @@ export function HitCalculator({
         zone,
         wear: result.wear.map((w) => ({ itemId: w.itemId, layerId: w.layerId, loss: w.loss })),
         injury: ch && addInjury ? { zone, type: injType, severity: injSev, bleed: injBleed, effect: injEffect, status: "active", note: `${result.final} ${t("damage")}, ${weapon?.name ?? ""}`.trim() } : null,
-        summary,
+        statuses: ch ? sticking(statusLines, ch, [weapon?.name, ammoEntry?.name].filter(Boolean).join(" · ")) : [],
+        summary: `${summary}${ch && statusLines.length ? ` · ${t("Status effects")}: ${sticking(statusLines, ch, "").map((x) => statuses.find((e) => e.id === x.entryId)?.name).join(", ") || "—"}` : ""}`,
         detail: {
           zone, raw: result.raw, final: result.final, hpBefore, hpAfter: result.hpAfter, weapon: weapon?.name ?? null,
           d20: useAttack && !byRange ? Number(d20) || null : null, d100: Number(d100) || null, critical: !byRange && nat20,
@@ -384,7 +393,7 @@ export function HitCalculator({
       if (res.error) return setMsg({ error: res.error });
       setMsg({ ok: true });
       if (spendNow) setSpent(true);
-      setD100(""); setZonePick(""); setRaw(""); setRolls([]); setCovRolls({}); setCritRoll(""); setAddInjury(false); setUseCrit(false); setIgnite(""); setReflexRoll("");
+      setD100(""); setZonePick(""); setRaw(""); setRolls([]); setCovRolls({}); setCritRoll(""); setAddInjury(false); setUseCrit(false); setIgnite(""); setReflexRoll(""); setStatusRolls({});
       // A burst: the next hit, against the armour as this hit left it.
       if (hitNo + 1 < hitsCount) setHitNo(hitNo + 1);
       else resetAttack();
@@ -453,6 +462,11 @@ export function HitCalculator({
               <p className="text-muted">
                 {ch.armor.length ? t("Armour: {list}", { list: ch.armor.map((a) => a.name + (ch.state.armor[a.id]?.equipped === false ? ` (${t("not worn")})` : "")).join(", ") }) : t("No armour on the sheet.")}
               </p>
+              {ch.statuses.length > 0 && (
+                <div className="flex flex-wrap gap-1.5" data-testid="target-statuses">
+                  {ch.statuses.map((x) => <StatusChip key={x.entryId} s={x} />)}
+                </div>
+              )}
               <Link className="text-accent hover:underline" href={`/campaigns/${campaignId}/damage/${ch.id}`}>{t("Body & armour of {name} →", { name: ch.name })}</Link>
             </div>
           ) : (
@@ -486,6 +500,11 @@ export function HitCalculator({
               <option value="">{t("Someone else (NPC, creature)")}</option>
               {characters.filter((c) => c.id !== target).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
+            {attacker && attacker.statuses.length > 0 && (
+              <div className="mt-1 flex flex-wrap gap-1.5" data-testid="attacker-statuses">
+                {attacker.statuses.map((x) => <StatusChip key={x.entryId} s={x} />)}
+              </div>
+            )}
           </div>
           <select aria-label={t("Weapon")} className="input" value={weaponId} onChange={(e) => pickWeapon(e.target.value)} data-testid="hit-weapon">
             {attacker && attacker.weapons.length > 0 && (
@@ -877,6 +896,13 @@ export function HitCalculator({
                   {fx.includes("payload") && <p>{t("Special payload")}: {aprof?.payload || "—"}</p>}
                 </div>
               )}
+              {ch && statusLines.length > 0 && (
+                <div className="mt-2 space-y-1 border border-crimson/40 p-3" data-testid="hit-status-effects">
+                  <p className="font-bold">{t("Status effects")}</p>
+                  <SaveRows lines={statusLines} target={ch} onRoll={(i, roll) => setStatusRolls({ ...statusRolls, [statusLines[i]!.apply.id]: roll })} />
+                  <p className="text-[0.85rem] text-muted">{t("Put on with the hit. A save that isn't rolled counts as made.")}</p>
+                </div>
+              )}
               <p className="text-[0.85rem] text-muted">{t("These are prompts for the GM, not a diagnosis: the GM decides the actual injury.")}</p>
             </div>
 
@@ -912,7 +938,7 @@ export function HitCalculator({
                 {hitsCount > 1 ? ` (${hitNo + 1}/${hitsCount})` : ""}
               </button>
               {fromMag && !spent && <p className="text-sm text-muted" data-testid="spend-note">{t("Takes {n} rounds out of the magazine.", { n: rounds })}</p>}
-              {ch && <p className="text-sm text-muted">{t("Lowers HP and armour condition, adds the injury and logs every step.")}</p>}
+              {ch && <p className="text-sm text-muted">{t("Lowers HP and armour condition, adds the injury and logs every step.")}{injBleed > 0 && addInjury ? ` ${t("The wound's bleeding goes into the status Blutung.")}` : ""}</p>}
             </div>
           </section>
         )}

@@ -8,6 +8,7 @@ import { DCS_KINDS } from "@/modules/rules/types";
 import { loadDcs } from "../data";
 import { BattlePanel } from "../battle-panel";
 import { HitCalculator } from "../hit-calculator";
+import { ApplyStatusPanel } from "../status-ui";
 
 export const metadata: Metadata = { title: "Register a hit · Greedy World Archive" };
 
@@ -29,7 +30,8 @@ async function Hit({ params, searchParams }: PageProps<"/campaigns/[id]/damage/h
       </section>
       {missing && <p className="border border-crimson/60 p-3 text-bad">{t("The database update 0015 has not been run yet.")}</p>}
       {!missing && <BattlePanel campaignId={id} settings={settings} characters={characters} entries={entries} />}
-      <HitCalculator campaignId={id} settings={settings} entries={entries.filter((e) => DCS_KINDS.has(e.kind))} characters={characters} initialTarget={target} />
+      <HitCalculator campaignId={id} settings={settings} entries={entries.filter((e) => DCS_KINDS.has(e.kind))} statuses={entries.filter((e) => e.kind === "status")} characters={characters} initialTarget={target} />
+      {!missing && <ApplyStatusPanel campaignId={id} characters={characters} entries={entries} />}
     </div>
   );
 }

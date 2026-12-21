@@ -17,7 +17,7 @@ import {
   newUid, normalizeGear, pieceEffects, pieceName, pieceWeight, placeOf, SLOT_LABELS, slotsFor, twoHanded,
   type EquipSlot, type Owned,
 } from "@/modules/rules/gear";
-import { CHOICE_LABELS, effectText, RULE_KINDS, type RuleEntry } from "@/modules/rules/types";
+import { CHOICE_LABELS, effectText, gearNeeds, RULE_KINDS, type RuleEntry } from "@/modules/rules/types";
 import { handlingFor } from "@/modules/rules/weapons";
 import { isBallistic, magazineSize } from "@/modules/rules/ammo";
 import { factionOf, seenAs } from "@/modules/rules/factions";
@@ -265,9 +265,10 @@ export function Inventory({
               <ul className="space-y-1">
                 {fit.map((o) => {
                   const e = byId.get(o.entryId)!;
+                  const miss = gearNeeds(e, result);
                   return (
                     <li key={o.uid}>
-                      <button type="button" className="flex w-full items-center gap-2 border border-transparent p-1 text-left hover:border-crimson" onClick={() => equip(o.uid!, open.slot)} data-testid="equip-choice">
+                      <button type="button" className="flex w-full items-center gap-2 border border-transparent p-1 text-left hover:border-crimson disabled:opacity-50" onClick={() => equip(o.uid!, open.slot)} disabled={miss.length > 0 && !isGm} title={miss.length ? t("Needs {list}", { list: miss.map((m) => `${m.ref} ${m.min}`).join(", ") }) : undefined} data-testid="equip-choice">
                         <ItemTile name={pieceName(o, e)} faction={flagOf(e)} icon={iconOf(e)} pct={pctOf(o)} size="size-10" />
                         <span className="font-head">{pieceName(o, e)}</span>
                       </button>
@@ -286,6 +287,7 @@ export function Inventory({
         const d = durabilityOf(o, e);
         const fx = [...e.effects.map((x) => ({ effect: x, from: e.name })), ...pieceEffects(o, byId)];
         const h = e.kind === "weapon" ? handlingFor(e, result, true, { o, byId }) : null;
+        const miss = gearNeeds(e, result);
         const kindTitle = RULE_KINDS.find((k) => k.kind === e.kind)?.title ?? e.kind;
         const slotWord = e.kind === "weapon" ? CHOICE_LABELS[twoHanded(e) ? "2" : "1"] : e.data?.slot ? CHOICE_LABELS[String(e.data.slot)] : "";
         return (
@@ -321,12 +323,17 @@ export function Inventory({
               </p>
             )}
             {h && !h.ok && <p className="text-sm text-bad">{t("Needs {skill} {min} to be held in the hands (has {have}).", { skill: h.skill, min: fmt(h.min), have: fmt(h.skillValue) })}</p>}
+            {miss.length > 0 && (
+              <p className={`text-sm ${o.slot ? "text-bad" : "text-muted"}`} data-testid="piece-needs">
+                {t("Needs {list} to be equipped.", { list: miss.map((m) => t("{ref} {min} (has {have})", { ref: m.ref, min: fmt(m.min), have: fmt(m.have) })).join(", ") })}
+              </p>
+            )}
             {canEdit && (
               <div className="flex flex-wrap gap-2 border-t border-line/10 pt-3">
                 {o.slot ? (
                   <button type="button" className="btn-ghost" onClick={() => unequip(o.uid!)} data-testid="act-unequip">{t("Unequip")}</button>
                 ) : slotsFor(e).length > 0 ? (
-                  <button type="button" className="btn-ghost" onClick={() => equip(o.uid!)} disabled={!!h && !h.ok && !isGm} data-testid="act-equip">{t("Equip")}</button>
+                  <button type="button" className="btn-ghost" onClick={() => equip(o.uid!)} disabled={((!!h && !h.ok) || miss.length > 0) && !isGm} data-testid="act-equip">{t("Equip")}</button>
                 ) : null}
                 {e.kind === "item" && !isModEntry(e) && (
                   <button type="button" className="btn-ghost" onClick={() => use(o.uid!)} data-testid="act-use">{t("Use")}</button>

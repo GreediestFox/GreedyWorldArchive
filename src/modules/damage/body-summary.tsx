@@ -1,5 +1,6 @@
 import { getT } from "@/i18n/server";
 import type { DcsCharacter } from "./data";
+import { StatusChip } from "./status-ui";
 import { bleedRate, hpBand, INFECTION, trackStage, ZONE_INFO, ZONES, type ArmorDcs, type Zone } from "./dcs";
 
 /** Lowest condition of an armour item over the zones it covers. */
@@ -44,6 +45,11 @@ export async function BodySummary({ c, compact = false }: { c: DcsCharacter; com
           </div>
           <div className="h-2 border border-line/20 bg-panel-2"><div className="h-full bg-accent" style={{ width: `${Math.min(100, (c.mind / Math.max(1, c.mindMax)) * 100)}%` }} /></div>
         </>
+      )}
+      {c.statuses.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" data-testid="summary-statuses">
+          {c.statuses.map((s) => <StatusChip key={s.entryId} s={s} />)}
+        </div>
       )}
       {tracks.length > 0 && <p>{tracks.join(" · ")}</p>}
       {c.armor.length > 0 && (
