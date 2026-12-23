@@ -18,7 +18,8 @@ import {
 } from "@/modules/rules/gear";
 import { CHOICE_LABELS, effectText, newId, RULE_KINDS, type RuleEffect, type RuleEntry } from "@/modules/rules/types";
 import { handlingFor } from "@/modules/rules/weapons";
-import { ammoFits, ammoInPack, calibers, isBallistic, magazineSize, reload, spend, unload } from "@/modules/rules/ammo";
+import { ammoFits, ammoInPack, calibers, gunCondition, isBallistic, magazineSize, reload, spend, unload } from "@/modules/rules/ammo";
+import { ConditionLine } from "@/modules/rules/condition-ui";
 import { DurabilityBar, Glyph, ItemTile } from "./gear-ui";
 import { Dialog } from "./inventory";
 import { saveCharacterRules } from "./rules-actions";
@@ -135,6 +136,7 @@ export function PieceEditor({
   }
 
   const d = durabilityOf(piece, e);
+  const cond = gunCondition(piece, e);
   const isWeapon = e.kind === "weapon";
   const h = isWeapon ? handlingFor(e, result, true, { o: piece, byId }) : null;
   const bare = isWeapon ? handlingFor(e, result, true, { o: { ...piece, mods: {}, fx: [] }, byId }) : null;
@@ -202,6 +204,7 @@ export function PieceEditor({
             <div className="mt-2 max-w-xs">
               <p className="text-sm">{t("Durability")} <span data-no-i18n>{fmt(d.now)} / {fmt(d.max)} ({d.pct} %)</span></p>
               <DurabilityBar pct={d.pct} className="h-2.5" />
+              {cond && <ConditionLine c={cond} />}
             </div>
           )}
         </div>
@@ -260,7 +263,7 @@ export function PieceEditor({
             </div>
             <div>
               <label className="label" htmlFor={`${id}-dur`}>{t("Durability now")}</label>
-              <input id={`${id}-dur`} className="input" inputMode="decimal" placeholder={d ? fmt(d.max) : "—"} value={draft.dur} onChange={(ev) => setDraft({ ...draft, dur: ev.target.value })} />
+              <input id={`${id}-dur`} className="input" inputMode="decimal" placeholder={d ? fmt(d.cap) : "—"} value={draft.dur} onChange={(ev) => setDraft({ ...draft, dur: ev.target.value })} />
             </div>
             <div>
               <label className="label" htmlFor={`${id}-max`}>{t("Durability max")}</label>

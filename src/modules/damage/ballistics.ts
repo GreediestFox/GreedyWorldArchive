@@ -5,6 +5,7 @@
 
 import { refKey } from "@/lib/formula";
 import { calibers, magazineSize } from "@/modules/rules/ammo";
+import { conditionOf } from "@/modules/rules/condition";
 import {
   ammoProfile, armorLayers, coverageOf, hitChance, NO_MODS, parseDice, resolveHit, rollDice, rollDie, weaponProfile, zoneAt, zoneForRoll,
   type DcsCatalog, type DcsSettings, type FireFlags, type ItemIn, type WeaponDcs,
@@ -72,13 +73,14 @@ export const reliabilityOf = (e: EntryLike | null | undefined) => {
 };
 
 /**
- * Jam chance in %: 100 − reliability, plus 1 % for every 10 % of condition
- * the piece has lost (a gun at 60 % adds 4 %). Only guns (with a calibre).
+ * Jam chance in %: that of the gun's condition step (durability in percent).
+ * A gun without durability (null) keeps the older rule, 100 − reliability.
+ * Only guns (with a calibre).
  */
 export function jamChance(e: EntryLike | null | undefined, conditionPct: number | null): number {
   if (!e || !calibers(e).length) return 0;
-  const wear = conditionPct === null ? 0 : Math.round(Math.max(0, 100 - conditionPct) / 10);
-  return Math.min(100, Math.max(0, 100 - reliabilityOf(e) + wear));
+  if (conditionPct !== null) return conditionOf(conditionPct).jam;
+  return Math.min(100, Math.max(0, 100 - reliabilityOf(e)));
 }
 
 export type Bullet = {

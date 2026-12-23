@@ -1,4 +1,5 @@
 import { getT } from "@/i18n/server";
+import { ConditionTable } from "@/modules/rules/condition-ui";
 import {
   BLEEDING, CONDITION_CURVE, COVER, CRIT_TABLE, DEFAULT_SETTINGS, fmt, HP_BANDS, INJURY_GRADES, IP_SEVERITY, MOD_NAMES, NO_MODS,
   resolveHit, TRACKS, ZONE_DE, ZONE_INFO, ZONES, type DcsSettings,
@@ -230,6 +231,12 @@ export async function FormulaSheet({ settings }: { settings: DcsSettings }) {
           <F>{"W = ceil(A × I × (1 + P) / DUR)"}</F>
           <p className="text-sm">{t("Impact factors: Slashing 0.5, Piercing 0.7, Bludgeoning 1.2, Ballistic 0.8, Explosive 1.5, Thermal 0.6, Energy 0.8, Chemical 0.5. Durability: Fabric 40, Leather 60, Chainmail 80, Ceramic 100, Steel 120, Composite 140, High-performance alloy 180.")}</p>
           <p className="text-sm">{t("Only armour that covered and absorbed the hit loses condition, only in the zone that was hit. Over several layers the loss is shared by how much each layer absorbed.")}</p>
+        </section>
+
+        <section className="space-y-3">
+          <h2 id="gun-condition" className="section-title">{t("Condition of guns")}</h2>
+          <ConditionTable />
+          <p className="text-sm">{t("Every 10 rounds fired cost a gun {n} % durability. In a battle a jam costs 1 action.", { n: settings.gunWear })}</p>
         </section>
 
         <section className="space-y-3">

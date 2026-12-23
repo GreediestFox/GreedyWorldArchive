@@ -4,6 +4,7 @@
 
 import { refKey } from "@/lib/formula";
 import { evalFormula, parseFormula } from "@/lib/formula";
+import { gunCondition } from "./ammo";
 import type { GearBonus } from "./engine";
 import { isWeaponLocal, pieceEffects, type Owned } from "./gear";
 import type { RuleEntry } from "./types";
@@ -28,8 +29,10 @@ export type Handling = {
   skillValue: number;
   /** [Treffsicherheit] on the sheet (0 when it has none). */
   accuracy: number;
-  /** accuracy + skillValue: the Accuracy for the attack roll. */
+  /** accuracy + skillValue (+ condition): the Accuracy for the attack roll. */
   bonus: number;
+  /** Guns: what the condition of this piece adds or takes (already in bonus; 0 when the piece isn't given). */
+  condition: number;
   /** Minimum skill to wield it (0 = none). */
   min: number;
   ok: boolean;
@@ -72,7 +75,7 @@ export function weaponHandling(e: WeaponLike, get: Get, bonuses: GearBonus[] = [
     ? [...acc.map((b) => ({ ...b, kind: "accuracy" as const })), ...sk.map((b) => ({ ...b, kind: "skill" as const })), ...dmg.map((b) => ({ ...b, kind: "damage" as const }))]
     : [];
   return {
-    skill, skillValue, accuracy, bonus: accuracy + skillValue, min, ok: !min || skillWith >= min,
+    skill, skillValue, accuracy, bonus: accuracy + skillValue, condition: 0, min, ok: !min || skillWith >= min,
     tagged, damage: equipped ? applyAll(0, dmg) : 0,
   };
 }
@@ -98,11 +101,13 @@ export function pieceBonuses(e: WeaponLike, piece: Owned | undefined, byId: Map<
 
 /**
  * A weapon's handling for a character, with the tag bonuses of their perks
- * and (piece given) the bonuses of that piece's mods.
+ * and (piece given) the bonuses of that piece's mods and its condition.
  */
-export function handlingFor(e: Pick<RuleEntry, "id" | "data" | "tags">, r: R, owned = true, piece?: { o: Owned; byId: Map<string, Pick<RuleEntry, "id" | "effects" | "name">> }): Handling {
+export function handlingFor(e: Pick<RuleEntry, "id" | "kind" | "data" | "tags" | "dcs">, r: R, owned = true, piece?: { o: Owned; byId: Map<string, Pick<RuleEntry, "id" | "effects" | "name">> }): Handling {
   const get = (n: string) => r.get(n)?.value;
   const own = piece ? pieceBonuses(e, piece.o, piece.byId, get) : [];
   const steps = r.skillBonuses?.(weaponSkill(e)) ?? [];
-  return weaponHandling(e, get, [...r.gearBonuses(e), ...steps, ...own], owned ? (piece ? !!piece.o.slot || r.equipped(e.id) : r.equipped(e.id)) : true);
+  const h = weaponHandling(e, get, [...r.gearBonuses(e), ...steps, ...own], owned ? (piece ? !!piece.o.slot || r.equipped(e.id) : r.equipped(e.id)) : true);
+  const condition = piece ? gunCondition(piece.o, e)?.accuracy ?? 0 : 0;
+  return { ...h, condition, bonus: h.bonus + condition };
 }

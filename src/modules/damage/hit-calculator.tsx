@@ -11,6 +11,8 @@ import { ammoFits, isBallistic, magazineSize } from "@/modules/rules/ammo";
 import { damageFactors, hitPenalty, isPointBlank, RANGE_COVER, reflexMod, reflexSave, zoneEffect, type CoverKey } from "./tactics";
 import { FIRE_MODE_LABELS, fireModes, jamChance, resolveBullets, type FireMode } from "./ballistics";
 import { fireBlock } from "./combat";
+import { conditionAccuracy, conditionOf } from "@/modules/rules/condition";
+import { durabilityOf } from "@/modules/rules/gear";
 import { AMMO_EFFECT_INFO } from "./dcs-fields";
 import type { DcsCharacter } from "./data";
 import { linesOf, SaveRows, StatusChip, sticking } from "./status-ui";
@@ -160,7 +162,8 @@ export function HitCalculator({
     const h = handlingFor(who, wid);
     // The weapon's own Accuracy (rules entry) counts too: % points by range, points on the d20.
     const own = Number(((cat.weapons.find((w) => w.id === wid)?.dcs ?? {}) as WeaponDcs).accuracy) || 0;
-    const b = (h?.bonus ?? 0) + own;
+    // The condition is added on its own below: it changes while a gun is fired.
+    const b = (h ? h.bonus - h.condition : 0) + own;
     if (h || own) { setAccuracy(String(b)); setChanceBonus(String(b)); }
   }
   function pickAttacker(id: string) {
@@ -196,7 +199,11 @@ export function HitCalculator({
     ? fireBlock({ battle, ap: turn?.ap ?? 0, gun: { n: magLeft, cap, bolt: !!mode.bolt, cycle: !!gunInfo && !!turn?.cycle.includes(gunInfo.uid) }, rounds, needsFull: !!mode.full })
     : battle && (turn?.ap ?? 0) <= 0 ? "no-ap" : null;
   const noAmmo = gun && (!ammoEntry || magLeft < rounds || block === "reload" || block === "full");
-  const jamPct = gun && settings.jam ? jamChance(weapon, gunInfo?.cond ?? null) : 0;
+  // The gun's condition: the attacker's own piece, else (an NPC's gun) the best this gun is found in.
+  const condPct = !gun ? null : gunInfo ? gunInfo.cond : durabilityOf({}, weapon!)?.pct ?? null;
+  const cond = condPct === null ? null : conditionOf(condPct);
+  const condAcc = cond?.accuracy ?? 0;
+  const jamPct = gun && settings.jam ? jamChance(weapon, condPct) : 0;
   const [jamRoll, setJamRoll] = useState("");
   const jammed = jamPct > 0 && jamRoll !== "" && Number(jamRoll) <= jamPct;
   const [extraRolls, setExtraRolls] = useState<string[]>([]);
@@ -264,7 +271,7 @@ export function HitCalculator({
   const aimPts = byRange ? 0 : Math.round(((aimed ? settings.aim : 0) + modePenalty) / 5);
   const baseEvade = ch?.evade != null ? ch.evade : 10 + (Number(agility) || 0) + armorEvade;
   const effEvade = baseEvade + coverEvade + (Number(evadeExtra) || 0);
-  const accEff = (Number(accuracy) || 0) - aimPts;
+  const accEff = (Number(accuracy) || 0) + condAcc - aimPts;
   const attackTotal = (Number(d20) || 0) + accEff;
   const nat20 = Number(d20) === 20;
   const nat1 = Number(d20) === 1;
@@ -276,7 +283,7 @@ export function HitCalculator({
   const outOfRange = rangeZones.length > 0 && dist !== null && !inZone;
   const zoneChance = rangeZones.length ? (inZone?.zone.chance ?? 0) : Number(zoneManual) || 0;
   const dodgeTotal = Math.min(100, Math.max(0, (Number(dodge) || 0) + coverEvade * 5 + (Number(evadeExtra) || 0)));
-  const bonusEff = (Number(chanceBonus) || 0) - tac.total - modePenalty;
+  const bonusEff = (Number(chanceBonus) || 0) + condAcc - tac.total - modePenalty;
   const chance = hitChance(zoneChance, dodgeTotal, bonusEff);
   const rangeReady = rangeZones.length ? dist !== null : true;
   // One roll per bullet: the first is the old attack roll, the rest follow with recoil.
@@ -408,6 +415,7 @@ export function HitCalculator({
       attack: attackId, fireMode: mode.mode, rounds, hits: hitsCount,
       ammo: ammoEntry ? { name: ammoEntry.name, dice: aprof?.dice, type: parts.map((p) => p.name).join(" + "), pen: Math.round(pen * 1000) / 10, penFlat, effects: fx, counted: fromMag } : null,
       bullets: shots.bullets.map((b) => ({ roll: b.roll, chance: b.chance, hit: b.hit })),
+      ...(cond ? { condition: { pct: condPct, key: cond.key, accuracy: condAcc } } : {}),
       ...(jamPct ? { jam: { chance: jamPct, roll: Number(jamRoll) || null, jammed } } : {}),
     };
   }
@@ -435,6 +443,7 @@ export function HitCalculator({
         targetName: who,
         summary: `${who}: ${weapon?.name ?? "?"}${ammoEntry ? ` · ${ammoEntry.name}` : ""} · ${why}${n ? ` · ${t("{n} rounds", { n })}` : ""}`,
         detail: { weapon: weapon?.name ?? null, ...ballisticDetail(), miss: true },
+        jammedId: jammed && battle ? attacker!.id : null,
         spend: fromMag && !spent && n && attacker && gunInfo ? { characterId: attacker.id, uid: gunInfo.uid, n, ...(battle ? { turn: { bolt: !!mode.bolt } } : {}) } : null,
       });
       if (res.error) return setMsg({ error: res.error });
@@ -520,7 +529,7 @@ export function HitCalculator({
           {attacker && handling && (
             <p className="text-sm" data-testid="hit-handling">
               {t("Accuracy for {name}", { name: attacker.name })}: <b className="text-accent">{handling.bonus >= 0 ? "+" : "−"}{fmt(Math.abs(handling.bonus))}</b>
-              <span className="text-muted" data-no-i18n> = {t("Accuracy")} {fmt(handling.accuracy)}{handling.skill ? ` + ${handling.skill} ${fmt(handling.skillValue)}` : ""}</span>
+              <span className="text-muted" data-no-i18n> = {t("Accuracy")} {fmt(handling.accuracy)}{handling.skill ? ` + ${handling.skill} ${fmt(handling.skillValue)}` : ""}{handling.condition ? ` ${handling.condition > 0 ? "+" : "−"} ${t("Condition")} ${Math.abs(handling.condition)}` : ""}</span>
               {handling.tagged.length > 0 && (
                 <span className="block text-good" data-testid="hit-tag-bonus" data-no-i18n>
                   {handling.tagged.map((b) => `🏷 ${b.label}: ${b.op === "-" ? "−" : b.op}${fmt(b.amount)} ${b.target} (${b.tag})`).join(" · ")}
@@ -636,6 +645,11 @@ export function HitCalculator({
                   )}
                 </div>
               )}
+              {cond && (
+                <p className="text-sm" data-testid="hit-condition">
+                  {t("Condition")}: <b className={condAcc < 0 ? "text-bad" : "text-accent"}>{t(cond.label)}</b> <span className="text-muted" data-no-i18n>({condPct} %) · {t("Accuracy")} {conditionAccuracy(cond)} · {t("Jam chance")} {jamPct} %</span>
+                </p>
+              )}
               {jamPct > 0 && (
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
                   <RollInput id={`${uid}-jam`} label={t("Jam check d100 (jams at {n} or less)", { n: jamPct })} value={jamRoll} onChange={setJamRoll} onRoll={() => setJamRoll(String(rollDie(100)))} sides="d100" testId="hit-jam" />
@@ -691,9 +705,9 @@ export function HitCalculator({
                   <p className="text-bad">{t("Out of range: the weapon reaches {n} tiles.", { n: fmt(rangeZones.at(-1)!.to) })}</p>
                 ) : (
                   <>
-                    {(tac.cover > 0 || tac.aim > 0 || modePenalty > 0 || (flanked && rCover !== "none")) && (
+                    {(condAcc !== 0 || tac.cover > 0 || tac.aim > 0 || modePenalty > 0 || (flanked && rCover !== "none")) && (
                       <p className="font-mono" data-no-i18n data-testid="hit-tactics">
-                        {[tac.cover ? `${t("Cover")} −${tac.cover}` : "", flanked && rCover !== "none" ? `${t("Flanked")}: ${t("Cover")} 0` : "", tac.aim ? `${t("Aimed shot")} −${tac.aim}` : "", modePenalty ? `${t(FIRE_MODE_LABELS[mode.mode])} −${modePenalty}` : ""].filter(Boolean).join(" · ")}
+                        {[cond && condAcc ? `${t(cond.label)} ${conditionAccuracy(cond)}` : "", tac.cover ? `${t("Cover")} −${tac.cover}` : "", flanked && rCover !== "none" ? `${t("Flanked")}: ${t("Cover")} 0` : "", tac.aim ? `${t("Aimed shot")} −${tac.aim}` : "", modePenalty ? `${t(FIRE_MODE_LABELS[mode.mode])} −${modePenalty}` : ""].filter(Boolean).join(" · ")}
                       </p>
                     )}
                     <p className="font-mono" data-no-i18n>{t("Dodge")} = {Number(dodge) || 0}{Number(evadeExtra) ? ` ${Number(evadeExtra) > 0 ? "+" : "−"} ${Math.abs(Number(evadeExtra))}` : ""} = {fmt(dodgeTotal)} %</p>
@@ -830,7 +844,7 @@ export function HitCalculator({
           {!result && gun && hitNo === 0 && (jammed || suppress || (useAttack && attackRolled && hitsCount === 0 && !noAmmo)) && (
             <div className="flex flex-wrap items-center gap-3">
               <button type="button" className="btn" onClick={recordNoHit} disabled={saving} data-testid="record-shots">
-                {saving ? t("Saving…") : fromMag && !jammed ? t("Record it (−{n} rounds)", { n: rounds }) : t("Record it in the hit log")}
+                {saving ? t("Saving…") : fromMag && !jammed ? t("Record it (−{n} rounds)", { n: rounds }) : jammed && battle ? t("Record the jam (−1 action)") : t("Record it in the hit log")}
               </button>
             </div>
           )}

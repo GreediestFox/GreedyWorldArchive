@@ -19,7 +19,8 @@ import {
 } from "@/modules/rules/gear";
 import { CHOICE_LABELS, effectText, gearNeeds, RULE_KINDS, type RuleEntry } from "@/modules/rules/types";
 import { handlingFor } from "@/modules/rules/weapons";
-import { isBallistic, magazineSize } from "@/modules/rules/ammo";
+import { ConditionLine } from "@/modules/rules/condition-ui";
+import { gunCondition, isBallistic, magazineSize } from "@/modules/rules/ammo";
 import { factionOf, seenAs } from "@/modules/rules/factions";
 import { FactionSymbol, Glyph, ItemTile, SeenAs, StatusIcons, WeightBar, type FactionMark } from "./gear-ui";
 import { giveGear, saveCharacterRules } from "./rules-actions";
@@ -302,6 +303,7 @@ export function Inventory({
                   <dt className="text-muted">{t("Weight")}</dt><dd data-no-i18n>{fmt(pieceWeight(o, byId))} kg</dd>
                   {flagOf(e) && <><dt className="text-muted">{t("Faction")}</dt><dd className="flex items-center gap-1.5" data-testid="piece-faction"><FactionSymbol mark={flagOf(e)!} className="size-5" /><span data-no-i18n>{flagOf(e)!.name}</span></dd></>}
                   {d && <><dt className="text-muted">{t("Durability")}</dt><dd data-no-i18n>{fmt(d.now)} / {fmt(d.max)} ({d.pct} %)</dd></>}
+                  {gunCondition(o, e) && <><dt className="text-muted">{t("Condition")}</dt><dd><ConditionLine c={gunCondition(o, e)!} /></dd></>}
                   {isBallistic(e) && <><dt className="text-muted">{t("Magazine")}</dt><dd data-no-i18n data-testid="piece-magazine">{o.mag ? `${byId.get(o.mag.entryId)?.name ?? "?"} · ${o.mag.n}${magazineSize(e) ? ` / ${magazineSize(e)}` : ""}` : t("empty")}</dd></>}
                   {e.kind === "ammo" && e.data?.caliber && <><dt className="text-muted">{t("Calibre")}</dt><dd data-no-i18n>{String(e.data.caliber)}</dd></>}
                   {e.data?.damage && !isBallistic(e) && <><dt className="text-muted">{t("Damage")}</dt><dd data-no-i18n>{String(e.data.damage)}{h && h.damage ? ` ${h.damage > 0 ? "+" : "−"}${fmt(Math.abs(h.damage))}` : ""}</dd></>}

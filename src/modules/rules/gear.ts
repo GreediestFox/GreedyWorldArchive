@@ -6,6 +6,7 @@
 // Pure; runs on the server and in the browser.
 
 import { refKey } from "@/lib/formula";
+import { bestCondition } from "./condition";
 import type { RuleEffect, RuleEntry } from "./types";
 
 /**
@@ -78,7 +79,7 @@ export const GEAR_KINDS = new Set(["weapon", "armor", "item", "ammo"]);
 export const GEAR_PLACES: GearPlace[] = ["worn", "hands", "pack"];
 export const defaultPlace = (kind: string): GearPlace => (kind === "armor" ? "worn" : kind === "weapon" ? "hands" : "pack");
 
-type E = Pick<RuleEntry, "id" | "kind" | "data">;
+type E = Pick<RuleEntry, "id" | "data"> & { kind: string; dcs?: unknown };
 
 export function newUid(): string {
   return Math.random().toString(36).slice(2, 10);
@@ -156,12 +157,19 @@ export function normalizeGear(owned: Owned[], entries: E[]): Owned[] {
   return out;
 }
 
-/** The piece's durability: now, maximum and percent (null when it has none). */
-export function durabilityOf(o: Pick<Owned, "dur" | "durMax">, e: E | undefined): { now: number; max: number; pct: number } | null {
-  const max = o.durMax !== undefined ? num(o.durMax) : num(e?.data?.durability);
+/**
+ * The piece's durability: now, maximum and percent (null when it has none).
+ * A gun whose rules entry says in what condition it can be found at best
+ * starts at the top of that step and can't be repaired beyond it (cap);
+ * without a durability number it counts out of 100.
+ */
+export function durabilityOf(o: Pick<Owned, "dur" | "durMax">, e: E | undefined): { now: number; max: number; pct: number; cap: number } | null {
+  const best = e?.kind === "weapon" && String(e.data?.caliber ?? "").trim() ? bestCondition(e.dcs) : null;
+  const max = (o.durMax !== undefined ? num(o.durMax) : num(e?.data?.durability)) || (best ? 100 : 0);
   if (!(max > 0)) return null;
-  const now = Math.max(0, Math.min(max, o.dur === undefined ? max : num(o.dur)));
-  return { now, max, pct: Math.round((now / max) * 100) };
+  const cap = best ? Math.round(max * best.top) / 100 : max;
+  const now = Math.max(0, Math.min(cap, o.dur === undefined ? cap : num(o.dur)));
+  return { now, max, pct: Math.round((now / max) * 100), cap };
 }
 
 /** Colour step of a durability bar: 100–80 green, 80–60 yellow, 60–40 orange, 40–0 red. */

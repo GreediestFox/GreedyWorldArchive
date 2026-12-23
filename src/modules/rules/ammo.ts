@@ -5,10 +5,11 @@
 // save check and the hit calculator.
 
 import { refKey } from "@/lib/formula";
-import { newUid, type Magazine, type Owned } from "./gear";
+import { conditionOf, type Condition } from "./condition";
+import { durabilityOf, newUid, type Magazine, type Owned } from "./gear";
 import type { RuleEntry } from "./types";
 
-type E = Pick<RuleEntry, "id" | "data"> & { kind: string };
+type E = Pick<RuleEntry, "id" | "data"> & { kind: string; dcs?: unknown };
 
 const num = (v: unknown) => {
   const n = Number(String(v ?? "").replace(",", "."));
@@ -25,6 +26,13 @@ export function calibers(e: Pick<RuleEntry, "data"> | undefined): string[] {
 
 /** A ballistic weapon: a weapon with a calibre. Its damage comes from the loaded ammunition. */
 export const isBallistic = (e: E | undefined) => e?.kind === "weapon" && calibers(e).length > 0;
+
+/** The condition step a gun is on (null: not a gun, or it has no durability). */
+export function gunCondition(o: Pick<Owned, "dur" | "durMax">, e: E | undefined): Condition | null {
+  if (!isBallistic(e)) return null;
+  const d = durabilityOf(o, e);
+  return d ? conditionOf(d.pct) : null;
+}
 
 /** Whether this gun can load this ammunition (same calibre, any case). */
 export function ammoFits(gun: E | undefined, ammo: E | undefined): boolean {
@@ -139,6 +147,17 @@ export function unload(owned: Owned[], gunUid: string): Owned[] {
 /** Rounds fired: taken out of the magazine (never below 0). The magazine keeps its ammunition when empty. */
 export function spend(owned: Owned[], gunUid: string, n: number): Owned[] {
   return owned.map((o) => (o.uid === gunUid && o.mag ? { ...o, mag: { ...o.mag, n: Math.max(0, o.mag.n - Math.max(0, Math.floor(n))) } } : o));
+}
+
+/** Wear from firing: every 10 rounds cost per10 % of the gun's maximum durability. Guns without durability don't wear. */
+export function wearGun(owned: Owned[], gunUid: string, gun: E | undefined, rounds: number, per10: number): Owned[] {
+  if (!isBallistic(gun) || !(rounds > 0) || !(per10 > 0)) return owned;
+  return owned.map((o) => {
+    if (o.uid !== gunUid) return o;
+    const d = durabilityOf(o, gun);
+    if (!d) return o;
+    return { ...o, dur: Math.max(0, Math.round((d.now - (d.max * rounds * per10) / 1000) * 10000) / 10000) };
+  });
 }
 
 /** Shapes an untrusted magazine for a gun: compatible ammunition, 0 … magazine size rounds. */
