@@ -448,9 +448,9 @@ export function TemplateEditor({
         onDrop={onDrop(zone, list.length, false)}
         data-testid={`zone-${zone}`}
       >
-        <p className="mb-2 flex items-baseline justify-between gap-2 font-sc text-[0.8rem] uppercase tracking-[0.12em] text-muted">
+        <p className="mb-2 flex items-baseline justify-between gap-2 font-sc text-[0.8rem] uppercase text-muted">
           <span>{t(ZONE_TITLES[zone].title)}</span>
-          {ZONE_TITLES[zone].hint && <span className="normal-case tracking-normal">{t(ZONE_TITLES[zone].hint)}</span>}
+          {ZONE_TITLES[zone].hint && <span className="normal-case ">{t(ZONE_TITLES[zone].hint)}</span>}
         </p>
         <ol className={`space-y-1.5 ${zone === "top" ? "md:grid md:grid-cols-2 md:gap-1.5 md:space-y-0" : ""}`}>
           {list.map((b, i) => (
@@ -574,7 +574,7 @@ export function TemplateEditor({
                       data-testid={`palette-${k.kind}`}
                     >
                       <span className="font-mono text-xl text-accent" aria-hidden>{k.icon}</span>
-                      <span className="font-sc text-[0.68rem] leading-tight tracking-wide">{t(k.title)}</span>
+                      <span className="font-sc text-[0.68rem] leading-tight ">{t(k.title)}</span>
                     </button>
                   ))}
                 </div>

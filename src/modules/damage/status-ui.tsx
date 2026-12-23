@@ -24,7 +24,7 @@ export function StatusChip({ s }: { s: StatusView }) {
     <span className="chip gap-1 border-bad/60 text-bad" title={[s.short, s.from].filter(Boolean).join(" · ")} data-testid="status-chip">
       {s.icon && <span aria-hidden>{s.icon}</span>}
       <b data-no-i18n>{s.name}</b>
-      {bits && <span className="ml-1 font-body text-[0.8rem] normal-case tracking-normal" data-no-i18n>{bits}</span>}
+      {bits && <span className="ml-1 font-body text-[0.8rem] normal-case " data-no-i18n>{bits}</span>}
     </span>
   );
 }

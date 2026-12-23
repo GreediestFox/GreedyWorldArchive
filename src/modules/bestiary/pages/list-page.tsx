@@ -46,7 +46,7 @@ async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bes
           ← {campaign.name}
         </Link>
         <p className="eyebrow">{t("Bestiary")}</p>
-        <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">{t("Enemies and NPCs")}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{t("Enemies and NPCs")}</h1>
         <p className="text-muted">
           {isObserver
             ? t("Every sheet in the bestiary, shared or not. You are observing, so nothing can be changed here.")

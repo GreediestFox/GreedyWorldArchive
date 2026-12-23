@@ -838,7 +838,7 @@ export function HitCalculator({
             <ol className="space-y-1.5">
               {result.steps.map((s, i) => (
                 <li key={i} className={`grid gap-x-3 border-b border-line/10 pb-1.5 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] ${s.sub ? "sm:pl-4" : ""}`}>
-                  <span className="font-sc tracking-wide">{t(s.title)}</span>
+                  <span className="font-sc ">{t(s.title)}</span>
                   <span className="min-w-0 font-mono text-[0.85rem]">
                     {s.formula && <span className="block text-muted">{s.formula}</span>}
                     {s.calc && <span className="block">{s.calc}</span>}

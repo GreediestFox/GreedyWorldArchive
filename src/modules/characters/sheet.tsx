@@ -162,7 +162,7 @@ export function CharacterSheet({
           <p className="eyebrow text-sm sm:text-base">
             {[c.ancestry, t(c.class_name), c.subclass && `(${c.subclass})`].filter(Boolean).join(" ") || t("Adventurer")} {t("· Level")} {c.level}
           </p>
-          <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{c.name}</h1>
+          <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{c.name}</h1>
           <p className="mt-1 text-sm text-muted">
             {[c.background, t(c.alignment)].filter(Boolean).join(" · ")}
             {(c.background || c.alignment) && " · "}{t("played by")} {ownerName}
@@ -407,7 +407,7 @@ export function CharacterSheet({
             {inventory.length > 0 && (
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="font-sc text-[0.85rem] tracking-[0.1em] text-muted">
+                  <tr className="font-sc text-[0.85rem] text-muted">
                     <th className="py-1 text-left font-normal">{t("Item")}</th>
                     <th className="w-28 py-1 text-center font-normal">{t("Qty")}</th>
                     <th className="w-16 py-1 text-right font-normal">{t("lb")}</th>

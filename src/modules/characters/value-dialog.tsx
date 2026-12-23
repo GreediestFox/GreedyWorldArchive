@@ -18,7 +18,7 @@ export function FormulaChips({ formula, className = "" }: { formula: string; cla
       ={" "}
       {parts.map((p, i) =>
         p.startsWith("[") ? (
-          <span key={i} className="mx-0.5 inline-block border border-line/30 bg-shade/40 px-1.5 font-sc text-[0.8rem] tracking-wide text-foreground">{p.slice(1, -1)}</span>
+          <span key={i} className="mx-0.5 inline-block border border-line/30 bg-shade/40 px-1.5 font-sc text-[0.8rem] text-foreground">{p.slice(1, -1)}</span>
         ) : (
           <span key={i}>{p}</span>
         ),

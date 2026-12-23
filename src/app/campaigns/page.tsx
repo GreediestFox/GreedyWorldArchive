@@ -47,7 +47,7 @@ export default async function CampaignsPage() {
     <div className="space-y-8">
       <div className="page-hero hero-bleed text-center">
         <p className="eyebrow">{t("Your table")}</p>
-        <h1 className="text-[clamp(2.5rem,7vw,4.5rem)] font-bold">{t("My campaigns")}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal">{t("My campaigns")}</h1>
       </div>
       <Suspense fallback={<p className="text-muted">{t("Loading campaigns…")}</p>}>
         <CampaignList />

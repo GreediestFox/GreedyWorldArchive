@@ -22,7 +22,7 @@ export function MapsTile({ campaignId, className }: { campaignId: string; classN
     <>
       <button type="button" className={className} onClick={() => setOpen(true)} aria-haspopup="dialog">
         <Icon name="maps" className="h-10 w-10 text-accent sm:h-12 sm:w-12" />
-        <span className="font-sc text-lg tracking-[0.12em]">{t("Maps")}</span>
+        <span className="font-sc text-lg ">{t("Maps")}</span>
       </button>
       <dialog
         ref={dialog}

@@ -172,7 +172,7 @@ export function RuleAttrsBlock({ block }: { block: SheetBlock }) {
         const short = String(e.data?.short ?? "");
         return (
           <li key={e.id} className="flex min-w-0 flex-col items-center border border-border bg-shade/30 px-2 py-1 text-center" title={e.short_desc || undefined}>
-            <span className="max-w-full hyphens-auto break-words font-sc text-[0.7rem] uppercase tracking-[0.04em] text-muted">{short || e.name}</span>
+            <span className="max-w-full hyphens-auto break-words font-sc text-[0.7rem] uppercase text-muted">{short || e.name}</span>
             <span className="font-head text-2xl font-bold">{v ? fmt(v.value) : "—"}</span>
             {mod && <span className="border border-line/20 px-2 text-sm text-accent">{mod.value >= 0 ? "+" : "−"}{fmt(Math.abs(mod.value))}</span>}
           </li>
@@ -382,7 +382,7 @@ export function DefenseBlock() {
   return (
     <div className="flex flex-wrap items-start gap-x-6 gap-y-3" data-testid="sheet-defense">
       <div className="min-w-0 flex-1">
-        <p className="font-sc text-[0.7rem] uppercase tracking-[0.1em] text-muted">{t("Armour worn")}</p>
+        <p className="font-sc text-[0.7rem] uppercase text-muted">{t("Armour worn")}</p>
         {worn.length ? (
           <ul className="mt-1 space-y-0.5">
             {worn.map((e) => (
@@ -399,7 +399,7 @@ export function DefenseBlock() {
       {dodge !== null && (
         <div className="flex flex-col items-center border border-border px-3 py-1 text-center" data-testid="sheet-dodge" title={dodgeOwn !== null ? undefined : t("Chance to dodge an attack without an Accuracy bonus (Ausweichen {n}).", { n: fmt(evade ?? 0) })}>
           <span className="font-head text-3xl font-bold leading-tight">{dodge}<span className="text-lg" data-no-i18n> %</span></span>
-          <span className="font-sc text-[0.7rem] uppercase tracking-[0.1em] text-muted">{t("Dodge")}</span>
+          <span className="font-sc text-[0.7rem] uppercase text-muted">{t("Dodge")}</span>
         </div>
       )}
     </div>

@@ -23,7 +23,7 @@ export async function RulesPanel({ ctx, number }: { ctx: CampaignContext; number
         {RULE_KINDS.map((k) => (
           <li key={k.kind}>
             <Link href={`${base}?kind=${k.kind}`} className="flex items-baseline justify-between border border-border bg-panel px-3 py-2 transition hover:border-accent">
-              <span className="font-sc tracking-wide">{t(k.plural)}</span>
+              <span className="font-sc ">{t(k.plural)}</span>
               <span className="font-head text-2xl text-accent">{count(k.kind)}</span>
             </Link>
           </li>

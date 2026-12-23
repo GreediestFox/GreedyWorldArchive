@@ -33,7 +33,7 @@ async function Notes({ params }: PageProps<"/campaigns/[id]/notes">) {
           ← {campaign.name}
         </Link>
         <p className="eyebrow">{isGm ? t("GM side · only you and observers see these") : t("Observer · read only")}</p>
-        <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">{t("Session notes")}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{t("Session notes")}</h1>
       </section>
 
       {isGm && (

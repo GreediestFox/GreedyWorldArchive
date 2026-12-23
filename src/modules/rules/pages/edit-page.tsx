@@ -36,7 +36,7 @@ async function Editor({ params }: PageProps<"/gm/[id]/rules/[entryId]">) {
       <section className="page-hero hero-bleed space-y-2 pb-4">
         <Link href={`/campaigns/${id}/rules`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {t("Rules")} · {campaign.name}</Link>
         <p className="eyebrow">{t("GM side · Rules entry")}</p>
-        <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{entry.name}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{entry.name}</h1>
         <Link href={`/campaigns/${id}/rules/${entry.id}`} className="text-sm text-accent hover:underline">{t("See it as players do →")}</Link>
       </section>
       <EntryEditor

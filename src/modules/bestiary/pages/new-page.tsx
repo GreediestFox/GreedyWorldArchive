@@ -16,7 +16,7 @@ async function NewCreature({ params }: PageProps<"/campaigns/[id]/bestiary/new">
         <Link href={`/campaigns/${id}/bestiary`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">
           {t("← Bestiary of")} {campaign.name}
         </Link>
-        <h1 className="text-[clamp(2rem,5vw,3.5rem)] font-bold leading-tight">{t("New creature")}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{t("New creature")}</h1>
       </section>
       <CreatureEditor campaignId={id} />
     </div>

@@ -34,7 +34,7 @@ async function NewContent({ params, searchParams }: PageProps<"/campaigns/[id]/c
         <Link href={back} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {t("Characters")}</Link>
         <div>
           <p className="eyebrow">{t("New character")}</p>
-          <h1 className="text-[clamp(2rem,6vw,3.5rem)] font-bold leading-tight">{t("Which character sheet do you want to create?")}</h1>
+          <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{t("Which character sheet do you want to create?")}</h1>
         </div>
         <ul className="grid gap-3 md:grid-cols-2" data-testid="template-picker">
           {templates.map((x) => (
@@ -61,7 +61,7 @@ async function NewContent({ params, searchParams }: PageProps<"/campaigns/[id]/c
       </Link>
       <div>
         <p className="eyebrow">{t("New character")}{template && <> · {template.name}</>}</p>
-        <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{t("Create your hero")}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{t("Create your hero")}</h1>
         <p className="mt-2 text-muted">
           {t("Pick a class to fill in its hit die, saving throws and spellcasting. Everything can be changed later.")}
         </p>

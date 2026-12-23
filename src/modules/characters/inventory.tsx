@@ -179,11 +179,11 @@ export function Inventory({
         ) : (
           <span className="flex flex-col items-center text-muted/60 group-hover:text-accent">
             <Glyph name={GLYPH_OF[slot]} className="size-7" />
-            <span className="font-sc text-[0.6rem] tracking-wide">{label}</span>
+            <span className="font-sc text-[0.6rem] ">{label}</span>
           </span>
         )}
         {o && wide && slot === "hand_r" && twoHanded(e) && (
-          <span className="absolute top-0 left-0 bg-shade/80 px-1 font-sc text-[0.65rem] tracking-wide text-muted">{t("Two-handed")}</span>
+          <span className="absolute top-0 left-0 bg-shade/80 px-1 font-sc text-[0.65rem] text-muted">{t("Two-handed")}</span>
         )}
       </button>
     );
@@ -197,7 +197,7 @@ export function Inventory({
         {/* Inventory boxes (left on a big screen, under the body on a phone). */}
         <section className="order-2 space-y-3 border border-border bg-panel p-3 lg:order-1" data-testid="inventory-boxes">
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Inventory")}</h2>
+            <h2 className="font-sc text-sm uppercase text-muted">{t("Inventory")}</h2>
             <span className={`font-sc text-[0.85rem] ${pack.length > boxes.total ? "text-bad" : "text-muted"}`} data-testid="box-count" title={t("(Strength + Condition) / 2 = {n}; backpack +{extra}", { n: fmt(boxes.avg), extra: boxes.extra })}>
               {pack.length} / {boxes.total} {t("boxes")}
             </span>
@@ -236,7 +236,7 @@ export function Inventory({
 
         {/* The body with its slots. */}
         <section className="order-1 border border-border bg-panel p-3 lg:order-2" data-testid="paperdoll">
-          <h2 className="mb-2 font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Equipment")}</h2>
+          <h2 className="mb-2 font-sc text-sm uppercase text-muted">{t("Equipment")}</h2>
           <div className="mx-auto grid w-fit grid-cols-[4rem_9rem_4rem] gap-x-3 gap-y-2">
             <div className="flex flex-col gap-2">{LEFT.map((s) => <div key={s}>{slotView(s)}</div>)}</div>
             <svg viewBox="0 0 100 220" className="h-full max-h-[17.5rem] w-full text-line/25" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>

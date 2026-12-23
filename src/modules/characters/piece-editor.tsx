@@ -155,7 +155,7 @@ export function PieceEditor({
       ) : (
         <span className="grid size-14 place-items-center text-muted/60 group-hover:text-accent"><Glyph name="ammo" className="size-8" /></span>
       )}
-      <span className="font-sc text-[0.75rem] tracking-wide text-muted">{t("Magazine")}</span>
+      <span className="font-sc text-[0.75rem] text-muted">{t("Magazine")}</span>
       <span className={`w-full truncate text-center font-head text-[0.95rem] ${mag && mag.n === 0 ? "text-bad" : ""}`} data-testid="magazine-count" data-no-i18n>
         {mag ? `${mag.n}${cap ? ` / ${cap}` : ""}` : t("empty")}
       </span>
@@ -180,7 +180,7 @@ export function PieceEditor({
         ) : (
           <span className="grid size-14 place-items-center text-muted/60 group-hover:text-accent"><Glyph name={slot} className="size-8" /></span>
         )}
-        <span className="font-sc text-[0.75rem] tracking-wide text-muted">{t(MOD_LABELS[slot])}</span>
+        <span className="font-sc text-[0.75rem] text-muted">{t(MOD_LABELS[slot])}</span>
         <span className="w-full truncate text-center text-[0.8rem]">{me ? me.name : t("empty")}</span>
       </button>
     );
@@ -191,7 +191,7 @@ export function PieceEditor({
       <div className="flex items-start gap-3">
         <ItemTile name={pieceName(piece, e)} icon={iconOf(e)} pct={d?.pct ?? null} size="size-20" />
         <div className="min-w-0 flex-1">
-          <h1 className="break-words text-[clamp(1.8rem,5vw,2.6rem)] font-bold leading-none">{pieceName(piece, e)}</h1>
+          <h1 className="break-words text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{pieceName(piece, e)}</h1>
           <p className="font-sc text-muted">
             {t(kindTitle)}
             {isWeapon ? ` · ${t(CHOICE_LABELS[twoHanded(e) ? "2" : "1"])}` : e.data?.slot ? ` · ${t(CHOICE_LABELS[String(e.data.slot)] ?? String(e.data.slot))}` : ""}
@@ -209,7 +209,7 @@ export function PieceEditor({
 
       {isWeapon && (
         <section className="space-y-3 border border-border bg-panel p-3" data-testid="mod-board">
-          <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Modifications")}</h2>
+          <h2 className="font-sc text-sm uppercase text-muted">{t("Modifications")}</h2>
           <div className="mx-auto grid w-fit grid-cols-[auto_auto_auto] items-center justify-items-center gap-3">
             <span />
             {modButton("scope")}
@@ -241,7 +241,7 @@ export function PieceEditor({
 
       {fx.length > 0 && (
         <section className="space-y-1 border border-border bg-panel p-3" data-testid="piece-effect-list">
-          <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Effects of this piece")}</h2>
+          <h2 className="font-sc text-sm uppercase text-muted">{t("Effects of this piece")}</h2>
           <ul className="font-mono text-[0.85rem] text-accent">
             {fx.map((x, i) => <li key={i} data-no-i18n>{effectText(x.effect)} <span className="font-body text-muted">({x.from})</span></li>)}
           </ul>
@@ -251,7 +251,7 @@ export function PieceEditor({
 
       {isGm && (
         <section className="space-y-3 border border-crimson/40 bg-panel p-3" data-testid="gm-piece">
-          <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-accent">{t("GM: this piece")}</h2>
+          <h2 className="font-sc text-sm uppercase text-accent">{t("GM: this piece")}</h2>
           <p className="text-[0.8rem] text-muted">{t("Only this one piece changes, not the rules entry {name}.", { name: e.name })}</p>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="sm:col-span-3">

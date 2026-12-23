@@ -34,7 +34,7 @@ async function Editor({ params }: PageProps<"/gm/[id]/sheets/[templateId]">) {
       <section className="page-hero hero-bleed space-y-2 pb-4">
         <Link href={`/gm/${id}#sheets`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {campaign.name}</Link>
         <p className="eyebrow">{t("GM side · Character sheet")}</p>
-        <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{template.name}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{template.name}</h1>
       </section>
       <TemplateEditor
         campaignId={id}

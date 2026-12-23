@@ -44,7 +44,7 @@ function Line({ label, value }: { label: string; value: string }) {
   if (!value) return null;
   return (
     <p>
-      <b className="font-sc tracking-[0.04em] text-accent">{label}</b> {value}
+      <b className="font-sc text-accent">{label}</b> {value}
     </p>
   );
 }
@@ -67,7 +67,7 @@ export function StatBlock({ sheet }: { sheet: CreatureSheet }) {
       <div className="grid grid-cols-6 gap-1 text-center">
         {ABILITIES.map((a) => (
           <div key={a}>
-            <div className="font-sc text-sm uppercase tracking-[0.1em] text-accent">{t(a.toUpperCase())}</div>
+            <div className="font-sc text-sm uppercase text-accent">{t(a.toUpperCase())}</div>
             <div>
               {sheet.abilities[a]} ({abilityModifier(sheet.abilities[a])})
             </div>

@@ -19,7 +19,7 @@ async function Rules({ params }: PageProps<"/campaigns/[id]/characters/[characte
   return (
     <div className="mx-auto max-w-2xl space-y-4 pb-24">
       <Link href={base} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {character.name}</Link>
-      <h1 className="text-[clamp(2rem,6vw,3rem)] font-bold leading-none">{t("Skills & items")}</h1>
+      <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{t("Skills & items")}</h1>
       <CharacterRulesEditor c={character} layout={layout} entries={rules.entries} icons={rules.icons ?? {}} isGm={isGm} />
     </div>
   );

@@ -20,7 +20,7 @@ async function CreatureView({ params }: PageProps<"/campaigns/[id]/bestiary/[cre
           {t("← Bestiary of")} {campaign.name}
         </Link>
         <p className="eyebrow">{c.role === "npc" ? t("NPC") : t("Enemy")}</p>
-        <h1 className="text-[clamp(2rem,5vw,3.5rem)] font-bold leading-tight">{c.name}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{c.name}</h1>
         {c.tags?.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {c.tags.map((t) => (

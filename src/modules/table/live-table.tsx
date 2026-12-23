@@ -577,7 +577,7 @@ export function LiveTable({
                   setTab(t.id);
                   if (t.id === "chat") setUnread(0);
                 }}
-                className={`flex-1 border-b-2 px-3 py-2 font-sc tracking-[0.1em] transition ${
+                className={`flex-1 border-b-2 px-3 py-2 font-sc transition ${
                   tab === t.id ? "border-crimson text-foreground" : "border-transparent text-muted hover:text-foreground"
                 }`}
               >
@@ -678,7 +678,7 @@ function StatusDot({ status }: { status: "connecting" | "live" | "lost" }) {
   const label = t({ connecting: "Connecting…", live: "Live", lost: "Reconnecting…" }[status]);
   const color = { connecting: "bg-[#a89f8f]", live: "bg-good", lost: "bg-bad" }[status];
   return (
-    <span className="flex items-center gap-2 font-sc tracking-[0.1em]" role="status">
+    <span className="flex items-center gap-2 font-sc " role="status">
       <span className={`inline-block h-2.5 w-2.5 rounded-full ${color}`} />
       {label}
     </span>
@@ -705,7 +705,7 @@ function PartyStrip({ party, online, characters }: { party: PartyMember[]; onlin
               {initials(hero?.name ?? p.name)}
             </div>
             <div className="px-1.5 py-1">
-              <div className="truncate font-sc text-[0.8rem] leading-tight tracking-[0.04em]">
+              <div className="truncate font-sc text-[0.8rem] leading-tight ">
                 {p.role === "gm" ? `GM ${p.name}` : p.name}
               </div>
               {hero && <div className="truncate text-[0.7rem] leading-tight text-muted">{hero.name}</div>}
