@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Creature } from "@/modules/bestiary/statblock";
+import { ListSwitch } from "@/components/list-switch";
+import { Wide } from "@/components/wiki-cells";
+import { listView } from "@/lib/list-view";
 import { signedLinks } from "@/lib/signed-links";
 import { loadCampaign } from "@/lib/campaign";
+import { CreatureTable } from "../creature-table";
 import { CreatureToken } from "../stat-block";
 import { getT } from "@/i18n/server";
 
@@ -19,6 +23,7 @@ async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bes
   const base = `/campaigns/${id}/bestiary`;
   const { supabase, campaign, isGm, isObserver, seesAll } = await loadCampaign(id, base);
 
+  const view = await listView();
   const { data } = await supabase.from("creatures").select("*").eq("campaign_id", id).order("name").returns<Creature[]>();
   const all = data ?? [];
   const needle = q.toLowerCase();
@@ -77,8 +82,11 @@ async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bes
         </nav>
       </form>
 
+      {shown.length > 0 && <ListSwitch view={view} />}
       {shown.length === 0 ? (
         <p className="text-muted">{all.length ? t("Nothing matches.") : isGm ? t("No creatures yet. Create one or import a PDF.") : t("Nothing shared yet.")}</p>
+      ) : view === "table" ? (
+        <Wide><CreatureTable rows={shown} campaignId={id} links={links} seesAll={seesAll} label={t("Enemies and NPCs")} showRole={role === "all"} /></Wide>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((c) => (

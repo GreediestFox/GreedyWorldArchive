@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { ListSwitch } from "@/components/list-switch";
+import { nameCell, textCell, val } from "@/components/wiki-cells";
+import { WikiTable } from "@/components/wiki-table";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
+import { listView } from "@/lib/list-view";
 import { ROLE_LABELS, type Role } from "@/lib/types";
 import { CreateCampaignForm, JoinCampaignForm } from "./campaign-forms";
 
@@ -22,7 +26,29 @@ async function CampaignList() {
     return <p className="text-muted">{t("You are not in any campaign yet. Start one or join with an invite code.")}</p>;
   }
 
+  const view = await listView();
+  if (view === "table") {
+    return (
+      <div className="space-y-4">
+        <ListSwitch view={view} />
+        <WikiTable
+          label={t("My campaigns")}
+          cols={[
+            { key: "name", label: t("Name"), kind: "name" },
+            { key: "role", label: t("Role") },
+            { key: "desc", label: t("Description"), kind: "text" },
+          ]}
+          rows={data.flatMap(({ role, campaigns: c }) =>
+            c ? [{ id: c.id, cells: { name: nameCell(c.name, `/campaigns/${c.id}`), role: val(t(ROLE_LABELS[role])), desc: textCell(c.description) } }] : [],
+          )}
+        />
+      </div>
+    );
+  }
+
   return (
+    <div className="space-y-4">
+    <ListSwitch view={view} />
     <ul className="grid gap-3 sm:grid-cols-2">
       {data.map(({ role, campaigns: c }) =>
         c ? (
@@ -38,6 +64,7 @@ async function CampaignList() {
         ) : null,
       )}
     </ul>
+    </div>
   );
 }
 

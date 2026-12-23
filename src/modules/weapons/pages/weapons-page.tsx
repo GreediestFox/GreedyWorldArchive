@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ListSwitch } from "@/components/list-switch";
 import { PageHeader } from "@/components/page-header";
+import { iconCell, nameCell, textCell, val, Wide } from "@/components/wiki-cells";
+import { WikiTable, type WikiCol, type WikiRow } from "@/components/wiki-table";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
+import { listView } from "@/lib/list-view";
 import { refKey } from "@/lib/formula";
 import { FIRE_MODE_LABELS, fireFlags, fireModes } from "@/modules/damage/ballistics";
 import { rangeOf, weaponTiles, type WeaponDcs } from "@/modules/damage/dcs";
@@ -12,8 +16,8 @@ import { calibers, isBallistic, magazineSize } from "@/modules/rules/ammo";
 import { iconLinks, loadEntries } from "@/modules/rules/data";
 import { appliesOf } from "@/modules/rules/status";
 import type { RuleEntry } from "@/modules/rules/types";
+import { RuleEntries } from "@/modules/rules/views";
 import { pickedClass, WEAPON_CLASSES, WEAPON_GROUPS, weaponClass, type WeaponClass } from "@/modules/rules/weapon-classes";
-import { WeaponTable, type WeaponRow } from "../weapon-table";
 
 export const metadata: Metadata = { title: "Weapons · Greedy World Archive" };
 
@@ -45,33 +49,64 @@ async function Weapons({ params }: PageProps<"/campaigns/[id]/weapons">) {
   });
   const guessed = listed.filter((e) => !pickedClass(e)).length;
   const links = await iconLinks(supabase, listed);
+  const view = await listView();
+  const byName = (a: RuleEntry, b: RuleEntry) => a.name.localeCompare(b.name, "de");
 
-  const row = (e: RuleEntry): WeaponRow => {
+  const cols: WikiCol[] = [
+    { key: "name", label: t("Name"), kind: "name" },
+    { key: "image", label: t("Picture"), kind: "widePic" },
+    { key: "caliber", label: t("Cartridge") },
+    { key: "modes", label: t("Fire modes") },
+    { key: "magazine", label: t("Magazine") },
+    { key: "damage", label: t("Damage") },
+    { key: "range", label: t("Range") },
+    { key: "effects", label: t("Effects"), wrap: true },
+    { key: "weight", label: t("Weight") },
+    { key: "desc", label: t("Description"), kind: "text" },
+  ];
+  const row = (e: RuleEntry): WikiRow => {
+    const href = `${rules}/${e.id}`;
     const gun = isBallistic(e);
     const { tiles } = weaponTiles(e.dcs as WeaponDcs);
     const best = Math.max(...tiles);
     const worst = Math.min(...tiles);
+    const range = tiles.length ? (tiles.length === 1 ? t("1 tile") : t("{n} tiles", { n: tiles.length })) : String(e.data.range ?? "");
+    const hit = tiles.length ? t("Hit {p} %", { p: best === worst ? best : `${best}–${worst}` }) : "";
+    const cartridges = e.kind === "weapon" ? calibers(e) : [];
+    const ammoHref = (name: string) => {
+      const fits = ammo.find((a) => calibers(a).some((c) => refKey(c) === refKey(name)));
+      return fits ? `${rules}?kind=ammo&f_caliber=${encodeURIComponent(String(fits.data.caliber))}` : null;
+    };
+    const modes = gun ? fireModes(e).map((m) => t(m.bolt ? "Bolt" : FIRE_MODE_LABELS[m.mode])) : [];
+    const effects = appliesOf(e).map((a) => byId.get(a.status)).filter((s): s is RuleEntry => !!s && (seesAll || !s.hidden)).map((s) => s.name);
     return {
       id: e.id,
-      name: e.name,
-      href: `${rules}/${e.id}`,
-      edit: isGm ? `/gm/${id}/rules/${e.id}` : null,
-      hidden: e.hidden,
-      icon: e.icon_path ? links[e.icon_path] ?? null : null,
-      calibers: e.kind === "weapon" ? calibers(e).map((name) => {
-        const fits = ammo.find((a) => calibers(a).some((c) => refKey(c) === refKey(name)));
-        return { name, href: fits ? `${rules}?kind=ammo&f_caliber=${encodeURIComponent(String(fits.data.caliber))}` : null };
-      }) : [],
-      modes: gun ? fireModes(e).map((m) => (m.bolt ? "Bolt" : FIRE_MODE_LABELS[m.mode])) : [],
-      magazine: gun ? magazineSize(e) || null : null,
-      // A gun with a calibre takes its damage from the loaded ammunition.
-      damage: gun ? "" : [e.data.damage, e.data.damage_type].filter(Boolean).join(" "),
-      range: tiles.length ? (tiles.length === 1 ? t("1 tile") : t("{n} tiles", { n: tiles.length })) : String(e.data.range ?? ""),
-      rangeNum: tiles.length || rangeOf(e.data.range),
-      hit: tiles.length ? t("Hit {p} %", { p: best === worst ? best : `${best}–${worst}` }) : "",
-      effects: appliesOf(e).map((a) => byId.get(a.status)).filter((s): s is RuleEntry => !!s && (seesAll || !s.hidden)).map((s) => s.name),
-      weight: e.data.weight === undefined ? null : Number(e.data.weight),
-      desc: e.short_desc,
+      dim: e.hidden,
+      cells: {
+        name: nameCell(e.name, href, (
+          <>
+            {e.hidden && <span className="ml-1 text-[0.8rem] text-muted" title={t("Left off the players' list")}>⊘</span>}
+            {isGm && <Link href={`/gm/${id}/rules/${e.id}`} className="ml-1.5 text-[0.85rem] text-muted hover:text-accent" aria-label={t("Edit {name}", { name: e.name })}>✎</Link>}
+          </>
+        )),
+        image: iconCell(e.name, href, e.icon_path ? links[e.icon_path] : null, true),
+        caliber: val(cartridges.join(" "), cartridges.map((name) => {
+          const to = ammoHref(name);
+          return <span key={name} className="block">{to ? <Link href={to} className="text-accent hover:underline">{name}</Link> : name}</span>;
+        })),
+        modes: val(modes.join(" "), (
+          <span className="flex flex-wrap gap-x-2 lg:block lg:divide-y lg:divide-line/30">
+            {modes.map((m) => <span key={m} className="lg:block lg:py-1">{m}</span>)}
+          </span>
+        )),
+        magazine: val(gun ? magazineSize(e) || null : null),
+        // A gun with a calibre takes its damage from the loaded ammunition.
+        damage: val(gun ? "" : [e.data.damage, e.data.damage_type].filter(Boolean).join(" ")),
+        range: val(tiles.length || rangeOf(e.data.range) || range, <>{range}{hit && <small className="ml-1.5 text-muted lg:ml-0 lg:block">{hit}</small>}</>),
+        effects: val(effects.join(" "), effects.map((x) => <span key={x} className="block">{x}</span>)),
+        weight: val(gun || e.data.weight === undefined || e.data.weight === "" ? null : Number(e.data.weight)),
+        desc: textCell(e.short_desc),
+      },
     };
   };
 
@@ -123,8 +158,8 @@ async function Weapons({ params }: PageProps<"/campaigns/[id]/weapons">) {
         </details>
       )}
 
-      {/* Wider than the rest of the site, so descriptions get room. */}
-      <div className="relative left-1/2 w-[min(100vw-2rem,100rem)] -translate-x-1/2 space-y-10 sm:w-[min(100vw-3.5rem,100rem)]">
+      <Wide className="space-y-10">
+        {shown.length > 0 && <ListSwitch view={view} />}
         {shown.map((s) => (
           <section key={s.id} id={s.id} className="scroll-mt-20 space-y-5">
             <h2 className="flex items-baseline justify-between border-b border-line/20 pb-1 text-2xl font-normal">
@@ -133,12 +168,16 @@ async function Weapons({ params }: PageProps<"/campaigns/[id]/weapons">) {
             {s.subs.map((x) => (
               <div key={x.id} id={`${s.id}-${x.id}`} className="scroll-mt-20 space-y-2">
                 {named(s).includes(x) && <h3 className="text-xl font-bold">{x.title}</h3>}
-                <WeaponTable rows={x.entries.map(row)} label={x.title || s.title} />
+                {view === "table" ? (
+                  <WikiTable testId="weapon-table" cols={cols} rows={[...x.entries].sort(byName).map(row)} label={x.title || s.title} />
+                ) : (
+                  <RuleEntries view="cards" entries={x.entries} links={links} base={rules} kindLabel={() => ""} showKind={false} folder={null} t={t} />
+                )}
               </div>
             ))}
           </section>
         ))}
-      </div>
+      </Wide>
     </div>
   );
 }

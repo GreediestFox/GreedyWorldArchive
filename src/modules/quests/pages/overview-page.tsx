@@ -1,18 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ListSwitch } from "@/components/list-switch";
 import { PageHeader } from "@/components/page-header";
 import { VisibilityBadge } from "@/components/visibility-badge";
+import { nameCell, tokenCell, val } from "@/components/wiki-cells";
+import { WikiTable } from "@/components/wiki-table";
 import { getT } from "@/i18n/server";
 import { loadCampaign } from "@/lib/campaign";
+import { listView } from "@/lib/list-view";
 import type { Character, Quest } from "@/lib/types";
+import { CreatureToken } from "@/modules/bestiary/stat-block";
+import { signedUrls } from "@/modules/library/signed-urls";
 import { CharacterCard } from "@/modules/characters/character-card";
+import { CharacterTable } from "@/modules/characters/character-table";
 import { PlayerNotesForm } from "../player-notes-form";
 import { QuestCard } from "../quest-card";
+import { QuestTable } from "../quest-table";
 
 export const metadata: Metadata = { title: "Campaign · Greedy World Archive" };
 
-type NpcRow = { id: string; name: string; role: "enemy" | "npc"; creature_type: string; visible_to_players: boolean };
+type NpcRow = { id: string; name: string; role: "enemy" | "npc"; creature_type: string; token_image_path: string | null; token_color: string; token_label: string; visible_to_players: boolean };
 
 /**
  * The campaign at a glance for a player: the quest log, the rest of the party,
@@ -28,7 +36,7 @@ async function Overview({ params }: PageProps<"/campaigns/[id]/overview">) {
     supabase.from("characters").select("*").eq("campaign_id", id).neq("owner_id", userId).order("name").returns<Character[]>(),
     supabase
       .from("creatures")
-      .select("id, name, role, creature_type, visible_to_players")
+      .select("id, name, role, creature_type, token_image_path, token_color, token_label, visible_to_players")
       .eq("campaign_id", id)
       .order("name")
       .returns<NpcRow[]>(),
@@ -42,6 +50,11 @@ async function Overview({ params }: PageProps<"/campaigns/[id]/overview">) {
   const open = quests.filter((q) => q.status === "open");
   const finished = quests.filter((q) => q.status !== "open");
   const others = charsRes.data ?? [];
+  const view = await listView();
+  const urls = await signedUrls(supabase, [...others, ...npcs].map((x) => x.token_image_path).filter((p): p is string => !!p));
+  const questTable = (list: Quest[], label: string) => (
+    <QuestTable quests={list} campaignId={id} npcName={(n) => creatureName.get(n)} seesAll={seesAll} label={label} />
+  );
 
   return (
     <div className="space-y-10">
@@ -54,6 +67,8 @@ async function Overview({ params }: PageProps<"/campaigns/[id]/overview">) {
         </nav>
       </PageHeader>
 
+      <ListSwitch view={view} />
+
       <section id="quests" className="scroll-mt-20 space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="section-title">{t("Quest log")}</h2>
@@ -61,19 +76,19 @@ async function Overview({ params }: PageProps<"/campaigns/[id]/overview">) {
         </div>
         <h3 className="eyebrow pt-1 text-sm">{t("Open quests")} · {open.length}</h3>
         {open.length === 0 && <p className="text-muted">{t("No open quests.")}</p>}
-        <div className="space-y-3">
+        {view === "table" ? open.length > 0 && questTable(open, t("Open quests")) : <div className="space-y-3">
           {open.map((q) => (
             <QuestCard key={q.id} quest={q} campaignId={id} npcName={q.npc_id ? creatureName.get(q.npc_id) : undefined} seesAll={seesAll} />
           ))}
-        </div>
+        </div>}
         {finished.length > 0 && (
           <details className="pt-2">
             <summary className="eyebrow cursor-pointer text-sm">{t("Finished quests")} · {finished.length}</summary>
-            <div className="mt-3 space-y-3">
+            {view === "table" ? <div className="mt-3">{questTable(finished, t("Finished quests"))}</div> : <div className="mt-3 space-y-3">
               {finished.map((q) => (
                 <QuestCard key={q.id} quest={q} campaignId={id} npcName={q.npc_id ? creatureName.get(q.npc_id) : undefined} seesAll={seesAll} />
               ))}
-            </div>
+            </div>}
           </details>
         )}
       </section>
@@ -81,17 +96,44 @@ async function Overview({ params }: PageProps<"/campaigns/[id]/overview">) {
       <section id="party" className="scroll-mt-20 space-y-3">
         <h2 className="section-title">{t("Party")}</h2>
         {others.length === 0 && <p className="text-muted">{t("No other characters yet.")}</p>}
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {view === "table" ? others.length > 0 && (
+          <CharacterTable characters={others} campaignId={id} urls={urls} playedBy={(c) => nameOf(c.owner_id)} label={t("Party")} />
+        ) : <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {others.map((c) => (
-            <li key={c.id}><CharacterCard c={c} href={`/campaigns/${id}/characters/${c.id}`} playedBy={nameOf(c.owner_id)} /></li>
+            <li key={c.id}><CharacterCard c={c} href={`/campaigns/${id}/characters/${c.id}`} playedBy={nameOf(c.owner_id)} url={c.token_image_path ? urls.get(c.token_image_path) ?? null : null} /></li>
           ))}
-        </ul>
+        </ul>}
       </section>
 
       <section id="npcs" className="scroll-mt-20 space-y-3">
         <h2 className="section-title">{t("NPCs")}</h2>
         {npcs.length === 0 && <p className="text-muted">{t("You have not met anyone yet.")}</p>}
-        <ul className="grid gap-3 sm:grid-cols-2">
+        {view === "table" ? npcs.length > 0 && (
+          <WikiTable
+            label={t("NPCs")}
+            cols={[
+              { key: "name", label: t("Name"), kind: "name" },
+              { key: "image", label: t("Picture"), kind: "pic" },
+              { key: "type", label: t("Type"), wrap: true },
+              { key: "quests", label: t("Open quests"), kind: "text" },
+              { key: "visible", label: t("Visibility") },
+            ]}
+            rows={npcs.map((n) => {
+              const theirs = open.filter((q) => q.npc_id === n.id);
+              const href = `/campaigns/${id}/bestiary/${n.id}`;
+              return {
+                id: n.id,
+                cells: {
+                  name: nameCell(n.name, href),
+                  image: tokenCell(href, <CreatureToken sheet={n} imageUrl={n.token_image_path ? urls.get(n.token_image_path) : null} size={72} />),
+                  type: val(n.creature_type),
+                  quests: val(theirs.map((q) => q.title).join(", "), theirs.map((q) => <a key={q.id} href={`#quest-${q.id}`} className="block text-accent hover:underline">◆ {q.title}</a>)),
+                  visible: seesAll ? val(n.visible_to_players ? 0 : 1, <VisibilityBadge visible={n.visible_to_players} />) : undefined,
+                },
+              };
+            })}
+          />
+        ) : <ul className="grid gap-3 sm:grid-cols-2">
           {npcs.map((n) => {
             const theirs = open.filter((q) => q.npc_id === n.id);
             return (
@@ -115,7 +157,7 @@ async function Overview({ params }: PageProps<"/campaigns/[id]/overview">) {
               </li>
             );
           })}
-        </ul>
+        </ul>}
       </section>
 
       <section id="my-notes" className="scroll-mt-20 space-y-3">

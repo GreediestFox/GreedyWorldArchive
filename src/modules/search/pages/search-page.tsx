@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Icon, type IconName } from "@/components/icons";
+import { ListSwitch } from "@/components/list-switch";
 import { PageHeader } from "@/components/page-header";
+import { nameCell, textCell } from "@/components/wiki-cells";
+import { WikiTable } from "@/components/wiki-table";
 import { getT } from "@/i18n/server";
 import { loadCampaign } from "@/lib/campaign";
+import { listView } from "@/lib/list-view";
 import { kindLabel, type FileKind } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Search · Greedy World Archive" };
@@ -107,13 +111,22 @@ async function Results({ id, q }: { id: string; q: string }) {
   ].filter((g) => g.hits.length > 0) as Group[];
 
   if (!groups.length) return <p className="text-muted">{t("Nothing found for “{q}”.", { q })}</p>;
+  const view = await listView();
   return (
     <div className="space-y-6">
+      <ListSwitch view={view} />
       {groups.map((g) => (
         <section key={g.label} className="space-y-2">
           <h2 className="eyebrow flex items-center gap-2 text-sm">
             <Icon name={g.icon} className="h-4 w-4" /> {g.label} · {g.hits.length}
           </h2>
+          {view === "table" ? (
+            <WikiTable
+              label={g.label}
+              cols={[{ key: "name", label: t("Name"), kind: "name" }, { key: "text", label: t("Description"), kind: "text" }]}
+              rows={g.hits.map((h) => ({ id: h.href, cells: { name: nameCell(h.title, h.href), text: textCell(h.detail) } }))}
+            />
+          ) : (
           <ul className="divide-y divide-line/10 border border-line/10 bg-panel">
             {g.hits.map((h) => (
               <li key={h.href}>
@@ -124,6 +137,7 @@ async function Results({ id, q }: { id: string; q: string }) {
               </li>
             ))}
           </ul>
+          )}
         </section>
       ))}
     </div>
