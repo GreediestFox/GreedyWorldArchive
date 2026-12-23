@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
-import { STORAGE_BUCKET } from "@/lib/supabase/env";
+import { signedLinks } from "@/lib/signed-links";
 import type { Character } from "@/lib/types";
 import { CharacterSheet } from "../sheet";
 import { getT } from "@/i18n/server";
@@ -16,12 +16,11 @@ async function CharacterContent({ params }: PageProps<"/campaigns/[id]/character
     .from("characters").select("*").eq("id", characterId).eq("campaign_id", id).maybeSingle<Character>();
   if (!character) notFound();
 
-  const [{ data: gmRow }, { data: owner }, signed] = await Promise.all([
+  const tokenPath = character.token_image_path;
+  const [{ data: gmRow }, { data: owner }, links] = await Promise.all([
     supabase.from("campaign_members").select("role").eq("campaign_id", id).eq("user_id", userId).eq("role", "gm").maybeSingle(),
     supabase.from("profiles").select("display_name").eq("id", character.owner_id).maybeSingle(),
-    character.token_image_path
-      ? supabase.storage.from(STORAGE_BUCKET).createSignedUrl(character.token_image_path, 60 * 60)
-      : Promise.resolve({ data: null }),
+    signedLinks(supabase, tokenPath ? [tokenPath] : []),
   ]);
 
   const canEdit = character.owner_id === userId || Boolean(gmRow);
@@ -35,7 +34,7 @@ async function CharacterContent({ params }: PageProps<"/campaigns/[id]/character
         initial={character}
         canEdit={canEdit}
         ownerName={ownerName}
-        tokenUrl={signed.data?.signedUrl ?? null}
+        tokenUrl={(tokenPath && links.get(tokenPath)) || null}
       />
     </div>
   );

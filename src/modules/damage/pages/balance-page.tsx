@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getT } from "@/i18n/server";
+import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
 import { DCS_KINDS } from "@/modules/rules/types";
 import { BalanceTester } from "../balance-tester";
@@ -14,9 +15,12 @@ async function Balance({ params }: PageProps<"/campaigns/[id]/damage/balance">) 
   const t = await getT();
   const { id } = await params;
   const base = `/campaigns/${id}/damage`;
-  const { supabase, campaign, isGm } = await loadCampaign(id, `${base}/balance`);
+  const { supabase } = await requireUser(`${base}/balance`);
+  const [{ campaign, isGm }, { settings, entries, missing }] = await Promise.all([
+    loadCampaign(id, `${base}/balance`),
+    loadDcs(supabase, id),
+  ]);
   if (!isGm) notFound();
-  const { settings, entries, missing } = await loadDcs(supabase, id);
   return (
     <div className="space-y-6">
       <section className="page-hero hero-bleed space-y-2 pb-4">

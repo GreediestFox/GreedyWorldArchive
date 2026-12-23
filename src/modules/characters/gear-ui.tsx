@@ -77,7 +77,7 @@ export function ItemTile({
     <span className={`rules-thumb relative block ${size} overflow-hidden ${dim ? "opacity-50" : ""}`} data-testid="item-tile">
       {icon ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={icon} alt="" className="absolute inset-0 size-full object-contain p-1" />
+        <img src={icon} alt="" loading="lazy" className="absolute inset-0 size-full object-contain p-1" />
       ) : (
         <span className="absolute inset-0 grid place-items-center font-head text-2xl text-muted" data-no-i18n>{name.slice(0, 1)}</span>
       )}

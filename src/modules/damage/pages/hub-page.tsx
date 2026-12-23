@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getT } from "@/i18n/server";
+import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
 import { deleteHit } from "../actions";
 import { BodySummary } from "../body-summary";
@@ -17,9 +18,12 @@ async function Hub({ params }: PageProps<"/campaigns/[id]/damage">) {
   const t = await getT();
   const { id } = await params;
   const base = `/campaigns/${id}/damage`;
-  const { supabase, campaign, isGm, isObserver } = await loadCampaign(id, base);
+  const { supabase } = await requireUser(base);
+  const [{ campaign, isGm, isObserver }, { characters, settings, hits, missing, cat }] = await Promise.all([
+    loadCampaign(id, base),
+    loadDcs(supabase, id, { hits: 20 }),
+  ]);
   if (!isGm && !isObserver) notFound();
-  const { characters, settings, hits, missing, cat } = await loadDcs(supabase, id, { hits: 20 });
 
   return (
     <div className="space-y-8">

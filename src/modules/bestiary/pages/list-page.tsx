@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Creature } from "@/modules/bestiary/statblock";
-import { STORAGE_BUCKET } from "@/lib/supabase/env";
+import { signedLinks } from "@/lib/signed-links";
 import { loadCampaign } from "@/lib/campaign";
 import { CreatureToken } from "../stat-block";
 import { getT } from "@/i18n/server";
@@ -29,11 +29,7 @@ async function Bestiary({ params, searchParams }: PageProps<"/campaigns/[id]/bes
   );
 
   const pictures = shown.map((c) => c.token_image_path).filter((p): p is string => !!p);
-  const links = new Map<string, string>();
-  if (pictures.length) {
-    const { data: signed } = await supabase.storage.from(STORAGE_BUCKET).createSignedUrls(pictures, 60 * 60);
-    for (const s of signed ?? []) if (s.path && s.signedUrl) links.set(s.path, s.signedUrl);
-  }
+  const links = await signedLinks(supabase, pictures);
 
   const href = (r: string) => {
     const p = new URLSearchParams();

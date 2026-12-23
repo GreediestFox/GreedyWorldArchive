@@ -24,7 +24,7 @@ export function RuleCard({
         {iconUrl ? (
           // Signed URL, changes every hour.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={iconUrl} alt="" className="absolute inset-0 size-full object-contain p-2.5" />
+          <img src={iconUrl} alt="" loading="lazy" className="absolute inset-0 size-full object-contain p-2.5" />
         ) : (
           <span className="absolute inset-0 grid place-items-center font-head text-5xl text-muted/60" aria-hidden>
             {entry.name.slice(0, 1)}

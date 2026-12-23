@@ -44,7 +44,7 @@ function Thumb({ e, url, className }: { e: RuleEntry; url: string | null; classN
       {url ? (
         // Signed URL, changes every hour.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" className="absolute inset-0 size-full object-contain p-0.5" />
+        <img src={url} alt="" loading="lazy" className="absolute inset-0 size-full object-contain p-0.5" />
       ) : (
         <span className="absolute inset-0 grid place-items-center font-head text-muted/70" aria-hidden>{e.name.slice(0, 1)}</span>
       )}

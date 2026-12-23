@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { cache } from "react";
 
 /**
  * The GM lock (migration 0010). Each login starts locked once the account has
@@ -18,7 +19,8 @@ export type GmLock = {
   missing: boolean;
 };
 
-export async function getGmLock(supabase: SupabaseClient): Promise<GmLock> {
+/** Asked once per page load (header, gate and page share the answer). */
+export const getGmLock = cache(async (supabase: SupabaseClient): Promise<GmLock> => {
   const { data, error } = await supabase.rpc("gm_lock_state");
   if (error || !data) {
     return { hasPassword: false, unlocked: true, expiresAt: null, waitUntil: null, missing: true };
@@ -31,4 +33,4 @@ export async function getGmLock(supabase: SupabaseClient): Promise<GmLock> {
     waitUntil: d.wait_until,
     missing: false,
   };
-}
+});

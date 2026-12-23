@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getT } from "@/i18n/server";
+import { requireUser } from "@/lib/auth";
 import { BodySummary } from "@/modules/damage/body-summary";
 import { loadDcs } from "@/modules/damage/data";
 import { loadCharacter } from "../load";
@@ -14,9 +15,12 @@ async function Overview({ params }: PageProps<"/campaigns/[id]/characters/[chara
   const t = await getT();
   const { id, characterId } = await params;
   const base = `/campaigns/${id}/characters/${characterId}`;
-  const { supabase, character, canEdit, ownerName, tokenUrl, layout, templateName, rules } = await loadCharacter(id, characterId, base);
-  // EP01 damage system: shown once the GM uses it for this character or campaign (migration 0015).
-  const dcs = await loadDcs(supabase, id, { characterId });
+  const { supabase } = await requireUser(base);
+  const [{ character, canEdit, ownerName, tokenUrl, layout, templateName, rules }, dcs] = await Promise.all([
+    loadCharacter(id, characterId, base),
+    // EP01 damage system: shown once the GM uses it for this character or campaign (migration 0015).
+    loadDcs(supabase, id, { characterId }),
+  ]);
   const body = !dcs.missing && (dcs.configured || dcs.characters[0]?.tracked) ? dcs.characters[0] : null;
 
   return (
