@@ -213,7 +213,7 @@ import { pieceWeight } from "@/modules/rules/gear";
   eq(s.hits, 2, "hits capped at the maximum"); eq(s.bullets[3]!.capped, true, "the rest marked capped");
   s = resolveBullets({ attack: "d20", rolls: [12, 12], maxHits: 5, recoil: 10, accuracy: 2, evade: 13 });
   eq(s.bullets.map((x) => x.total).join(","), "14,12", "d20: −2 per follow-up shot (recoil 10 / 5)"); eq(s.hits, 1, "d20 second bullet misses");
-  eq(jamChance(rifle, null), 3, "jam 100 − 97 = 3 %"); eq(jamChance(rifle, 60), 7, "60 % condition adds 4 %"); eq(jamChance(knife, 10), 0, "no jams for melee");
+  eq(jamChance(rifle, null), 3, "no durability: 100 − 97 = 3 %"); eq(jamChance(rifle, 60), 15, "60 % = Verschlissen: 15 %, reliability no longer counts"); eq(jamChance(knife, 10), 0, "no jams for melee");
   eq(cleanS({}).maxHits, 5, "default 5 hits per burst"); eq(cleanS({}).jam, true, "jamming on by default"); eq(cleanS({ jam: false }).jam, false, "jamming off");
 
   // Simulator: no armour, always hits → final = raw, 3d8 averages 13.5
@@ -296,4 +296,25 @@ import { autoReload, fillAllGuns } from "@/modules/rules/ammo";
   eq(rr.owned.filter((x) => x.entryId === "ap").reduce((a, x) => a + (x.qty ?? 1), 0), 10, "the rounds come out of the inventory");
   const filled = fillAllGuns([{ entryId: "r", uid: "g" }, { entryId: "fmj", uid: "y", qty: 50 }] as any, by as any);
   eq(filled.find((x) => x.uid === "g")!.mag!.n, 10, "battle start/end: magazines fill from the inventory");
+}
+
+// Condition of guns (Michael, 2026-12-23)
+{
+  const { conditionOf } = await import("@/modules/rules/condition");
+  const { gunCondition, wearGun } = await import("@/modules/rules/ammo");
+  const { durabilityOf } = await import("@/modules/rules/gear");
+  eq([100, 91, 90, 71, 70, 61, 60, 51, 50, 31, 30, 11, 10, 0].map((p) => conditionOf(p).key).join(), "new,new,proven,proven,used,used,worn,worn,heavy,heavy,rusty,rusty,unusable,unusable", "a shared edge is the worse step");
+  eq([100, 90, 70, 60, 50, 30, 10].map((p) => `${conditionOf(p).accuracy}/${conditionOf(p).jam}`).join(), "5/1,2/5,1/10,-2/15,-4/25,-5/50,-5/90", "Treffsicherheit / jam per step");
+  const g = (data: object, dcs: object = {}) => ({ id: "g", kind: "weapon", data: { caliber: "G", ...data }, dcs: cleanB("weapon", dcs) }) as any;
+  eq(gunCondition({}, g({})), null, "no durability: no scale");
+  eq(gunCondition({}, { ...g({ durability: 100 }), data: { durability: 100 } }), null, "melee: no scale");
+  eq((cleanB("weapon", { maxCond: "nonsense" } as any) as any).maxCond, undefined, "unknown condition dropped");
+  const used = g({ durability: 200 }, { maxCond: "used" });
+  eq(durabilityOf({}, used)!.now, 140, "found as Benutzt: starts at 70 %");
+  eq(durabilityOf({ dur: 200 }, used)!.pct, 70, "repairs stop at the best condition");
+  eq(gunCondition({}, g({}, { maxCond: "rusty" }))!.key, "rusty", "picked condition without a durability number counts out of 100");
+  const w = wearGun([{ entryId: "g", uid: "a" }, { entryId: "g", uid: "b" }], "a", used, 30, 1);
+  eq(w[0]!.dur, 134, "30 rounds cost 3 % of the maximum"); eq(w[1]!.dur, undefined, "only the gun that fired");
+  eq(wearGun([{ entryId: "g", uid: "a", dur: 1 }], "a", used, 200, 1)[0]!.dur, 0, "never below 0");
+  eq(wearGun([{ entryId: "g", uid: "a" }], "a", used, 30, 0)[0]!.dur, undefined, "0 = no wear");
 }

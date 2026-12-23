@@ -5,10 +5,10 @@ import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import type { FormState } from "@/lib/form-state";
 import { refKey } from "@/lib/formula";
-import { cleanEntryInput, newId } from "@/modules/rules/types";
+import { cleanEntryInput, newId, type RuleEntry } from "@/modules/rules/types";
 import { cleanSettings, cleanState, EMPTY_STATE, isZone, type CharacterDcs, type Injury } from "./dcs";
 import { DCS_DEFAULTS } from "./defaults";
-import { autoReload, fillAllGuns, spend } from "@/modules/rules/ammo";
+import { autoReload, fillAllGuns, spend, wearGun } from "@/modules/rules/ammo";
 import { loadEntries } from "@/modules/rules/data";
 import { turnOf, type Battle, type Combat } from "./combat";
 import type { Owned } from "@/modules/rules/gear";
@@ -89,14 +89,25 @@ export type Spend = { characterId: string; uid: string; n: number; /** In a batt
 async function spendRounds(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], sp: Spend): Promise<string | null> {
   const n = Math.max(0, Math.min(999, Math.floor(Number(sp.n) || 0)));
   if (!n || !/^[0-9a-f-]{36}$/i.test(String(sp.characterId))) return null;
-  const { data: c } = await supabase.from("characters").select("rule_owned").eq("id", sp.characterId).maybeSingle<{ rule_owned: Owned[] | null }>();
+  const { data: c } = await supabase.from("characters").select("campaign_id, rule_owned").eq("id", sp.characterId).maybeSingle<{ campaign_id: string; rule_owned: Owned[] | null }>();
   if (!c) return null;
-  const next = spend(Array.isArray(c.rule_owned) ? c.rule_owned : [], String(sp.uid).slice(0, 20), n);
+  const owned = Array.isArray(c.rule_owned) ? c.rule_owned : [];
+  const gunUid = String(sp.uid).slice(0, 20);
+  const piece = owned.find((o) => o.uid === gunUid);
+  let next = spend(owned, gunUid, n);
+  // Every round fired wears the gun down a little.
+  const fired = Math.min(n, piece?.mag?.n ?? 0);
+  if (piece && fired > 0) {
+    const [s, { data: gun }] = await Promise.all([
+      battleOf(supabase, c.campaign_id),
+      supabase.from("rule_entries").select("id, kind, data, dcs").eq("id", piece.entryId).maybeSingle<Pick<RuleEntry, "id" | "kind" | "data" | "dcs">>(),
+    ]);
+    if (gun) next = wearGun(next, gunUid, gun, fired, s.gunWear);
+  }
   const { error } = await supabase.from("characters").update({ rule_owned: next, updated_at: new Date().toISOString() }).eq("id", sp.characterId);
   if (error) return error.message;
   if (sp.turn) {
-    const uid = String(sp.uid).slice(0, 20);
-    return spendTurn(supabase, sp.characterId, "ap", (c) => (sp.turn!.bolt ? { ...c, cycle: [...new Set([...c.cycle, uid])] } : c));
+    return spendTurn(supabase, sp.characterId, "ap", (c) => (sp.turn!.bolt ? { ...c, cycle: [...new Set([...c.cycle, gunUid])] } : c));
   }
   return null;
 }
@@ -265,13 +276,17 @@ export async function applyHit(campaignId: string, hit: ApplyHit): Promise<{ err
 
 /**
  * GM: an attack that did no damage (missed, jammed, suppressive fire): the
- * rounds come out of the gun and it goes into the hit log.
+ * rounds come out of the gun and it goes into the hit log. A jam (jammedId:
+ * the attacker) costs an action in a battle, but no rounds.
  */
-export async function recordShots(campaignId: string, input: { targetId: string | null; targetName: string; summary: string; detail: Record<string, unknown>; spend: Spend | null }): Promise<{ error?: string }> {
+export async function recordShots(campaignId: string, input: { targetId: string | null; targetName: string; summary: string; detail: Record<string, unknown>; spend: Spend | null; jammedId?: string | null }): Promise<{ error?: string }> {
   const t = await getT();
   const { supabase } = await requireUser();
   if (input.spend) {
     const e = await spendRounds(supabase, input.spend);
+    if (e) return { error: e };
+  } else if (input.jammedId && /^[0-9a-f-]{36}$/i.test(input.jammedId)) {
+    const e = await spendTurn(supabase, input.jammedId, "ap");
     if (e) return { error: e };
   }
   const { error } = await supabase.from("dcs_hits").insert({

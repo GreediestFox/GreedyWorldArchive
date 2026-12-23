@@ -1,5 +1,7 @@
 "use client";
 
+import { CONDITIONS, isConditionKey } from "@/modules/rules/condition";
+import { ConditionTable } from "@/modules/rules/condition-ui";
 import { useId, useState } from "react";
 import { useT } from "@/i18n/client";
 import { refKey } from "@/lib/formula";
@@ -321,11 +323,18 @@ export function DcsFields({
                 <input id={`${uid}-rec`} type="number" min={0} className="input" value={d.recoil ?? ""} placeholder={String(DEFAULT_RECOIL)} onChange={(e) => onChange({ ...d, recoil: numOr(e.target.value) })} data-testid="gun-recoil" />
               </div>
               <div>
-                <label className="label" htmlFor={`${uid}-rel`}>{t("Reliability %")}</label>
-                <input id={`${uid}-rel`} type="number" min={0} max={100} className="input" value={d.reliability ?? ""} placeholder="100" onChange={(e) => onChange({ ...d, reliability: numOr(e.target.value) })} data-testid="gun-reliability" />
+                <label className="label" htmlFor={`${uid}-cond`}>{t("Best condition it can be found in")}</label>
+                <select id={`${uid}-cond`} className="input" value={d.maxCond ?? ""} onChange={(e) => onChange({ ...d, maxCond: isConditionKey(e.target.value) ? e.target.value : undefined })} data-testid="gun-condition">
+                  <option value="">{t("No limit")}</option>
+                  {CONDITIONS.map((c) => <option key={c.key} value={c.key}>{t(c.label)}</option>)}
+                </select>
               </div>
             </div>
-            <p className="text-[0.8rem] text-muted">{t("Jam chance = 100 − reliability, plus 1 % for every 10 % of durability the piece has lost. Checked once per attack when jamming is on in the DCS settings.")}</p>
+            <p className="text-[0.8rem] text-muted">{t("The gun's durability decides its condition, and that its Treffsicherheit and jam chance. New pieces start at the best condition picked here, and repairs stop there. Without a durability number a picked condition counts out of 100.")}</p>
+            {!d.maxCond && !(Number(String(data.durability ?? "").replace(",", ".")) > 0) && (
+              <p className="text-[0.8rem] text-bad" data-testid="gun-no-durability">{t("This gun has no durability yet, so it doesn't use the condition scale: it jams at {n} %. Set a durability above or pick a condition.", { n: 100 - (d.reliability ?? 100) })}</p>
+            )}
+            <ConditionTable />
           </div>
         )}
         {st && !gun && (

@@ -8,6 +8,7 @@
 // documents disagree the campaign's DCS settings pick one; the defaults
 // follow the formula sheet.
 
+import { isConditionKey, type ConditionKey } from "@/modules/rules/condition";
 import { refKey } from "@/lib/formula";
 import { cleanBattle, cleanCombat, NO_BATTLE, type Battle, type Combat } from "./combat";
 
@@ -158,8 +159,10 @@ export type DcsSettings = {
   attack: "d20" | "range";
   /** Ballistics: most hits one burst or full-auto attack can make (each one worked out on its own). */
   maxHits: number;
-  /** Ballistics: guns can jam (reliability and the piece's condition). */
+  /** Ballistics: guns can jam (by the piece's condition). */
   jam: boolean;
+  /** Guns: durability lost per 10 rounds fired, in % of the maximum (0 = guns don't wear on their own). */
+  gunWear: number;
   /** Range attack: hit % points lost behind low / full cover (flanking cancels it). */
   coverLow: number;
   coverFull: number;
@@ -186,7 +189,7 @@ export type DcsSettings = {
   battle: Battle;
 };
 export const DEFAULT_SETTINGS: DcsSettings = {
-  hp: 50, multi: "best", curve: "linear", wear: "simple", resMin: -50, resMax: 80, attack: "range", maxHits: 5, jam: true,
+  hp: 50, multi: "best", curve: "linear", wear: "simple", resMin: -50, resMax: 80, attack: "range", maxHits: 5, jam: true, gunWear: 1,
   coverLow: 15, coverFull: 30, aim: 25, pointBlank: 2, pointBlankMult: 2, headMult: 2, armMult: 0.5, reflexDc: 15,
   ap: 2, move: 1, burstRounds: 5, burstPenalty: 30, burstMult: 1.5, autoPenalty: 50, autoMult: 3.5, battle: NO_BATTLE,
 };
@@ -197,7 +200,7 @@ export function cleanSettings(v: unknown): DcsSettings {
     const k = Number(x);
     return Number.isFinite(k) ? Math.min(hi, Math.max(lo, Math.round(k))) : d;
   };
-  // Multipliers: 0–10, two decimals.
+  // Multipliers and gun wear: 0–10, two decimals.
   const f = (x: unknown, d: number) => {
     const k = Number(String(x ?? "").replace(",", "."));
     return x === undefined || x === "" || x === null || !Number.isFinite(k) ? d : Math.min(10, Math.max(0, Math.round(k * 100) / 100));
@@ -212,6 +215,7 @@ export function cleanSettings(v: unknown): DcsSettings {
     attack: s.attack === "d20" ? "d20" : "range",
     maxHits: n(s.maxHits, 5, 1, 30),
     jam: s.jam === undefined ? true : s.jam === true || (s.jam as unknown) === "true",
+    gunWear: f(s.gunWear, 1),
     coverLow: n(s.coverLow, 15, 0, 100),
     coverFull: n(s.coverFull, 30, 0, 100),
     aim: n(s.aim, 25, 0, 100),
@@ -284,7 +288,9 @@ export type WeaponDcs = {
   fire?: FireFlags;
   /** Recoil: hit chance lost per follow-up shot of a burst, in % points (default 10). */
   recoil?: number;
-  /** Reliability 0–100 (default 100): 100 − reliability = jam chance in %, plus the piece's wear. */
+  /** The best condition this gun can be found in (rules/condition.ts): new pieces start there, repairs stop there. */
+  maxCond?: ConditionKey;
+  /** Older guns: 100 − reliability = jam chance in %. Only counts for guns without durability; no longer in the editor. */
   reliability?: number;
 };
 /** Older guns: rounds per mode. Newer: fire = the weapon's fire modes (Semi, Bolt, Burst, Automatic). */
@@ -462,6 +468,7 @@ export function cleanDcs(kind: string, v: unknown): Record<string, unknown> {
       out.fire = fire;
     }
     if (d.recoil !== undefined && d.recoil !== "") out.recoil = clampN(d.recoil, 0, 100);
+    if (isConditionKey(d.maxCond)) out.maxCond = d.maxCond;
     if (d.reliability !== undefined && d.reliability !== "") out.reliability = clampN(d.reliability, 0, 100);
     return out;
   }

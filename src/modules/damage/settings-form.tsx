@@ -39,10 +39,14 @@ export function DcsSettingsForm({ campaignId, settings }: { campaignId: string; 
           <div>
             <label className="label" htmlFor={`${uid}-jam`}>{t("Guns can jam")}</label>
             <select id={`${uid}-jam`} className="input" value={s.jam ? "1" : "0"} onChange={(e) => set({ jam: e.target.value === "1" })} data-testid="set-jam">
-              <option value="1">{t("Yes (reliability and wear)")}</option>
+              <option value="1">{t("Yes (by the gun's condition)")}</option>
               <option value="0">{t("No")}</option>
             </select>
           </div>
+        </div>
+        <div>
+          <label className="label" htmlFor={`${uid}-gunWear`}>{t("Guns: durability lost per 10 rounds fired, %")}</label>
+          <input id={`${uid}-gunWear`} type="number" min={0} max={10} step="0.1" className="input" value={s.gunWear} onChange={(e) => set({ gunWear: Number(e.target.value) })} data-testid="set-gunWear" />
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div><label className="label" htmlFor={`${uid}-coverLow`}>{t("Low cover: − hit %")}</label><input id={`${uid}-coverLow`} type="number" step="1" className="input" value={s.coverLow} onChange={(e) => set({ coverLow: Number(e.target.value) })} data-testid="set-coverLow" /></div>

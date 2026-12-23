@@ -228,11 +228,12 @@ export function CharacterRulesEditor({
                               <input aria-label={t("How many {name}?", { name: e.name })} type="number" min={0} className="input w-16 py-1" value={qty} onChange={(ev) => setPiece(o.uid!, { qty: Math.max(0, Number(ev.target.value) || 0) })} />
                               <span className="text-muted" data-no-i18n>× {fmt(w)} = <b className="text-foreground">{fmt(w * qty)}</b></span>
                             </span>
-                            {h && (h.skill || h.accuracy !== 0 || h.tagged.length > 0) && (
+                            {h && (h.skill || h.accuracy !== 0 || h.condition !== 0 || h.tagged.length > 0) && (
                               <span className="mt-1 block text-sm" data-testid="weapon-handling">
                                 {h.skill && <>{h.skill} <b>{fmt(h.skillValue)}</b> · </>}
                                 {t("Attack")} <b className="text-accent">{h.bonus >= 0 ? "+" : "−"}{fmt(Math.abs(h.bonus))}</b>
                                 {h.accuracy !== 0 && h.skill && <span className="text-muted"> ({t("Accuracy")} {fmt(h.accuracy)} + {h.skill} {fmt(h.skillValue)})</span>}
+                                {h.condition !== 0 && <span className="text-muted"> ({t("Condition")} {h.condition > 0 ? "+" : "−"}{fmt(Math.abs(h.condition))})</span>}
                                 {h.damage !== 0 && <> · {t("Damage")} <b className="text-accent">{h.damage > 0 ? "+" : "−"}{fmt(Math.abs(h.damage))}</b></>}
                               </span>
                             )}

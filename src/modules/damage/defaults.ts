@@ -42,7 +42,7 @@ const ammo = (name: string, caliber: string, dice: string, d: AmmoDcs, desc: str
   kind: "ammo", name, short_desc: desc, data: { damage: dice, damage_type: T.ba, caliber, weight }, dcs: d,
 });
 const gun = (name: string, caliber: string, magazine: number, d: WeaponDcs, desc: string, extra: Record<string, string | number> = {}): DcsDefault => ({
-  kind: "weapon", name, short_desc: desc, data: { caliber, magazine, ...extra }, dcs: d,
+  kind: "weapon", name, short_desc: desc, data: { caliber, magazine, durability: 100, ...extra }, dcs: d,
 });
 
 export const DCS_DEFAULTS: DcsDefault[] = [
@@ -103,11 +103,11 @@ export const DCS_DEFAULTS: DcsDefault[] = [
   ammo("Schwere Gewehrpatrone", "Schweres Gewehr", "3W10", { pen: 30, penFlat: 2 }, "Höherer Aufprall (P 30%, P_flat 2).", 0.03),
   ammo("Schrot (Posten)", "Schrot", "4W8", { bands: [{ to: 1, dice: "4W8" }, { to: 2, dice: "3W8" }, { to: 4, dice: "1W8" }] }, "Feld 1: 4W8, Feld 2: 3W8, weiter 1W8.", 0.04),
   ammo("Flintenlaufgeschoss", "Schrot", "3W10", { pen: 15, penFlat: 1 }, "Alternative für die Flinte (P 15%, P_flat 1).", 0.04),
-  gun("EP01 Dienstpistole", "Pistole", 15, { tiles: [90, 75, 50], recoil: 10, reliability: 98 }, "Halbautomatische Pistole, lädt Pistolenpatronen.", { range: "3 Felder", weight: 1, hands: "1" }),
-  gun("EP01 Sturmgewehr", "Gewehr", 30, { accuracy: 2, tiles: [90, 88, 84, 78, 70, 60, 48, 35], modes: { burst: 3, auto: 10 }, recoil: 10, reliability: 97 }, "Einzelfeuer, Feuerstoß (3) und Dauerfeuer; lädt Gewehrpatronen.", { range: "8 Felder", weight: 3.5, hands: "2" }),
-  gun("EP01 Karabiner", "Gewehr", 30, { accuracy: 1, tiles: [90, 85, 76, 64, 50, 35], modes: { auto: 10 }, recoil: 12, reliability: 95 }, "Kürzer als das Sturmgewehr: gleiche Munition, andere Handhabung.", { range: "6 Felder", weight: 3, hands: "2" }),
-  gun("EP01 Repetierflinte", "Schrot", 6, { tiles: [90, 70, 45, 25], recoil: 20, reliability: 99 }, "Lädt Schrot oder Flintenlaufgeschosse.", { range: "4 Felder", weight: 3.5, hands: "2" }),
-  gun("EP01 Schweres Gewehr", "Schweres Gewehr", 10, { accuracy: 2, tiles: [85, 85, 84, 82, 80, 77, 74, 70, 66, 61, 55, 49, 42, 35, 30], recoil: 25, reliability: 97 }, "Präzisionsgewehr für schwere Patronen.", { range: "15 Felder", weight: 7, hands: "2" }),
+  gun("EP01 Dienstpistole", "Pistole", 15, { tiles: [90, 75, 50], recoil: 10 }, "Halbautomatische Pistole, lädt Pistolenpatronen.", { range: "3 Felder", weight: 1, hands: "1" }),
+  gun("EP01 Sturmgewehr", "Gewehr", 30, { accuracy: 2, tiles: [90, 88, 84, 78, 70, 60, 48, 35], modes: { burst: 3, auto: 10 }, recoil: 10 }, "Einzelfeuer, Feuerstoß (3) und Dauerfeuer; lädt Gewehrpatronen.", { range: "8 Felder", weight: 3.5, hands: "2" }),
+  gun("EP01 Karabiner", "Gewehr", 30, { accuracy: 1, tiles: [90, 85, 76, 64, 50, 35], modes: { auto: 10 }, recoil: 12 }, "Kürzer als das Sturmgewehr: gleiche Munition, andere Handhabung.", { range: "6 Felder", weight: 3, hands: "2" }),
+  gun("EP01 Repetierflinte", "Schrot", 6, { tiles: [90, 70, 45, 25], recoil: 20 }, "Lädt Schrot oder Flintenlaufgeschosse.", { range: "4 Felder", weight: 3.5, hands: "2" }),
+  gun("EP01 Schweres Gewehr", "Schweres Gewehr", 10, { accuracy: 2, tiles: [85, 85, 84, 82, 80, 77, 74, 70, 66, 61, 55, 49, 42, 35, 30], recoil: 25 }, "Präzisionsgewehr für schwere Patronen.", { range: "15 Felder", weight: 7, hands: "2" }),
 
   { kind: "perk", name: "Rüstungstraining I", short_desc: "+5% effektive AR.", effects: [["AR %", "+", "5"]] },
   { kind: "perk", name: "Rüstungstraining II", short_desc: "+10% effektive AR.", effects: [["AR %", "+", "10"]] },
