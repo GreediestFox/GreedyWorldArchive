@@ -418,3 +418,35 @@ h1 em {
     )
     0 0 / 22px 22px;
 }
+
+/*
+ * Plain reading font, as on game wikis: the browser's own sans-serif (Arial
+ * on Windows) for text, titles and buttons. Every font of the site goes
+ * through these four variables, so it works for any part put inside.
+ */
+.wiki-text {
+  --font-almendra: sans-serif;
+  --font-grenze: sans-serif;
+  --font-fell: sans-serif;
+  --font-fell-sc: sans-serif;
+  font-family: sans-serif;
+  font-size: 0.95rem;
+}
+.wiki-text :is(h1, h2, h3, .eyebrow, .btn, .btn-ghost) {
+  letter-spacing: normal;
+}
+.wiki-text h1 {
+  font-size: 2.25rem;
+  font-weight: 400;
+  text-shadow: none;
+}
+.wiki-text h2 {
+  font-size: 1.6rem;
+  font-weight: 500;
+}
+.wiki-text h3 {
+  font-size: 1.2rem;
+}
+.wiki-text :is(.eyebrow, .btn, .btn-ghost) {
+  font-size: 0.85rem;
+}

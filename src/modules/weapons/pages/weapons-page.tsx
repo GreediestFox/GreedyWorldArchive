@@ -88,7 +88,7 @@ async function Weapons({ params }: PageProps<"/campaigns/[id]/weapons">) {
   const named = (s: Section) => s.subs.filter((x) => x.title && x.title !== s.title);
 
   return (
-    <div className="space-y-6">
+    <div className="wiki-text space-y-6">
       <PageHeader back={`/campaigns/${id}`} backLabel={campaign.name} eyebrow={t("Overview")} title={t("Weapons")}>
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-muted">{t("Click a weapon for all its values, or a cartridge for its ammunition.")}</p>
@@ -105,7 +105,7 @@ async function Weapons({ params }: PageProps<"/campaigns/[id]/weapons">) {
 
       {shown.length > 0 && (
         <details open id="contents" className="w-fit min-w-60 max-w-full scroll-mt-20 border border-line/20 bg-panel-2 px-4 py-2" data-testid="contents">
-          <summary className="cursor-pointer font-sc tracking-wide">{t("Contents")}</summary>
+          <summary className="cursor-pointer font-bold">{t("Contents")}</summary>
           <ol className="mt-1 space-y-0.5 pb-1">
             {shown.map((s, i) => (
               <li key={s.id}>
