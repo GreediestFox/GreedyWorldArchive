@@ -1,5 +1,8 @@
 import Link from "next/link";
+import { nameCell, val } from "@/components/wiki-cells";
+import { WikiTable } from "@/components/wiki-table";
 import { getT } from "@/i18n/server";
+import { listView } from "@/lib/list-view";
 import type { CampaignContext } from "@/modules/types";
 import { NewTemplateForm } from "./new-template-form";
 import type { SheetTemplate } from "./templates";
@@ -24,6 +27,28 @@ export async function SheetTemplatesPanel({ ctx, number }: { ctx: CampaignContex
         {t("The sheets players can pick from when they create a character. Choose which blocks a sheet holds, in which order, and which show on the small overview. Drafts stay hidden from players.")}
       </p>
       {tplRes.error && <p className="text-sm text-bad">{t("The database update 0011 has not been run yet.")}</p>}
+      {templates.length > 0 && (await listView()) === "table" ? (
+        <WikiTable
+          label={t("Character sheets")}
+          cols={[
+            { key: "name", label: t("Name"), kind: "name" },
+            { key: "status", label: t("Status") },
+            { key: "blocks", label: t("Blocks") },
+            { key: "used", label: t("Characters") },
+            { key: "go", label: t("Actions"), fixed: true },
+          ]}
+          rows={templates.map((x) => ({
+            id: x.id,
+            cells: {
+              name: nameCell(x.name, `/gm/${campaign.id}/sheets/${x.id}`),
+              status: val(x.published ? t("Players can pick it") : t("Draft")),
+              blocks: val(x.layout?.blocks?.length ?? 0),
+              used: val(used.get(x.id) ?? 0),
+              go: val(1, <Link href={`/gm/${campaign.id}/sheets/${x.id}`} className="text-accent hover:underline">{t("Design this sheet →")}</Link>),
+            },
+          }))}
+        />
+      ) : (
       <ul className="grid gap-3 md:grid-cols-2">
         {templates.map((x) => (
           <li key={x.id}>
@@ -40,6 +65,7 @@ export async function SheetTemplatesPanel({ ctx, number }: { ctx: CampaignContex
           </li>
         ))}
       </ul>
+      )}
       <details className="card">
         <summary className="cursor-pointer font-head text-2xl font-bold">{t("+ New character sheet")}</summary>
         <div className="mt-4">

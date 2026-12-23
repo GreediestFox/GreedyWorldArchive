@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ListSwitch } from "@/components/list-switch";
+import { nameCell, val } from "@/components/wiki-cells";
+import { WikiTable } from "@/components/wiki-table";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
+import { listView } from "@/lib/list-view";
 import { deleteHit } from "../actions";
 import { BodySummary } from "../body-summary";
 import { loadDcs } from "../data";
@@ -24,6 +28,20 @@ async function Hub({ params }: PageProps<"/campaigns/[id]/damage">) {
     loadDcs(supabase, id, { hits: 20 }),
   ]);
   if (!isGm && !isObserver) notFound();
+  const view = await listView();
+  const when = (d: string) => new Date(d).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
+  const steps = (h: (typeof hits)[number]) => (
+    <ol className="mt-2 space-y-0.5 font-mono text-[0.8rem]">
+      {(Array.isArray(h.detail?.steps) ? (h.detail.steps as { title: string; calc?: string; result?: string }[]) : []).map((s, i) => (
+        <li key={i}><span className="font-sans">{t(s.title)}</span>{s.calc ? `: ${s.calc}` : ""}{s.result ? ` = ${t(s.result)}` : ""}</li>
+      ))}
+    </ol>
+  );
+  const remove = (hitId: string) => (
+    <form action={deleteHit.bind(null, id, hitId)}>
+      <button className="btn-ghost btn-danger px-3 py-1 text-sm">{t("Delete from the log")}</button>
+    </form>
+  );
 
   return (
     <div className="space-y-8">
@@ -42,8 +60,26 @@ async function Hub({ params }: PageProps<"/campaigns/[id]/damage">) {
 
       <section className="space-y-4">
         <h2 className="section-title">{t("The party")}</h2>
+        {characters.length + hits.length > 0 && <ListSwitch view={view} />}
         {!characters.length && <p className="text-muted">{t("No characters yet.")}</p>}
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {view === "table" ? characters.length > 0 && (
+          <WikiTable
+            label={t("The party")}
+            cols={[
+              { key: "name", label: t("Name"), kind: "name" },
+              { key: "hp", label: t("Condition"), kind: "text" },
+              { key: "hit", label: t("Actions"), fixed: true },
+            ]}
+            rows={characters.map((c) => ({
+              id: c.id,
+              cells: {
+                name: nameCell(c.name, `${base}/${c.id}`),
+                hp: val(c.hp, <BodySummary c={c} />),
+                hit: isGm ? val(1, <Link href={`${base}/hit?target=${c.id}`} className="btn-ghost px-3 py-1 text-sm">{t("Hit →")}</Link>) : undefined,
+              },
+            }))}
+          />
+        ) : <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {characters.map((c) => (
             <li key={c.id} className="card space-y-2" data-testid="party-card">
               <div className="flex items-baseline justify-between gap-2">
@@ -53,34 +89,43 @@ async function Hub({ params }: PageProps<"/campaigns/[id]/damage">) {
               <BodySummary c={c} />
             </li>
           ))}
-        </ul>
+        </ul>}
       </section>
 
       <section className="space-y-4">
         <h2 className="section-title">{t("Hit log")}</h2>
         {!hits.length && <p className="text-muted">{t("No hits registered yet.")}</p>}
-        <ul className="space-y-2">
+        {view === "table" ? hits.length > 0 && (
+          <WikiTable
+            label={t("Hit log")}
+            cols={[
+              { key: "date", label: t("Date"), kind: "name" },
+              { key: "hit", label: t("Hit"), kind: "text" },
+              { key: "actions", label: t("Actions"), fixed: true },
+            ]}
+            rows={hits.map((h) => ({
+              id: h.id,
+              cells: {
+                date: val(h.created_at, <span className="text-muted">{when(h.created_at)}</span>),
+                hit: val(h.summary, <details><summary className="cursor-pointer" data-no-i18n>{h.summary}</summary>{steps(h)}</details>),
+                actions: isGm ? val(1, remove(h.id)) : undefined,
+              },
+            }))}
+          />
+        ) : <ul className="space-y-2">
           {hits.map((h) => (
             <li key={h.id} className="card">
               <details>
                 <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-3">
-                  <span className="text-sm text-muted">{new Date(h.created_at).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}</span>
+                  <span className="text-sm text-muted">{when(h.created_at)}</span>
                   <span data-no-i18n>{h.summary}</span>
                 </summary>
-                <ol className="mt-2 space-y-0.5 font-mono text-[0.8rem]">
-                  {(Array.isArray(h.detail?.steps) ? (h.detail.steps as { title: string; calc?: string; result?: string }[]) : []).map((s, i) => (
-                    <li key={i}><span className="font-sans">{t(s.title)}</span>{s.calc ? `: ${s.calc}` : ""}{s.result ? ` = ${t(s.result)}` : ""}</li>
-                  ))}
-                </ol>
-                {isGm && (
-                  <form action={deleteHit.bind(null, id, h.id)} className="mt-2">
-                    <button className="btn-ghost btn-danger px-3 py-1 text-sm">{t("Delete from the log")}</button>
-                  </form>
-                )}
+                {steps(h)}
+                {isGm && <div className="mt-2">{remove(h.id)}</div>}
               </details>
             </li>
           ))}
-        </ul>
+        </ul>}
         {isGm && <p className="text-[0.85rem] text-muted">{t("Deleting a log entry doesn't undo the hit; change HP and condition on the character's page.")}</p>}
       </section>
 

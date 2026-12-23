@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ListSwitch } from "@/components/list-switch";
 import { PageHeader } from "@/components/page-header";
+import { nameCell, photoCell, textCell, val } from "@/components/wiki-cells";
+import { WikiTable } from "@/components/wiki-table";
 import { getLang, getT } from "@/i18n/server";
 import { loadCampaign } from "@/lib/campaign";
+import { listView } from "@/lib/list-view";
 import type { NotebookPage } from "@/lib/types";
 import { createNotebookPage } from "../actions";
 
@@ -26,6 +30,7 @@ async function Notebook({ params, searchParams }: PageProps<"/campaigns/[id]/not
     .limit(100)
     .returns<NotebookPage[]>();
   const pages = data ?? [];
+  const view = await listView();
   const when = new Intl.DateTimeFormat(lang === "de" ? "de-DE" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
 
   return (
@@ -36,8 +41,32 @@ async function Notebook({ params, searchParams }: PageProps<"/campaigns/[id]/not
         </form>
       </PageHeader>
       {typeof sp.error === "string" && <p className="text-sm text-bad">{sp.error}</p>}
+      {pages.length > 0 && <ListSwitch view={view} />}
       {pages.length === 0 ? (
         <p className="text-muted">{t("Your notebook is empty. Start a page to sketch a map or jot down what happened.")}</p>
+      ) : view === "table" ? (
+        <WikiTable
+          label={t("Notebook")}
+          cols={[
+            { key: "title", label: t("Title"), kind: "name" },
+            { key: "image", label: t("Picture"), kind: "widePic" },
+            { key: "text", label: t("Text"), kind: "text" },
+            { key: "changed", label: t("Last changed") },
+          ]}
+          rows={pages.map((p) => {
+            const href = `/campaigns/${id}/notebook/${p.id}`;
+            return {
+              id: p.id,
+              cells: {
+                title: nameCell(p.title || t("Untitled page"), href),
+                // Drawings are made on dark paper.
+                image: { ...photoCell(href, p.drawing), show: <span className="block bg-[#120809]">{photoCell(href, p.drawing).show}</span> },
+                text: textCell(p.body),
+                changed: val(p.updated_at, when.format(new Date(p.updated_at))),
+              },
+            };
+          })}
+        />
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {pages.map((p) => (

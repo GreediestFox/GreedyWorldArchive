@@ -762,7 +762,7 @@ function Stage({ shown, loading, isGm, board }: { shown: Shown; loading: boolean
   }
   return (
     <p className="grid h-full place-items-center text-muted">
-      <a href={url} target="_blank" rel="noreferrer" className="text-accent underline">{t("Open")} {content.title}</a>
+      <a href={url} target="_blank" rel="noreferrer" className="text-accent underline">{t("Open:")} {content.title}</a>
     </p>
   );
 }

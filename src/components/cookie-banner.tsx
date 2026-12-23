@@ -64,6 +64,7 @@ export function CookieBanner() {
                 <li>{t("gwa-remember: whether you ticked Remember me.")}</li>
                 <li>{t("lang: English or German, if you picked one.")}</li>
                 <li>{t("gwa-rules-view: how the rules book shows its entries (cards, pictures, list…), if you picked a view.")}</li>
+                <li>{t("gwa-list-view: whether lists are shown as tables or as tiles, if you picked one.")}</li>
                 <li>{t("Your theme and this notice are saved in the browser's local storage, not in a cookie.")}</li>
               </ul>
             </details>

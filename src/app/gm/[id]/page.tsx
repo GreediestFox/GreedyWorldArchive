@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { ListSwitch } from "@/components/list-switch";
+import { val } from "@/components/wiki-cells";
+import { WikiTable } from "@/components/wiki-table";
+import { listView } from "@/lib/list-view";
 import { loadCampaign } from "@/lib/campaign";
 import { ROLE_LABELS, type Role, type SessionNote } from "@/lib/types";
 import { MODULES } from "@/modules";
@@ -39,6 +43,7 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
   ]);
   const observerCode = secretRes.data?.observer_code;
   const notes = notesRes.data ?? [];
+  const view = await listView();
   const sorted = [...members].sort(
     (a, b) =>
       ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) ||
@@ -119,7 +124,28 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
       <section className="space-y-4">
         <p className="num">II</p>
         <h2 className="section-title">{t("Members")}</h2>
-        <ul className="divide-y divide-line/10 border border-line/10 bg-panel">
+        <ListSwitch view={view} />
+        {view === "table" ? (
+          <WikiTable
+            label={t("Members")}
+            cols={[
+              { key: "name", label: t("Name"), kind: "name" },
+              { key: "role", label: t("Role") },
+              { key: "actions", label: t("Actions"), fixed: true, wrap: true },
+            ]}
+            rows={sorted.map((m) => {
+              const name = m.profiles?.display_name || t("Unknown");
+              return {
+                id: m.user_id,
+                cells: {
+                  name: val(name, <><b>{name}</b>{m.user_id === userId && <span className="ml-2 text-sm text-muted">{t("(you)")}</span>}</>),
+                  role: val(ROLE_ORDER.indexOf(m.role), t(ROLE_LABELS[m.role])),
+                  actions: val(1, <div className="lg:min-w-64"><MemberControls campaignId={id} userId={m.user_id} role={m.role} isMe={m.user_id === userId} /></div>),
+                },
+              };
+            })}
+          />
+        ) : <ul className="divide-y divide-line/10 border border-line/10 bg-panel">
           {sorted.map((m) => (
             <li key={m.user_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <span>
@@ -130,7 +156,7 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
               <MemberControls campaignId={id} userId={m.user_id} role={m.role} isMe={m.user_id === userId} />
             </li>
           ))}
-        </ul>
+        </ul>}
         <p className="text-sm text-muted">{t("A campaign always keeps at least one GM. Removing someone does not delete their characters.")}</p>
       </section>
 

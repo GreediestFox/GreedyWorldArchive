@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ListSwitch } from "@/components/list-switch";
+import { nameCell, textCell, val } from "@/components/wiki-cells";
+import { WikiTable } from "@/components/wiki-table";
+import { listView } from "@/lib/list-view";
 import { requireUser } from "@/lib/auth";
 import { CharacterSheetForm } from "../sheet-form";
 import type { SheetTemplate } from "../templates";
@@ -29,6 +33,8 @@ async function NewContent({ params, searchParams }: PageProps<"/campaigns/[id]/c
   const back = `/campaigns/${id}/characters`;
 
   if (!template && templates.length > 0) {
+    const view = await listView();
+    const pick = (x: SheetTemplate) => `/campaigns/${id}/characters/new?template=${x.id}`;
     return (
       <div className="space-y-6">
         <Link href={back} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {t("Characters")}</Link>
@@ -36,10 +42,32 @@ async function NewContent({ params, searchParams }: PageProps<"/campaigns/[id]/c
           <p className="eyebrow">{t("New character")}</p>
           <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{t("Which character sheet do you want to create?")}</h1>
         </div>
+        <ListSwitch view={view} />
+        {view === "table" ? (
+          <WikiTable
+            testId="template-picker"
+            label={t("Which character sheet do you want to create?")}
+            cols={[
+              { key: "name", label: t("Name"), kind: "name" },
+              { key: "desc", label: t("Description"), kind: "text" },
+              { key: "status", label: t("Status") },
+              { key: "go", label: t("Actions"), fixed: true },
+            ]}
+            rows={templates.map((x) => ({
+              id: x.id,
+              cells: {
+                name: nameCell(x.name, pick(x)),
+                desc: textCell(x.description),
+                status: val(x.published ? null : t("Draft")),
+                go: val(1, <Link href={pick(x)} className="btn-ghost px-3 py-1 text-sm">{t("Create with this sheet →")}</Link>),
+              },
+            }))}
+          />
+        ) : (
         <ul className="grid gap-3 md:grid-cols-2" data-testid="template-picker">
           {templates.map((x) => (
             <li key={x.id}>
-              <Link href={`/campaigns/${id}/characters/new?template=${x.id}`} className="group block border border-border bg-panel p-4 transition hover:border-accent">
+              <Link href={pick(x)} className="group block border border-border bg-panel p-4 transition hover:border-accent">
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-head text-2xl font-bold group-hover:text-accent">{x.name}</span>
                   {!x.published && <span className="chip text-muted">{t("Draft")}</span>}
@@ -50,6 +78,7 @@ async function NewContent({ params, searchParams }: PageProps<"/campaigns/[id]/c
             </li>
           ))}
         </ul>
+        )}
       </div>
     );
   }

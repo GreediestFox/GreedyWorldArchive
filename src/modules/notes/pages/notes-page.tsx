@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ListSwitch } from "@/components/list-switch";
+import { listView } from "@/lib/list-view";
 import { loadCampaign } from "@/lib/campaign";
 import type { SessionNote } from "@/lib/types";
 import { NoteForm } from "../note-form";
@@ -45,6 +47,7 @@ async function Notes({ params }: PageProps<"/campaigns/[id]/notes">) {
         </details>
       )}
 
+      {notes.length > 0 && <ListSwitch view={await listView()} />}
       <NotesList campaignId={id} notes={notes} canEdit={isGm} openFirst />
     </div>
   );

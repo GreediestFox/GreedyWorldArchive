@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ListSwitch } from "@/components/list-switch";
 import { PageHeader } from "@/components/page-header";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
+import { listView } from "@/lib/list-view";
 import type { Character } from "@/lib/types";
 import { signedUrls } from "@/modules/library/signed-urls";
 import { CharacterCard } from "../character-card";
+import { CharacterTable } from "../character-table";
 
 export const metadata: Metadata = { title: "Characters · Greedy World Archive" };
 
@@ -33,6 +36,7 @@ async function Characters({ params, searchParams }: PageProps<"/campaigns/[id]/c
   const urls = await signedUrls(supabase, all.map((c) => c.token_image_path).filter((p): p is string => Boolean(p)));
   const mine = all.filter((c) => c.owner_id === userId);
   const others = all.filter((c) => c.owner_id !== userId);
+  const view = await listView();
   const card = (c: Character, playedBy?: string) => (
     <li key={c.id}>
       <CharacterCard
@@ -63,11 +67,15 @@ async function Characters({ params, searchParams }: PageProps<"/campaigns/[id]/c
         </nav>
       </PageHeader>
 
+      {all.length > 0 && <ListSwitch view={view} />}
+
       {!isObserver && (
         <section className="space-y-3">
           <h2 className="section-title">{t("My characters")}</h2>
           {mine.length === 0 ? (
             <p className="text-muted">{t("You have no character in this campaign yet.")}</p>
+          ) : view === "table" ? (
+            <CharacterTable key={sort} characters={mine} campaignId={id} urls={urls} label={t("My characters")} />
           ) : (
             <ul className="grid gap-3 md:grid-cols-2">{mine.map((c) => card(c))}</ul>
           )}
@@ -78,6 +86,8 @@ async function Characters({ params, searchParams }: PageProps<"/campaigns/[id]/c
         <h2 className="section-title">{isObserver ? t("The party") : t("The rest of the party")}</h2>
         {others.length === 0 ? (
           <p className="text-muted">{t("No other characters yet.")}</p>
+        ) : view === "table" ? (
+          <CharacterTable key={sort} characters={others} campaignId={id} urls={urls} playedBy={(c) => nameOf(c.owner_id)} label={t("The party")} />
         ) : (
           <ul className="grid gap-3 md:grid-cols-2">{others.map((c) => card(c, nameOf(c.owner_id)))}</ul>
         )}

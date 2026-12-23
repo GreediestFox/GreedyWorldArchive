@@ -2,12 +2,17 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ListSwitch } from "@/components/list-switch";
+import { nameCell, val, Wide } from "@/components/wiki-cells";
+import { WikiTable } from "@/components/wiki-table";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
+import { listView } from "@/lib/list-view";
 import { iconLinks, loadEntries } from "../data";
 import { PlaceholdersForm } from "../placeholders-form";
 import { QuickCreate } from "../quick-create";
+import { RulesTable } from "../rules-table";
 import { CHOICE_LABELS, KIND_FIELDS, KIND_SET, RULE_KINDS, type RuleEntry, type RuleKind } from "../types";
 import { isView, RuleEntries, VIEW_COOKIE, type RuleView } from "../views";
 import { ViewSwitch } from "../view-switch";
@@ -60,6 +65,9 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
   for (const [k, v] of Object.entries(sp)) if (k.startsWith("f_") && kind && KIND_FIELDS[kind].some((f) => `f_${f.key}` === k)) facets[k.slice(2)] = many(v)[0] ?? "";
   const cookieView = (await cookies()).get(VIEW_COOKIE)?.value;
   const view: RuleView = isView(cookieView) ? cookieView : "cards";
+
+  // Tables by default; "tiles" keeps the five older views.
+  const list = await listView();
 
   const { supabase } = await requireUser(base);
   const [{ campaign, isGm, seesAll }, { entries: all, missing }] = await Promise.all([loadCampaign(id, base), loadEntries(supabase, id)]);
@@ -126,6 +134,47 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
         {hero}
         {missing && <p className="text-sm text-bad">{t("The database update 0012 has not been run yet.")}</p>}
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="min-w-0 space-y-4">
+          <ListSwitch view={list} />
+          {list === "table" ? (
+            <WikiTable
+              testId="folders"
+              label={t("Folders")}
+              cols={[
+                { key: "name", label: t("Folder"), kind: "name" },
+                { key: "image", label: t("Picture"), kind: "pic" },
+                { key: "n", label: t("Entries") },
+                { key: "desc", label: t("Description"), kind: "text" },
+              ]}
+              rows={[
+                ...RULE_KINDS.map((k) => {
+                  const inside = visible.filter((e) => e.kind === k.kind);
+                  const pics = inside.filter((e) => e.icon_path && links[e.icon_path]).slice(0, 4);
+                  return {
+                    id: k.kind,
+                    dim: !inside.length,
+                    cells: {
+                      name: nameCell(t(k.plural), folderHref(k.kind)),
+                      image: {
+                        v: pics.length ? 1 : null,
+                        show: (
+                          <Link href={folderHref(k.kind)} tabIndex={-1} aria-hidden className={`mx-auto grid size-28 gap-1 ${pics.length > 1 ? "grid-cols-2 grid-rows-2" : ""}`}>
+                            {pics.map((e) => (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img key={e.id} src={links[e.icon_path!]} alt="" loading="lazy" className="size-full min-h-0 object-contain" />
+                            ))}
+                          </Link>
+                        ),
+                      },
+                      n: val(inside.length),
+                      desc: val(t(k.hint)),
+                    },
+                  };
+                }),
+                { id: "all", cells: { name: nameCell(t("All entries"), `${base}?kind=all`), n: val(visible.length) } },
+              ]}
+            />
+          ) : (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-4 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]" data-testid="folders">
             {RULE_KINDS.map((k) => {
               const list = visible.filter((e) => e.kind === k.kind);
@@ -158,6 +207,8 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
               </Link>
             </li>
           </ul>
+          )}
+          </div>
           <aside className="space-y-6 lg:sticky lg:top-20">{gmPanel}</aside>
         </div>
       </div>
@@ -308,16 +359,21 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
     </div>
   );
 
+  const table = list === "table";
+  // The tables need the whole width, so what stands beside the tiles folds away above them.
+  const Frame = table ? Wide : "div";
+
   return (
     <div className="space-y-6">
       {hero}
       {missing && <p className="text-sm text-bad">{t("The database update 0012 has not been run yet.")}</p>}
       {folderTabs}
 
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <Frame className={table ? "" : "grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]"}>
         <div className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line/10 pb-2" data-testid="toolbar">
             <p className="mr-auto font-sc text-muted">{t("{n} entries", { n: shown.length })}</p>
+            <ListSwitch view={list} />
             <div className="flex flex-wrap items-center gap-1 font-sc text-sm text-muted" data-testid="sort">
               {t("Sort")}
               {sortOpts.map((o) => (
@@ -333,7 +389,7 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
                 ))}
               </div>
             )}
-            <ViewSwitch view={view} />
+            {!table && <ViewSwitch view={view} />}
           </div>
           {anyFilter && (
             <div className="flex flex-wrap items-center gap-1.5">
@@ -346,9 +402,15 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
               <Link href={href({ tags: [], vis: "", pic: "", bonus: false, facets: {} })} className="text-sm text-accent underline">{t("Clear")}</Link>
             </div>
           )}
-          <details className="lg:hidden">
+          {table && gmPanel && (
+            <details data-testid="new-entry">
+              <summary className="btn-ghost cursor-pointer">{kind ? t("New in {folder}", { folder: kindPlural(kind) }) : t("New entry")}</summary>
+              <div className="mt-3 max-w-xl">{gmPanel}</div>
+            </details>
+          )}
+          <details className={table ? "" : "lg:hidden"}>
             <summary className="btn-ghost cursor-pointer">{t("Filter")}</summary>
-            <div className="mt-3 border border-line/10 bg-panel-2 p-4">{filters}</div>
+            <div className={`mt-3 border border-line/10 bg-panel-2 p-4 ${table ? "sm:columns-2 lg:columns-4 [&>div>div]:break-inside-avoid" : ""}`}>{filters}</div>
           </details>
           {shown.length === 0 ? (
             <p className="text-muted">{all.length ? t("Nothing matches.") : isGm ? t("No entries yet. Make the first one.") : t("Nothing here yet.")}</p>
@@ -360,20 +422,24 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
                     {g.title} <small className="font-sc text-base text-muted">{g.entries.length}</small>
                   </h2>
                 )}
+                {table ? (
+                  <RulesTable key={`${sort}-${dir}`} entries={g.entries} links={links} campaignId={id} folder={kind} isGm={isGm} label={g.title || (kind ? kindPlural(kind) : t("All entries"))} />
+                ) : (
                 <RuleEntries view={view} entries={g.entries} links={links} base={base} kindLabel={kindLabel} showKind={!kind} folder={kind} t={t} />
+                )}
               </section>
             ))
           )}
         </div>
 
-        <aside className="space-y-6 lg:sticky lg:top-20">
+        {!table && <aside className="space-y-6 lg:sticky lg:top-20">
           {gmPanel}
           <div className="hidden max-h-[calc(100vh-8rem)] overflow-auto border border-line/10 bg-panel-2 p-4 lg:block">
             <h2 className="mb-3 font-sc text-lg text-muted">{t("Browse")}</h2>
             {filters}
           </div>
-        </aside>
-      </div>
+        </aside>}
+      </Frame>
     </div>
   );
 }

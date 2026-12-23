@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { ListSwitch } from "@/components/list-switch";
+import { nameCell, photoCell, tagsCell, textCell, val, Wide } from "@/components/wiki-cells";
+import { WikiTable } from "@/components/wiki-table";
+import { VisibilityBadge } from "@/components/visibility-badge";
+import { listView } from "@/lib/list-view";
 import { UploadForm } from "@/modules/library/upload-form";
 import { formatSize, previewOf } from "@/modules/library/files";
 import { signedLinks } from "@/lib/signed-links";
 import { FILE_KINDS, isFileKind, kindLabel, type CampaignFile, type FileKind } from "@/lib/types";
 import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
-import { getT } from "@/i18n/server";
+import { getLang, getT } from "@/i18n/server";
 
 type Filters = {
   q: string;
@@ -104,6 +109,8 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
   const images = shown.filter((file) => previewOf(file.mime_type) === "image");
   const signed = await signedLinks(supabase, images.map((file) => file.storage_path));
 
+  const view = await listView();
+  const when = new Intl.DateTimeFormat((await getLang()) === "de" ? "de-DE" : "en-GB", { dateStyle: "medium" });
   const filtered = f.q || f.tag || f.kind !== "all" || f.show !== "all";
 
   return (
@@ -209,8 +216,41 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
         )}
       </div>
 
+      {shown.length > 0 && <ListSwitch view={view} />}
       {shown.length === 0 ? (
         <p className="text-muted">{all.length === 0 ? t("The library is empty. Upload your first map or lore file above.") : t("Nothing matches these filters.")}</p>
+      ) : view === "table" ? (
+        <Wide>
+          <WikiTable
+            key={f.sort}
+            label={t("Library")}
+            cols={[
+              { key: "title", label: t("Title"), kind: "name" },
+              { key: "image", label: t("Picture"), kind: "widePic" },
+              { key: "kind", label: t("Kind"), wrap: true },
+              { key: "desc", label: t("Description"), kind: "text" },
+              { key: "tags", label: t("Tags"), wrap: true },
+              { key: "date", label: t("Uploaded"), wrap: true },
+              { key: "visible", label: t("Visibility") },
+            ]}
+            rows={shown.map((file) => {
+              const kind = previewOf(file.mime_type);
+              const href = `${base}/${file.id}`;
+              return {
+                id: file.id,
+                cells: {
+                  title: nameCell(file.title, href),
+                  image: photoCell(href, kind === "image" ? signed.get(file.storage_path) : null, GLYPH[kind] ?? "?"),
+                  kind: val(t(kindLabel(file.kind)), <>{t(kindLabel(file.kind))}<small className="ml-1.5 whitespace-nowrap text-muted lg:ml-0 lg:block">{formatSize(file.size_bytes)}</small></>),
+                  desc: textCell(file.description),
+                  tags: tagsCell(file.tags),
+                  date: val(file.created_at, <>{when.format(new Date(file.created_at))}<small className="ml-1.5 text-muted lg:ml-0 lg:block">{nameOf(file.uploaded_by)}</small></>),
+                  visible: seesAll ? val(file.visible_to_players ? 0 : 1, <VisibilityBadge visible={file.visible_to_players} />) : undefined,
+                },
+              };
+            })}
+          />
+        </Wide>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((file) => {
