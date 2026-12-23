@@ -18,6 +18,7 @@ export type IconName =
   | "library"
   | "bestiary"
   | "rules"
+  | "weapons"
   | "notes"
   | "shield"
   | "crown"
@@ -98,6 +99,13 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z" />
       <path d="M12 6v13" />
       <path d="M7 9l1.5 3L7 15M17 9l-1.5 3 1.5 3" />
+    </>
+  ),
+  // two crossed swords
+  weapons: (
+    <>
+      <path d="M5 4l11 11M19 4 8 15M5 4v3l9.5 9.5M19 4v3l-9.5 9.5" />
+      <path d="M13 18l5-5M11 18l-5-5M16 16l4 4M8 16l-4 4" />
     </>
   ),
   bestiary: (

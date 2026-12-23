@@ -1,4 +1,5 @@
 import { cleanDcs } from "@/modules/damage/dcs";
+import { THROWN_CLASS_KEYS, WEAPON_CLASSES, WEAPON_CLASS_KEYS } from "./weapon-classes";
 import { APPLY_KINDS, cleanApplies, type StatusApply } from "./status";
 // The GM's rules database ("Rules"): attributes, skills, perks, abilities,
 // weapon types, damage types, armor types, items… kept in
@@ -131,6 +132,7 @@ export const KIND_FIELDS: Record<RuleKind, { key: string; label: string; type: "
   skill: [{ key: "dice", label: "Roll on use", type: "text" }],
   ability: [{ key: "cost", label: "Cost", type: "text" }, { key: "uses", label: "Uses", type: "text" }],
   weapon: [
+    { key: "wclass", label: "Weapon class", type: "choice", options: WEAPON_CLASS_KEYS },
     { key: "damage", label: "Damage", type: "text" },
     { key: "damage_type", label: "Damage type", type: "ref", refKind: "damage" },
     { key: "skill", label: "Skill used", type: "ref", refKind: "skill" },
@@ -166,6 +168,7 @@ export const KIND_FIELDS: Record<RuleKind, { key: string; label: string; type: "
     { key: "rarity", label: "Rarity", type: "text" },
     { key: "slot", label: "Slot", type: "choice", options: ["", "head", "body", "outfit", "back", "grip", "ammo", "muzzle", "scope"] },
     { key: "boxes", label: "Extra boxes", type: "number" },
+    { key: "wclass", label: "On the weapons page as", type: "choice", options: THROWN_CLASS_KEYS },
     { key: "durability", label: "Durability", type: "number" },
     { key: "faction", label: "Faction", type: "ref", refKind: "faction" },
   ],
@@ -206,6 +209,7 @@ export const CHOICE_LABELS: Record<string, string> = {
   add: "Damage adds up (bleeding, poison)",
   "1": "One-handed",
   "2": "Two-handed (both hands)",
+  ...WEAPON_CLASSES,
 };
 
 export type KindField = (typeof KIND_FIELDS)[RuleKind][number];

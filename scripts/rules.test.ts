@@ -1,5 +1,6 @@
 // Checks for the formula language and the rules engine: npm run test:rules
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { weaponClass } from "../src/modules/rules/weapon-classes";
 import { calc, checkFormula } from "@/lib/formula";
 import { computeSheet } from "@/modules/rules/engine";
 const S = { get: (n: string) => ({ "agilität": 14, "körperkraft mod": 2, revolver: 12, level: 3 } as any)[n.toLowerCase()] };
@@ -255,3 +256,15 @@ eq(saveMade(12, 11, 15), false, "save: 12 + 0 < 15");
 eq(cleanApplies([{ status: "nope" }, { status: "00000000-0000-0000-0000-000000000000", rounds: "", dc: "" }]).length, 1, "applies: only real status ids");
 const rsGear = computeSheet({}, ST as any, []);
 eq(gearNeeds(stBy.get("mg") as any, rsGear).map((m: any) => `${m.ref} ${m.min} ${m.have}`).join(), "Stärke 13 11", "MG needs Stärke 13 (has 11)");
+
+// --- weapon classes (the weapons overview) ---
+const wc = (name: string, data: any = {}, info: any = {}, kind = "weapon", tags: string[] = []) =>
+  weaponClass({ kind, name, tags, data }, { gun: true, bolt: false, rapid: false, tiles: 5, ...info });
+for (const [name, want] of [["Maschinenpistole MP5", "wc_smg"], ["Dienstpistole", "wc_pistol"], ["Repetierflinte", "wc_shotgun"], ["Sturmgewehr", "wc_assault"], ["Granatwerfer", "wc_glauncher"], ["Blendgranate", "wc_stun"], ["Splittergranate", "wc_frag"], ["Karabiner", "wc_carbine"], ["Signalpistole", "wc_special"], ["Maschinengewehr", "wc_lmg"]] as const)
+  eq(wc(name), want, `class: ${name}`);
+eq(wc("Dienstpistole", { wclass: "wc_smg" }), "wc_smg", "class: the GM's choice wins");
+eq(wc("Mauser", { caliber: "Gewehr" }, { bolt: true }), "wc_bolt", "class: a bolt gun in a rifle calibre");
+eq(wc("Dolch", {}, { gun: false, tiles: 1 }), "wc_melee", "class: no gun, short range");
+eq(wc("Ding", {}, { gun: true }), null, "class: can't be told");
+eq(wc("Granatengürtel", { slot: "body" }, {}, "item"), null, "class: worn items are no grenades");
+eq(wc("Seil", {}, { gun: false, tiles: 0 }, "item"), null, "class: other items stay off");
