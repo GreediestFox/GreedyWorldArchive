@@ -11,6 +11,7 @@ import { quests } from "./quests/module";
 import { rules } from "./rules/module";
 import { search } from "./search/module";
 import { table } from "./table/module";
+import { weapons } from "./weapons/module";
 import type { Role } from "@/lib/types";
 import type { CampaignModule } from "./types";
 
@@ -23,6 +24,7 @@ import type { CampaignModule } from "./types";
 export const MODULES: CampaignModule[] = [
   characters,
   rules,
+  weapons,
   damage,
   maps,
   quests,

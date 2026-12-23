@@ -66,6 +66,8 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
   const visible = seesAll ? all : all.filter((e) => !e.hidden);
   const kindLabel = (k: RuleKind) => t(RULE_KINDS.find((x) => x.kind === k)!.title);
   const kindPlural = (k: RuleKind) => t(RULE_KINDS.find((x) => x.kind === k)!.plural);
+  // Players open the weapons as the wiki-style overview; the folder with its filters is linked there.
+  const folderHref = (k: RuleKind) => (k === "weapon" && !isGm ? `/campaigns/${id}/weapons` : `${base}?kind=${k}`);
   const allTags = [...new Set(visible.flatMap((e) => e.tags))].sort((a, b) => a.localeCompare(b, "de"));
   const refOptions: Partial<Record<RuleKind, string[]>> = {};
   for (const e of all) (refOptions[e.kind] ??= []).push(e.ref || e.name);
@@ -96,6 +98,7 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
       <p className="eyebrow">{kind || allKinds ? <Link href={base} className="hover:underline">{t("Book of skills and things")}</Link> : t("Rules")}</p>
       <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">{kind ? kindPlural(kind) : allKinds ? t("All entries") : t("Book of skills and things")}</h1>
       {searchForm}
+      {kind === "weapon" && <Link href={`/campaigns/${id}/weapons`} className="btn-ghost inline-block">{t("Weapons overview")}</Link>}
     </section>
   );
 
@@ -107,7 +110,7 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
       {RULE_KINDS.map((k) => {
         const n = visible.filter((e) => e.kind === k.kind).length;
         return (
-          <Link key={k.kind} href={`${base}?kind=${k.kind}`} className={`chip gap-1 font-sc ${kind === k.kind ? "border-crimson bg-crimson text-on-accent" : n ? "hover:border-crimson" : "opacity-50 hover:border-crimson"}`} aria-current={kind === k.kind ? "page" : undefined}>
+          <Link key={k.kind} href={folderHref(k.kind)} className={`chip gap-1 font-sc ${kind === k.kind ? "border-crimson bg-crimson text-on-accent" : n ? "hover:border-crimson" : "opacity-50 hover:border-crimson"}`} aria-current={kind === k.kind ? "page" : undefined}>
             {t(k.plural)} <small className="opacity-70">{n}</small>
           </Link>
         );
@@ -129,7 +132,7 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
               const pics = list.filter((e) => e.icon_path && links[e.icon_path]).slice(0, 4);
               return (
                 <li key={k.kind}>
-                  <Link href={`${base}?kind=${k.kind}`} className={`group block border border-line/10 border-t-[3px] border-t-crimson bg-panel transition hover:-translate-y-[3px] hover:border-crimson hover:shadow-[0_10px_30px_-14px_var(--glow)] ${list.length ? "" : "opacity-60"}`} data-testid={`folder-${k.kind}`}>
+                  <Link href={folderHref(k.kind)} className={`group block border border-line/10 border-t-[3px] border-t-crimson bg-panel transition hover:-translate-y-[3px] hover:border-crimson hover:shadow-[0_10px_30px_-14px_var(--glow)] ${list.length ? "" : "opacity-60"}`} data-testid={`folder-${k.kind}`}>
                     <span className="rules-thumb grid aspect-[4/3] grid-cols-2 grid-rows-2 gap-1 p-2">
                       {pics.length ? (
                         pics.map((e) => (

@@ -13,6 +13,7 @@ import { quests } from "../modules/quests/de";
 import { rules } from "../modules/rules/de";
 import { search } from "../modules/search/de";
 import { table } from "../modules/table/de";
+import { weapons } from "../modules/weapons/de";
 
 /**
  * Everything in German, keyed by the English text. A new module adds its own
@@ -33,4 +34,5 @@ export const de: Dictionary = {
   ...search,
   ...rules,
   ...damage,
+  ...weapons,
 };
