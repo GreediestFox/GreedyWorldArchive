@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { requireUser } from "@/lib/auth";
-import { STORAGE_BUCKET } from "@/lib/supabase/env";
+import { signedLinks } from "@/lib/signed-links";
 import type { Character } from "@/lib/types";
 import { cleanSettings, cleanState } from "@/modules/damage/dcs";
-import { entriesForLayout, iconLinks, loadEntries } from "@/modules/rules/data";
+import { iconLinks, loadEntries } from "@/modules/rules/data";
+import { entriesForLayout } from "@/modules/rules/layout-entries";
 import { normalizeGear } from "@/modules/rules/gear";
 import type { SheetRulesData } from "./rule-blocks";
 import { layoutOf, type SheetTemplate } from "./templates";
@@ -13,33 +14,34 @@ import { layoutOf, type SheetTemplate } from "./templates";
 export async function loadCharacter(campaignId: string, characterId: string, next: string) {
   const t = await getT();
   const { supabase, userId } = await requireUser(next);
-  const { data: character } = await supabase
-    .from("characters").select("*").eq("id", characterId).eq("campaign_id", campaignId).maybeSingle<Character>();
-  if (!character) notFound();
-
-  const [{ data: gmRow }, { data: owner }, signed, templateRes] = await Promise.all([
+  // Everything that doesn't need the character first is asked together: each
+  // question that waits for another adds a full trip to the database.
+  const entriesReady = loadEntries(supabase, campaignId);
+  const [{ data: character }, { data: gmRow }, { data: gmNow }, { data: dcsRow }, { data: dcsSettings }] = await Promise.all([
+    supabase.from("characters").select("*").eq("id", characterId).eq("campaign_id", campaignId).maybeSingle<Character>(),
     supabase.from("campaign_members").select("role").eq("campaign_id", campaignId).eq("user_id", userId).eq("role", "gm").maybeSingle(),
-    supabase.from("profiles").select("display_name").eq("id", character.owner_id).maybeSingle(),
-    character.token_image_path
-      ? supabase.storage.from(STORAGE_BUCKET).createSignedUrl(character.token_image_path, 60 * 60)
-      : Promise.resolve({ data: null }),
-    character.template_id
-      ? supabase.from("sheet_templates").select("*").eq("id", character.template_id).maybeSingle<SheetTemplate>()
-      : Promise.resolve({ data: null }),
-  ]);
-
-  // GM right now (respects the GM password lock), for GM-only choices on the page.
-  const { data: gmNow } = gmRow ? await supabase.rpc("is_campaign_gm", { cid: campaignId }) : { data: false };
-  const template = templateRes.data;
-  const layout = layoutOf(template);
-  // The rules database (migration 0012); empty when it isn't there.
-  const { entries: all } = await loadEntries(supabase, campaignId);
-  const entries = entriesForLayout(all, layout);
-  // HP, mind and worn armour from the damage system (migration 0015); left out when it isn't there.
-  const [{ data: dcsRow }, { data: dcsSettings }] = await Promise.all([
+    // GM right now (respects the GM password lock), for GM-only choices on the page.
+    supabase.rpc("is_campaign_gm", { cid: campaignId }),
+    // HP, mind and worn armour from the damage system (migration 0015); left out when it isn't there.
     supabase.from("character_dcs").select("*").eq("character_id", characterId).maybeSingle(),
     supabase.from("dcs_settings").select("settings").eq("campaign_id", campaignId).maybeSingle<{ settings: unknown }>(),
   ]);
+  if (!character) notFound();
+
+  const tokenPath = character.token_image_path;
+  const [{ data: owner }, tokenLinks, templateRes, { entries: all }] = await Promise.all([
+    supabase.from("profiles").select("display_name").eq("id", character.owner_id).maybeSingle(),
+    signedLinks(supabase, tokenPath ? [tokenPath] : []),
+    character.template_id
+      ? supabase.from("sheet_templates").select("*").eq("id", character.template_id).maybeSingle<SheetTemplate>()
+      : Promise.resolve({ data: null }),
+    // The rules database (migration 0012); empty when it isn't there.
+    entriesReady,
+  ]);
+
+  const template = templateRes.data;
+  const layout = layoutOf(template);
+  const entries = entriesForLayout(all, layout);
   const dcs = cleanState(dcsRow ?? {});
   const rules: SheetRulesData = {
     entries,
@@ -60,7 +62,7 @@ export async function loadCharacter(campaignId: string, characterId: string, nex
     canEdit: character.owner_id === userId || Boolean(gmRow),
     isGm: gmNow === true,
     ownerName: character.owner_id === userId ? t("you") : owner?.display_name || t("another player"),
-    tokenUrl: signed.data?.signedUrl ?? null,
+    tokenUrl: (tokenPath && tokenLinks.get(tokenPath)) || null,
     template,
     templateName: template?.name ?? t("Classic sheet"),
     layout,

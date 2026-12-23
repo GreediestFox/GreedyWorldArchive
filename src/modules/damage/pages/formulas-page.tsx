@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getT } from "@/i18n/server";
+import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
 import { loadDcs } from "../data";
 import { FormulaSheet } from "../formula-sheet";
@@ -14,9 +15,12 @@ async function Formulas({ params }: PageProps<"/campaigns/[id]/damage/formulas">
   const t = await getT();
   const { id } = await params;
   const base = `/campaigns/${id}/damage`;
-  const { supabase, campaign, isGm, isObserver } = await loadCampaign(id, `${base}/formulas`);
+  const { supabase } = await requireUser(`${base}/formulas`);
+  const [{ campaign, isGm, isObserver }, { settings }] = await Promise.all([
+    loadCampaign(id, `${base}/formulas`),
+    loadDcs(supabase, id),
+  ]);
   if (!isGm && !isObserver) notFound();
-  const { settings } = await loadDcs(supabase, id);
   return (
     <div className="space-y-6">
       <section className="page-hero hero-bleed space-y-2 pb-4" data-no-print>

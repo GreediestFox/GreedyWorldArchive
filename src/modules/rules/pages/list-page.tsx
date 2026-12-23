@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getT } from "@/i18n/server";
+import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
 import { iconLinks, loadEntries } from "../data";
 import { PlaceholdersForm } from "../placeholders-form";
@@ -60,8 +61,8 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
   const cookieView = (await cookies()).get(VIEW_COOKIE)?.value;
   const view: RuleView = isView(cookieView) ? cookieView : "cards";
 
-  const { supabase, campaign, isGm, seesAll } = await loadCampaign(id, base);
-  const { entries: all, missing } = await loadEntries(supabase, id);
+  const { supabase } = await requireUser(base);
+  const [{ campaign, isGm, seesAll }, { entries: all, missing }] = await Promise.all([loadCampaign(id, base), loadEntries(supabase, id)]);
   const visible = seesAll ? all : all.filter((e) => !e.hidden);
   const kindLabel = (k: RuleKind) => t(RULE_KINDS.find((x) => x.kind === k)!.title);
   const kindPlural = (k: RuleKind) => t(RULE_KINDS.find((x) => x.kind === k)!.plural);
@@ -133,7 +134,7 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
                       {pics.length ? (
                         pics.map((e) => (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img key={e.id} src={links[e.icon_path!]} alt="" className={`size-full object-contain ${pics.length === 1 ? "col-span-2 row-span-2" : ""}`} />
+                          <img key={e.id} src={links[e.icon_path!]} alt="" loading="lazy" className={`size-full object-contain ${pics.length === 1 ? "col-span-2 row-span-2" : ""}`} />
                         ))
                       ) : (
                         <span className="col-span-2 row-span-2 grid place-items-center font-head text-6xl text-muted/50" aria-hidden>{t(k.plural).slice(0, 1)}</span>

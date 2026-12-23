@@ -14,6 +14,7 @@ import {
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { kindLabel, type CampaignFile, type Character, type LoreEntry } from "@/lib/types";
 import { loadCampaign } from "@/lib/campaign";
+import { signedLinks } from "@/lib/signed-links";
 import { LiveTable } from "../live-table";
 import { getT } from "@/i18n/server";
 
@@ -67,9 +68,11 @@ async function Table({ params }: PageProps<"/campaigns/[id]/session">) {
       const { data: blob } = await supabase.storage.from(STORAGE_BUCKET).download(content.storage_path);
       if (blob) text = await blob.slice(0, TEXT_PREVIEW_BYTES).text();
     } else {
-      const { data } = await supabase.storage.from(STORAGE_BUCKET).createSignedUrl(content.storage_path, 60 * 60);
-      url = data?.signedUrl ?? null;
-      const { data: rows } = await supabase.from("tokens").select("*").eq("file_id", content.id).returns<Token[]>();
+      const [links, { data: rows }] = await Promise.all([
+        signedLinks(supabase, [content.storage_path]),
+        supabase.from("tokens").select("*").eq("file_id", content.id).returns<Token[]>(),
+      ]);
+      url = links.get(content.storage_path) ?? null;
       tokens = rows ?? [];
     }
   }

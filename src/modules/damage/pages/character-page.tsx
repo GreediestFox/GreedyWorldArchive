@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getT } from "@/i18n/server";
+import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
 import { DCS_KINDS } from "@/modules/rules/types";
 import { BLEED_NAMES } from "@/modules/rules/status";
@@ -18,9 +19,12 @@ async function Body({ params }: PageProps<"/campaigns/[id]/damage/[characterId]"
   const t = await getT();
   const { id, characterId } = await params;
   const base = `/campaigns/${id}/damage`;
-  const { supabase, campaign, isGm, isObserver } = await loadCampaign(id, `${base}/${characterId}`);
+  const { supabase } = await requireUser(`${base}/${characterId}`);
+  const [{ campaign, isGm, isObserver }, { characters, settings, entries, hits, missing }] = await Promise.all([
+    loadCampaign(id, `${base}/${characterId}`),
+    loadDcs(supabase, id, { characterId, hits: 10 }),
+  ]);
   if (!isGm && !isObserver) notFound();
-  const { characters, settings, entries, hits, missing } = await loadDcs(supabase, id, { characterId, hits: 10 });
   const c = characters[0];
   if (!c) notFound();
   return (

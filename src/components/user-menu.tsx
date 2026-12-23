@@ -1,17 +1,16 @@
 import Link from "next/link";
 import { signOut } from "@/app/actions";
 import { getT } from "@/i18n/server";
+import { getSession } from "@/lib/auth";
 import { getGmLock } from "@/lib/gm-lock";
-import { createClient } from "@/lib/supabase/server";
 import { SideSwitch } from "./side-switch";
 
 export async function UserMenu() {
   const t = await getT();
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const email = data?.claims?.email as string | undefined;
+  const { supabase, claims } = await getSession();
+  const email = claims?.email as string | undefined;
 
-  if (!data?.claims) {
+  if (!claims) {
     return (
       <Link href="/login?mode=login" className="btn-ghost">
         {t("Log in")}
@@ -23,7 +22,7 @@ export async function UserMenu() {
   const { count } = await supabase
     .from("campaign_members")
     .select("campaign_id", { count: "exact", head: true })
-    .eq("user_id", data.claims.sub)
+    .eq("user_id", claims.sub)
     .eq("role", "gm");
   const isGm = (count ?? 0) > 0;
   const lock = isGm ? await getGmLock(supabase) : null;

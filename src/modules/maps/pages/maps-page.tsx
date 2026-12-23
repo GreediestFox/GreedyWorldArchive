@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { VisibilityBadge } from "@/components/visibility-badge";
 import { getT } from "@/i18n/server";
+import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
 import type { CampaignFile } from "@/lib/types";
 import { previewOf } from "@/modules/library/files";
@@ -15,14 +16,17 @@ export const metadata: Metadata = { title: "Maps · Greedy World Archive" };
 async function Maps({ params }: PageProps<"/campaigns/[id]/maps">) {
   const t = await getT();
   const { id } = await params;
-  const { supabase, campaign, seesAll } = await loadCampaign(id, `/campaigns/${id}/maps`);
-  const { data } = await supabase
-    .from("files")
-    .select("*")
-    .eq("campaign_id", id)
-    .eq("kind", "region_map")
-    .order("created_at", { ascending: false })
-    .returns<CampaignFile[]>();
+  const { supabase } = await requireUser(`/campaigns/${id}/maps`);
+  const [{ campaign, seesAll }, { data }] = await Promise.all([
+    loadCampaign(id, `/campaigns/${id}/maps`),
+    supabase
+      .from("files")
+      .select("*")
+      .eq("campaign_id", id)
+      .eq("kind", "region_map")
+      .order("created_at", { ascending: false })
+      .returns<CampaignFile[]>(),
+  ]);
   const maps = (data ?? []).filter((f) => previewOf(f.mime_type) !== "none");
   const urls = await signedUrls(supabase, maps.filter((f) => previewOf(f.mime_type) === "image").map((f) => f.storage_path));
 

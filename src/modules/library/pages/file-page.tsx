@@ -5,7 +5,9 @@ import { formatSize, previewOf } from "@/modules/library/files";
 import { STORAGE_BUCKET } from "@/lib/supabase/env";
 import { kindLabel, type CampaignFile } from "@/lib/types";
 import { deleteLibraryFile, setFileVisibility } from "../actions";
+import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
+import { signedLinks } from "@/lib/signed-links";
 import { EditFileForm } from "../edit-form";
 import { localeOf } from "@/i18n/core";
 import { getLang, getT } from "@/i18n/server";
@@ -18,23 +20,21 @@ async function FileView({ params }: PageProps<"/campaigns/[id]/library/[fileId]"
   const t = await getT();
   const { id, fileId } = await params;
   const library = `/campaigns/${id}/library`;
-  const { supabase, userId, campaign, isGm, nameOf } = await loadCampaign(id, `${library}/${fileId}`);
+  const { supabase } = await requireUser(`${library}/${fileId}`);
 
-  const { data: row } = await supabase
-    .from("files")
-    .select("*")
-    .eq("id", fileId)
-    .eq("campaign_id", id)
-    .maybeSingle<CampaignFile>();
+  const [{ userId, campaign, isGm, nameOf }, { data: row }] = await Promise.all([
+    loadCampaign(id, `${library}/${fileId}`),
+    supabase.from("files").select("*").eq("id", fileId).eq("campaign_id", id).maybeSingle<CampaignFile>(),
+  ]);
   if (!row) notFound();
   const file = { ...row, tags: row.tags ?? [], description: row.description ?? "" };
 
   const preview = previewOf(file.mime_type);
-  const [{ data: link }, { data: download }] = await Promise.all([
-    supabase.storage.from(STORAGE_BUCKET).createSignedUrl(file.storage_path, 60 * 60),
+  const [links, { data: download }] = await Promise.all([
+    signedLinks(supabase, [file.storage_path]),
     supabase.storage.from(STORAGE_BUCKET).createSignedUrl(file.storage_path, 60 * 60, { download: true }),
   ]);
-  const url = link?.signedUrl;
+  const url = links.get(file.storage_path);
 
   let text: string | null = null;
   let truncated = false;

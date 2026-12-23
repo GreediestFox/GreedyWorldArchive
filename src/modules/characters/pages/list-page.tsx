@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { getT } from "@/i18n/server";
+import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
 import type { Character } from "@/lib/types";
 import { signedUrls } from "@/modules/library/signed-urls";
@@ -23,8 +24,11 @@ async function Characters({ params, searchParams }: PageProps<"/campaigns/[id]/c
   const { id } = await params;
   const sp = await searchParams;
   const sort: SortKey = typeof sp.sort === "string" && sp.sort in SORTS ? (sp.sort as SortKey) : "name";
-  const { supabase, userId, campaign, isObserver, nameOf } = await loadCampaign(id, `/campaigns/${id}/characters`);
-  const { data } = await supabase.from("characters").select("*").eq("campaign_id", id).returns<Character[]>();
+  const { supabase } = await requireUser(`/campaigns/${id}/characters`);
+  const [{ userId, campaign, isObserver, nameOf }, { data }] = await Promise.all([
+    loadCampaign(id, `/campaigns/${id}/characters`),
+    supabase.from("characters").select("*").eq("campaign_id", id).returns<Character[]>(),
+  ]);
   const all = [...(data ?? [])].sort(SORTS[sort].cmp);
   const urls = await signedUrls(supabase, all.map((c) => c.token_image_path).filter((p): p is string => Boolean(p)));
   const mine = all.filter((c) => c.owner_id === userId);

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getT } from "@/i18n/server";
+import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
 import { DCS_KINDS } from "@/modules/rules/types";
 import { loadDcs } from "../data";
@@ -17,9 +18,12 @@ async function Hit({ params, searchParams }: PageProps<"/campaigns/[id]/damage/h
   const { id } = await params;
   const sp = await searchParams;
   const base = `/campaigns/${id}/damage`;
-  const { supabase, campaign, isGm } = await loadCampaign(id, `${base}/hit`);
+  const { supabase } = await requireUser(`${base}/hit`);
+  const [{ campaign, isGm }, { characters, settings, entries, missing }] = await Promise.all([
+    loadCampaign(id, `${base}/hit`),
+    loadDcs(supabase, id),
+  ]);
   if (!isGm) notFound();
-  const { characters, settings, entries, missing } = await loadDcs(supabase, id);
   const target = typeof sp.target === "string" ? sp.target : null;
   return (
     <div className="space-y-6">

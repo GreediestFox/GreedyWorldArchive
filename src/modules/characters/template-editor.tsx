@@ -5,7 +5,7 @@ import { useId, useMemo, useState, useTransition, type DragEvent } from "react";
 import { useT } from "@/i18n/client";
 import { characterBase, sheetValueNames } from "@/modules/rules/base-values";
 import { computeSheet } from "@/modules/rules/engine";
-import { entriesForLayout } from "@/modules/rules/data";
+import { entriesForLayout } from "@/modules/rules/layout-entries";
 import { FormulaInput, type NameOption } from "@/modules/rules/formula-input";
 import { RULE_KINDS, type RuleEntry } from "@/modules/rules/types";
 import { SAMPLE_CHARACTER } from "./sample-character";

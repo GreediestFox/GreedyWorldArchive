@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getT } from "@/i18n/server";
 import { formulaRefs, parseFormula, refKey } from "@/lib/formula";
+import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
 import { ProgressionTrack } from "../bars";
 import { iconLinks, loadEntries } from "../data";
@@ -40,8 +41,9 @@ async function EntryView({ params }: PageProps<"/campaigns/[id]/rules/[entryId]"
   const t = await getT();
   const { id, entryId } = await params;
   const base = `/campaigns/${id}/rules`;
-  const { supabase, campaign, isGm } = await loadCampaign(id, `${base}/${entryId}`);
-  const [{ entries: all }, { data: details }] = await Promise.all([
+  const { supabase } = await requireUser(`${base}/${entryId}`);
+  const [{ campaign, isGm }, { entries: all }, { data: details }] = await Promise.all([
+    loadCampaign(id, `${base}/${entryId}`),
     loadEntries(supabase, id),
     supabase.from("rule_entry_details").select("full_desc").eq("entry_id", entryId).maybeSingle<{ full_desc: string }>(),
   ]);

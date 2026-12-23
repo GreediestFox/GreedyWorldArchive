@@ -112,7 +112,7 @@ export function CharacterRulesEditor({
     <span className={`rules-thumb relative ${size} shrink-0 border border-line/10`}>
       {e.icon_path && icons[e.icon_path] ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={icons[e.icon_path]} alt="" className="absolute inset-0 size-full object-contain p-0.5" />
+        <img src={icons[e.icon_path]} alt="" loading="lazy" className="absolute inset-0 size-full object-contain p-0.5" />
       ) : (
         <span className="absolute inset-0 grid place-items-center font-head text-muted">{e.name.slice(0, 1)}</span>
       )}

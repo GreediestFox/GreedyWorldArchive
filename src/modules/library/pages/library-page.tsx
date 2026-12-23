@@ -2,8 +2,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { UploadForm } from "@/modules/library/upload-form";
 import { formatSize, previewOf } from "@/modules/library/files";
-import { STORAGE_BUCKET } from "@/lib/supabase/env";
+import { signedLinks } from "@/lib/signed-links";
 import { FILE_KINDS, isFileKind, kindLabel, type CampaignFile, type FileKind } from "@/lib/types";
+import { requireUser } from "@/lib/auth";
 import { loadCampaign } from "@/lib/campaign";
 import { getT } from "@/i18n/server";
 
@@ -65,15 +66,14 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
   const { id } = await params;
   const base = `/campaigns/${id}/library`;
   const f = readFilters(await searchParams);
-  const { supabase, userId, campaign, isGm, isObserver, seesAll, nameOf } = await loadCampaign(id, base);
+  const { supabase } = await requireUser(base);
 
   // A campaign's library is small enough to load whole and filter here;
   // Row Level Security already hides what players may not see.
-  const { data, error } = await supabase
-    .from("files")
-    .select("*")
-    .eq("campaign_id", id)
-    .returns<CampaignFile[]>();
+  const [{ userId, campaign, isGm, isObserver, seesAll, nameOf }, { data, error }] = await Promise.all([
+    loadCampaign(id, base),
+    supabase.from("files").select("*").eq("campaign_id", id).returns<CampaignFile[]>(),
+  ]);
   const all = (data ?? []).map((file) => ({ ...file, tags: file.tags ?? [], description: file.description ?? "" }));
 
   const shown = all.filter((file) => matches(file, f));
@@ -101,14 +101,8 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
   const tags = [...tagCounts.values()].sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
 
   // Private bucket: short-lived signed links for the thumbnails on screen.
-  const signed = new Map<string, string>();
   const images = shown.filter((file) => previewOf(file.mime_type) === "image");
-  if (images.length) {
-    const { data: urls } = await supabase.storage
-      .from(STORAGE_BUCKET)
-      .createSignedUrls(images.map((file) => file.storage_path), 60 * 60);
-    for (const s of urls ?? []) if (s.path && s.signedUrl) signed.set(s.path, s.signedUrl);
-  }
+  const signed = await signedLinks(supabase, images.map((file) => file.storage_path));
 
   const filtered = f.q || f.tag || f.kind !== "all" || f.show !== "all";
 
