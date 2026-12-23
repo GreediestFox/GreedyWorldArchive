@@ -29,7 +29,7 @@ async function Overview({ params }: PageProps<"/campaigns/[id]/characters/[chara
       <CharacterOverview c={character} layout={layout} rules={rules} url={tokenUrl} />
       {body && (
         <section className="card mx-auto max-w-md space-y-2" data-testid="overview-body">
-          <h2 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Health & armour")}</h2>
+          <h2 className="font-sc text-[0.95rem] uppercase text-accent">{t("Health & armour")}</h2>
           <BodySummary c={body} />
         </section>
       )}

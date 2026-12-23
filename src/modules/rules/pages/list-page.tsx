@@ -32,7 +32,7 @@ function Box({ on, children, to, n, testId }: { on: boolean; children: React.Rea
 }
 
 function H({ children }: { children: React.ReactNode }) {
-  return <h3 className="mb-1 font-sc text-[0.85rem] uppercase tracking-[0.1em] text-accent">{children}</h3>;
+  return <h3 className="mb-1 font-sc text-[0.85rem] uppercase text-accent">{children}</h3>;
 }
 
 /**
@@ -74,7 +74,7 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
 
   const gmPanel = isGm && (
     <div className="border border-line/10 bg-panel-2 p-4">
-      <h2 className="mb-2 font-sc text-lg tracking-wider text-muted">
+      <h2 className="mb-2 font-sc text-lg text-muted">
         {kind ? t("New in {folder}", { folder: kindPlural(kind) }) : t("New entry")}
       </h2>
       <QuickCreate campaignId={id} kind={kind ?? "skill"} refOptions={refOptions} allTags={allTags} folderTag={tags} />
@@ -96,7 +96,7 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
     <section className="page-hero hero-bleed space-y-4 pb-8 text-center">
       <Link href={`/campaigns/${id}`} className="nav-link block text-left text-[0.95rem] text-muted hover:text-foreground">← {campaign.name}</Link>
       <p className="eyebrow">{kind || allKinds ? <Link href={base} className="hover:underline">{t("Book of skills and things")}</Link> : t("Rules")}</p>
-      <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">{kind ? kindPlural(kind) : allKinds ? t("All entries") : t("Book of skills and things")}</h1>
+      <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{kind ? kindPlural(kind) : allKinds ? t("All entries") : t("Book of skills and things")}</h1>
       {searchForm}
       {kind === "weapon" && <Link href={`/campaigns/${id}/weapons`} className="btn-ghost inline-block">{t("Weapons overview")}</Link>}
     </section>
@@ -369,7 +369,7 @@ async function RulesList({ params, searchParams }: PageProps<"/campaigns/[id]/ru
         <aside className="space-y-6 lg:sticky lg:top-20">
           {gmPanel}
           <div className="hidden max-h-[calc(100vh-8rem)] overflow-auto border border-line/10 bg-panel-2 p-4 lg:block">
-            <h2 className="mb-3 font-sc text-lg tracking-wider text-muted">{t("Browse")}</h2>
+            <h2 className="mb-3 font-sc text-lg text-muted">{t("Browse")}</h2>
             {filters}
           </div>
         </aside>

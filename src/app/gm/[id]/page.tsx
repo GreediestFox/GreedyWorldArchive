@@ -54,7 +54,7 @@ async function GmCampaign({ params }: PageProps<"/gm/[id]">) {
       <section className="page-hero hero-bleed space-y-3 pb-6">
         <Link href="/gm" className="nav-link text-[0.95rem] text-muted hover:text-foreground">{t("← All your campaigns")}</Link>
         <p className="eyebrow">{t("GM side")}</p>
-        <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">{campaign.name}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{campaign.name}</h1>
         {campaign.description && <p className="text-muted">{campaign.description}</p>}
         <nav className="flex flex-wrap gap-3 pt-1" aria-label={t("GM tools")}>
           {links.map((m) => (

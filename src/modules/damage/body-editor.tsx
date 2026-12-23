@@ -154,7 +154,7 @@ export function BodyEditor({
         </div>
         <div className="grid gap-4 border-t border-line/10 pt-3 lg:grid-cols-2">
           <div className="space-y-2">
-            <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Bleeding")}</h3>
+            <h3 className="font-sc text-[0.95rem] uppercase text-accent">{t("Bleeding")}</h3>
             <p className="text-sm">{bleedStatus !== null
               ? t("Bleeding now: {n} BP per round (status Blutung; Next round in a battle adds it by itself).", { n: rate })
               : t("Bleeding now: {n} BP per round (all active injuries added).", { n: rate })}</p>
@@ -166,7 +166,7 @@ export function BodyEditor({
             </div>
           </div>
           <div className="space-y-2">
-            <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Radiation exposure")}</h3>
+            <h3 className="font-sc text-[0.95rem] uppercase text-accent">{t("Radiation exposure")}</h3>
             <div className="flex flex-wrap items-end gap-2">
               <div><label className="label" htmlFor={`${uid}-rr`}>{t("RP per minute")}</label><input id={`${uid}-rr`} type="number" className="input w-24" value={radRate} onChange={(e) => setRadRate(e.target.value)} /></div>
               <div><label className="label" htmlFor={`${uid}-rt`}>{t("Minutes")}</label><input id={`${uid}-rt`} type="number" className="input w-24" value={radTime} onChange={(e) => setRadTime(e.target.value)} /></div>

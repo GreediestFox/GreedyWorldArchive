@@ -26,7 +26,7 @@ async function InventoryView({ params }: PageProps<"/campaigns/[id]/characters/[
   return (
     <div className="mx-auto max-w-4xl space-y-4 pb-16">
       <Link href={base} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {character.name}</Link>
-      <h1 className="text-[clamp(2rem,6vw,3rem)] font-bold leading-none">{t("Inventory")}</h1>
+      <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{t("Inventory")}</h1>
       <Inventory c={character} layout={layout} entries={rules.entries} icons={rules.icons ?? {}} canEdit={canEdit} isGm={isGm} base={base} others={others} />
     </div>
   );

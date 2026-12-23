@@ -73,7 +73,7 @@ export default async function GmHome() {
     <div className="space-y-8">
       <div className="page-hero hero-bleed text-center">
         <p className="eyebrow">{t("GM side")}</p>
-        <h1 className="text-[clamp(2.5rem,7vw,4.5rem)] font-bold">{t("Behind the screen")}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal">{t("Behind the screen")}</h1>
         <p className="text-muted">{t("The campaigns you run: invite codes, members, observers and session notes.")}</p>
       </div>
       <Suspense fallback={<p className="text-muted">{t("Loading campaigns…")}</p>}>

@@ -70,7 +70,7 @@ export function ClassLine({ c }: { c: Character }) {
 }
 
 function BlockTitle({ children }: { children: ReactNode }) {
-  return <h2 className="mb-2 font-sc text-sm uppercase tracking-[0.14em] text-muted">{children}</h2>;
+  return <h2 className="mb-2 font-sc text-sm uppercase text-muted">{children}</h2>;
 }
 
 function Empty() {
@@ -87,7 +87,7 @@ function Stat({ label, value, boxed }: { label: string; value: ReactNode; boxed?
   return (
     <div className="flex min-w-0 flex-col items-center text-center">
       <span className={`font-head text-2xl font-bold leading-tight ${boxed ? "border border-border px-2" : ""}`}>{value}</span>
-      <span className="max-w-full font-sc text-[0.7rem] uppercase leading-tight tracking-[0.1em] text-muted [overflow-wrap:anywhere]">{label}</span>
+      <span className="max-w-full font-sc text-[0.62rem] uppercase leading-tight text-muted hyphens-auto sm:text-[0.7rem] [overflow-wrap:anywhere]">{label}</span>
     </div>
   );
 }
@@ -100,7 +100,7 @@ function HpBox({ c, compact }: { c: Character; compact?: boolean }) {
         {c.hp_current}/{c.hp_max}
         {c.hp_temp > 0 && <span className="ml-1 text-sm text-muted">+{c.hp_temp}</span>}
       </div>
-      <div className="font-sc text-[0.65rem] uppercase tracking-[0.12em] text-muted">{t("Hit points")}</div>
+      <div className="font-sc text-[0.65rem] uppercase text-muted">{t("Hit points")}</div>
     </div>
   );
 }
@@ -138,7 +138,7 @@ function Abilities({ c, mode }: { c: Character; mode: Mode }) {
         const score = c.abilities?.[a] ?? 10;
         return (
           <div key={a} className="flex flex-col items-center border border-border border-t-2 border-t-crimson bg-shade/30 px-1 pt-1.5 pb-2" data-testid={`ability-${a}`}>
-            <span className="w-full truncate text-center font-sc text-[0.68rem] uppercase tracking-[0.1em] text-muted" title={t(ABILITY_NAMES[a])}>
+            <span className="w-full truncate text-center font-sc text-[0.68rem] uppercase text-muted" title={t(ABILITY_NAMES[a])}>
               {mode === "overview" ? t(ABILITY_NAMES[a]) : t(SHORT[a])}
             </span>
             <span className={`my-1 w-full max-w-20 border border-border bg-panel text-center font-head font-bold leading-snug ${mode === "overview" ? "text-2xl" : "text-3xl"}`}>
@@ -161,7 +161,7 @@ function Saves({ c }: { c: Character }) {
         return (
           <li key={a} className="flex items-center gap-2 border border-border bg-shade/30 px-2 py-1">
             <span className={`size-2.5 shrink-0 rotate-45 border ${prof ? "border-accent bg-crimson" : "border-line/40"}`} aria-label={prof ? t("Proficient") : undefined} />
-            <span className="flex-1 truncate font-sc text-[0.8rem] uppercase tracking-[0.08em]">{t(SHORT[a])}</span>
+            <span className="flex-1 truncate font-sc text-[0.8rem] uppercase">{t(SHORT[a])}</span>
             <span className="font-head font-bold">{signed(saveBonus(c, a))}</span>
           </li>
         );
@@ -175,7 +175,7 @@ function Skills({ c }: { c: Character }) {
   return (
     <table className="w-full text-[0.95rem]">
       <thead>
-        <tr className="font-sc text-[0.7rem] uppercase tracking-[0.1em] text-muted">
+        <tr className="font-sc text-[0.7rem] uppercase text-muted">
           <th className="w-12 text-left font-normal">{t("Prof")}</th>
           <th className="w-10 text-left font-normal">{t("Mod")}</th>
           <th className="text-left font-normal">{t("Skill")}</th>
@@ -213,7 +213,7 @@ function Senses({ c }: { c: Character }) {
       {rows.map(([label, v]) => (
         <li key={label} className="flex items-center gap-3 border border-border bg-shade/30 px-2 py-1">
           <span className="min-w-8 border-r border-border pr-2 text-center font-head text-lg font-bold">{v}</span>
-          <span className="font-sc text-[0.8rem] uppercase tracking-[0.08em]">{label}</span>
+          <span className="font-sc text-[0.8rem] uppercase">{label}</span>
         </li>
       ))}
     </ul>
@@ -226,7 +226,7 @@ function Attacks({ c }: { c: Character }) {
   return (
     <table className="w-full text-[0.95rem]">
       <thead>
-        <tr className="font-sc text-[0.7rem] uppercase tracking-[0.1em] text-muted">
+        <tr className="font-sc text-[0.7rem] uppercase text-muted">
           <th className="text-left font-normal">{t("Attack")}</th>
           <th className="text-left font-normal">{t("Hit")}</th>
           <th className="text-left font-normal">{t("Damage")}</th>
@@ -331,7 +331,7 @@ function Fields({ c, block }: { c: Character; block: SheetBlock }) {
         const bonus = bonusOf(f);
         return (
           <li key={f.id} className="flex min-w-0 flex-col items-center border border-border bg-shade/30 px-2 py-1 text-center">
-            <span className="max-w-full hyphens-auto break-words font-sc text-[0.7rem] uppercase tracking-[0.04em] text-muted">{f.label}</span>
+            <span className="max-w-full hyphens-auto break-words font-sc text-[0.7rem] uppercase text-muted">{f.label}</span>
             <span className={`font-head font-bold ${f.type === "number" ? "text-2xl" : "text-base"}`}>{shown(f)}</span>
             {block.mod && f.type === "number" && (
               <span className="border border-line/20 px-2 text-sm text-accent"><ComputedMod label={`${f.label} Mod`} /></span>
@@ -412,7 +412,7 @@ function OverviewInner({ c, layout, url }: { c: Character; layout: SheetLayout; 
       <div className="flex items-center gap-3 border border-border bg-panel p-3">
         <Portrait c={c} url={url} className="size-16" />
         <div className="min-w-0 flex-1">
-          <h1 className="break-words font-head text-2xl font-bold leading-tight">{c.name}</h1>
+          <h1 className="break-words font-head text-xl hyphens-auto font-bold leading-tight">{c.name}</h1>
           <p className="truncate text-sm text-muted"><LevelLine c={c} /></p>
           {(c.class_name || c.subclass) && <p className="truncate text-sm text-muted"><ClassLine c={c} /></p>}
         </div>
@@ -472,8 +472,8 @@ function FullInner({ c, layout, url, templateName, ownerName }: {
     <article className="space-y-3" data-testid="full-sheet">
       <header className="flex flex-wrap items-center gap-4 border border-border bg-panel p-3">
         <Portrait c={c} url={url} className="size-20" />
-        <div className="min-w-0 flex-1">
-          <h1 className="font-head text-3xl font-bold leading-tight">{c.name}</h1>
+        <div className="min-w-48 flex-1">
+          <h1 className="hyphens-auto break-words font-head text-2xl font-bold sm:text-3xl leading-tight">{c.name}</h1>
           <p className="text-muted">
             <LevelLine c={c} />
             {(c.class_name || c.subclass) && <span className="mx-1.5 text-crimson">|</span>}
@@ -506,7 +506,7 @@ function FullInner({ c, layout, url, templateName, ownerName }: {
                   role="tab"
                   aria-selected={tab === i}
                   onClick={() => setTab(i)}
-                  className={`-mb-px border-b-2 pb-1 font-sc text-sm uppercase tracking-[0.1em] transition ${tab === i ? "border-crimson text-foreground" : "border-transparent text-muted hover:text-foreground"}`}
+                  className={`-mb-px border-b-2 pb-1 font-sc text-sm uppercase transition ${tab === i ? "border-crimson text-foreground" : "border-transparent text-muted hover:text-foreground"}`}
                 >
                   {t(b.title)}
                 </button>

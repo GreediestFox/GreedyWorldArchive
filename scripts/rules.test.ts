@@ -1,5 +1,6 @@
 // Checks for the formula language and the rules engine: npm run test:rules
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { trimBox } from "../src/lib/trim-box";
 import { weaponClass } from "../src/modules/rules/weapon-classes";
 import { calc, checkFormula } from "@/lib/formula";
 import { computeSheet } from "@/modules/rules/engine";
@@ -268,3 +269,15 @@ eq(wc("Dolch", {}, { gun: false, tiles: 1 }), "wc_melee", "class: no gun, short 
 eq(wc("Ding", {}, { gun: true }), null, "class: can't be told");
 eq(wc("Granatengürtel", { slot: "body" }, {}, "item"), null, "class: worn items are no grenades");
 eq(wc("Seil", {}, { gun: false, tiles: 0 }, "item"), null, "class: other items stay off");
+
+// --- trimming empty picture margins (weapon pictures) ---
+const pic = (bg: number[], fg: number[], x0: number, y0: number, x1: number, y1: number) => {
+  const px: number[] = [];
+  for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) px.push(...(x >= x0 && x <= x1 && y >= y0 && y <= y1 ? fg : bg));
+  return trimBox(px, 20, 20);
+};
+const cut = JSON.stringify({ x: 0.2, y: 0.4, w: 0.6, h: 0.2 });
+eq(JSON.stringify(pic([0, 0, 0, 0], [90, 90, 90, 255], 5, 9, 14, 10)), cut, "trim: see-through margin");
+eq(JSON.stringify(pic([255, 255, 255, 255], [90, 90, 90, 255], 5, 9, 14, 10)), cut, "trim: white margin");
+eq(pic([0, 0, 0, 0], [90, 90, 90, 255], 0, 0, 19, 19), null, "trim: picture without margin stays");
+eq(pic([0, 0, 0, 0], [90, 90, 90, 255], 5, 5, 5, 5), null, "trim: empty picture stays");

@@ -33,7 +33,7 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
         <p className="eyebrow text-sm sm:text-base">
           {isGm ? t("Player side · you are the GM") : isObserver ? t("Observer · read only") : myName ? t("Welcome back, {name}", { name: myName }) : t("You are a player")}
         </p>
-        <h1 className="text-[clamp(2.2rem,8vw,4rem)] font-bold leading-none">{campaign.name}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{campaign.name}</h1>
         {campaign.description && <p className="text-muted">{campaign.description}</p>}
       </section>
 
@@ -61,7 +61,7 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
                 <li key={m.id}>
                   <Link href={`${base}/${m.path}`} className={HIGHLIGHT}>
                     <Icon name={m.tile.icon} className="h-10 w-10 sm:h-12 sm:w-12" />
-                    <span className="font-sc text-lg tracking-[0.12em]">{label}</span>
+                    <span className="font-sc text-lg ">{label}</span>
                   </Link>
                 </li>
               );
@@ -70,7 +70,7 @@ async function CampaignContent({ params }: PageProps<"/campaigns/[id]">) {
               <li key={m.id}>
                 <Link href={`${base}/${m.path}`} className={TILE}>
                   <Icon name={m.tile!.icon} className="h-10 w-10 text-accent sm:h-12 sm:w-12" />
-                  <span className="font-sc text-lg tracking-[0.12em]">{label}</span>
+                  <span className="font-sc text-lg ">{label}</span>
                 </Link>
               </li>
             );

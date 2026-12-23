@@ -28,7 +28,7 @@ export default async function Home() {
         <div className="mx-auto max-w-6xl">
           <p className="eyebrow mb-4">{t("A tabletop campaign archive")}</p>
           {/* Both languages written out, because of the <em> words. */}
-          <h1 className="mb-6 text-[clamp(3rem,9vw,6.5rem)] font-bold leading-[0.95]" data-no-i18n>
+          <h1 className="mb-6 text-[clamp(2.4rem,7vw,4rem)] font-normal leading-[0.95]" data-no-i18n>
             {de ? (
               <>
                 Wirst du die Welt <em>kartieren</em>

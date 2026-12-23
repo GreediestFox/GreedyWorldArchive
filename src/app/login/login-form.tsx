@@ -36,7 +36,7 @@ export function LoginForm({
       <div className={`${started ? "hidden md:flex" : "flex"} flex-col items-center gap-5 text-center`}>
         <Crest className="h-48 w-48 sm:h-56 sm:w-56" />
         <p className="eyebrow">{t("A tabletop campaign archive")}</p>
-        <h1 className="text-[clamp(2.2rem,8vw,3.4rem)] font-bold leading-tight" data-no-i18n>Greedy World Archive</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight" data-no-i18n>Greedy World Archive</h1>
         <p className="max-w-xs text-muted">{t("Maps, lore and heroes for our table.")}</p>
         <button type="button" className="btn md:hidden" onClick={() => setStarted(true)}>
           {t("Get started")}

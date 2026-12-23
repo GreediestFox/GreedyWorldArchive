@@ -30,7 +30,7 @@ export function SkillBar({
   return (
     <div className="space-y-1" data-testid="skill-bar">
       {label && (
-        <div className="flex items-baseline justify-between gap-2 font-sc text-[0.95rem] tracking-wide">
+        <div className="flex items-baseline justify-between gap-2 font-sc text-[0.95rem] ">
           <span className="truncate">{label}</span>
           <span className="shrink-0 text-accent">
             {base !== value && <span className="text-muted">{fmt(base)} → </span>}
@@ -186,7 +186,7 @@ export function DrainBar({ value, max, label, temp = 0 }: { value: number; max: 
   return (
     <div className="space-y-1" data-testid="drain-bar">
       {label && (
-        <div className="flex items-baseline justify-between font-sc text-[0.95rem] tracking-wide">
+        <div className="flex items-baseline justify-between font-sc text-[0.95rem] ">
           <span>{label}</span>
           <span>
             {fmt(value)}

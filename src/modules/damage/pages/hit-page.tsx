@@ -30,7 +30,7 @@ async function Hit({ params, searchParams }: PageProps<"/campaigns/[id]/damage/h
       <section className="page-hero hero-bleed space-y-2 pb-4">
         <Link href={base} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {t("Damage & armor")} · {campaign.name}</Link>
         <p className="eyebrow">{t("GM side · EP01 Damage Calculation System")}</p>
-        <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{t("Register a hit")}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{t("Register a hit")}</h1>
       </section>
       {missing && <p className="border border-crimson/60 p-3 text-bad">{t("The database update 0015 has not been run yet.")}</p>}
       {!missing && <BattlePanel campaignId={id} settings={settings} characters={characters} entries={entries} />}

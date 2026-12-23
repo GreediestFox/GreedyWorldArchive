@@ -26,7 +26,7 @@ async function Formulas({ params }: PageProps<"/campaigns/[id]/damage/formulas">
       <section className="page-hero hero-bleed space-y-2 pb-4" data-no-print>
         <Link href={base} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {t("Damage & armor")} · {campaign.name}</Link>
         <p className="eyebrow">{t("GM side · EP01 DCS Formula Sheet v1")}</p>
-        <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{t("Formula sheet")}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{t("Formula sheet")}</h1>
         <div className="flex flex-wrap gap-2">
           {isGm && <Link href={`${base}/hit`} className="btn">{t("Register a hit")}</Link>}
           <PrintButton label={t("Print / PDF")} />

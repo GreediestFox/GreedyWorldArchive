@@ -85,7 +85,7 @@ export function DcsFields({
           <input id={`${uid}-dur`} type="number" className="input" value={d.durability ?? ""} placeholder="100" onChange={(e) => onChange({ ...d, durability: numOr(e.target.value) })} />
           <p className="mt-1 text-[0.85rem] text-muted">{t("Fabric 40, Leather 60, Chainmail 80, Ceramic 100, Steel 120, Composite 140, High-performance alloy 180.")}</p>
         </div>
-        <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Resistance per damage type (%)")}</h3>
+        <h3 className="font-sc text-[0.95rem] uppercase text-accent">{t("Resistance per damage type (%)")}</h3>
         {noTypes}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {types.map((ty) => {
@@ -115,7 +115,7 @@ export function DcsFields({
         <h2 className="text-2xl font-bold">{t("Damage calculation (EP01)")}</h2>
 
         <div className="space-y-2">
-          <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Layers")}</h3>
+          <h3 className="font-sc text-[0.95rem] uppercase text-accent">{t("Layers")}</h3>
           <p className="text-[0.85rem] text-muted">
             {t("Every layer has its own material, armour rating (AR) and condition. The AR of the layers is added; their resistance is averaged, weighted by AR.")}
             {!layers.length && plain > 0 && <> {t("Without layers the armor value ({n}) counts as one layer without a material.", { n: plain })}</>}
@@ -180,7 +180,7 @@ export function DcsFields({
         </div>
 
         <div className="space-y-2">
-          <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Coverage per hit zone (%)")}</h3>
+          <h3 className="font-sc text-[0.95rem] uppercase text-accent">{t("Coverage per hit zone (%)")}</h3>
           <p className="text-[0.85rem] text-muted">{t("How much of each zone the armour protects. On a hit the GM rolls d100: at or under the coverage the armour counts, above it the hit finds a gap.")}</p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {ZONES.map((z) => (
@@ -249,7 +249,7 @@ export function DcsFields({
           </div>
         </div>
         <div className="space-y-2">
-          <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Effects")}</h3>
+          <h3 className="font-sc text-[0.95rem] uppercase text-accent">{t("Effects")}</h3>
           <div className="grid gap-1.5 sm:grid-cols-2">
             {AMMO_EFFECTS.map((k) => (
               <label key={k} className="flex items-start gap-2 text-sm">
@@ -268,7 +268,7 @@ export function DcsFields({
         </div>
         <PartsEditor parts={d.parts ?? []} types={types} noTypes={noTypes} hint={t("Incendiary rounds can be part Thermal. Each part is worked out against its own resistance. Leave empty to use the ammunition's one damage type.")} onChange={(parts) => onChange({ ...d, parts })} />
         <div className="space-y-2" data-testid="ammo-bands">
-          <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Damage by distance (optional)")}</h3>
+          <h3 className="font-sc text-[0.95rem] uppercase text-accent">{t("Damage by distance (optional)")}</h3>
           <p className="text-[0.85rem] text-muted">{t("For ammunition that changes with distance, like buckshot: 4d8 up to tile 1, 3d8 up to tile 2, 1d8 further. Beyond the last band its dice count. Empty = the damage above at every distance.")}</p>
           {bands.map((b, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
@@ -299,7 +299,7 @@ export function DcsFields({
         <h2 className="text-2xl font-bold">{t("Damage calculation (EP01)")}</h2>
         {gun && (
           <div className="space-y-3 border border-crimson/40 p-3" data-testid="gun-fields">
-            <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Gun (EP01 ballistics)")}</h3>
+            <h3 className="font-sc text-[0.95rem] uppercase text-accent">{t("Gun (EP01 ballistics)")}</h3>
             <p className="text-[0.85rem] text-muted">{t("This weapon has a calibre, so it is a gun: damage, damage type and penetration come from the ammunition loaded in it. Its own Damage and Penetration below are not used.")}</p>
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="flex flex-wrap gap-x-4 gap-y-1 sm:col-span-3" data-testid="fire-flags">
@@ -368,7 +368,7 @@ function PartsEditor({ parts, types, noTypes, hint, onChange }: { parts: WeaponP
   const t = useT();
   return (
     <div className="space-y-2">
-      <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Mixed damage (optional)")}</h3>
+      <h3 className="font-sc text-[0.95rem] uppercase text-accent">{t("Mixed damage (optional)")}</h3>
       <p className="text-[0.85rem] text-muted">{hint}</p>
       {noTypes}
       {parts.map((p, i) => (
@@ -403,7 +403,7 @@ function RangeTilesEditor({ d, range, onChange }: { d: WeaponDcs; range: number 
   const set = (i: number, v: number) => onChange(tiles.map((x, j) => (j === i ? v : x)));
   return (
     <div className="space-y-2" data-testid="range-zones">
-      <h3 className="font-sc text-[0.95rem] uppercase tracking-[0.08em] text-accent">{t("Range in tiles")}</h3>
+      <h3 className="font-sc text-[0.95rem] uppercase text-accent">{t("Range in tiles")}</h3>
       <p className="text-[0.85rem] text-muted">{t("Type the range in tiles: every tile gets its own hit chance, tile 1 is right next to the attacker. Beyond the last tile the weapon can't hit. The target's dodge % lowers the chance of the tile it stands on. Only used when the campaign attacks by range (DCS settings).")}</p>
       {legacy && <p className="text-sm text-warn" data-testid="range-legacy">{t("This weapon still has the old zones by distance. Each zone counts as one tile for now; change a tile or set the range to switch it to tiles.")}</p>}
       <div className="flex flex-wrap items-end gap-2">

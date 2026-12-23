@@ -105,7 +105,7 @@ async function Weapons({ params }: PageProps<"/campaigns/[id]/weapons">) {
 
       {shown.length > 0 && (
         <details open id="contents" className="w-fit min-w-60 max-w-full scroll-mt-20 border border-line/20 bg-panel-2 px-4 py-2" data-testid="contents">
-          <summary className="cursor-pointer font-sc tracking-wide">{t("Contents")}</summary>
+          <summary className="cursor-pointer font-bold">{t("Contents")}</summary>
           <ol className="mt-1 space-y-0.5 pb-1">
             {shown.map((s, i) => (
               <li key={s.id}>
@@ -127,7 +127,7 @@ async function Weapons({ params }: PageProps<"/campaigns/[id]/weapons">) {
       <div className="relative left-1/2 w-[min(100vw-2rem,100rem)] -translate-x-1/2 space-y-10 sm:w-[min(100vw-3.5rem,100rem)]">
         {shown.map((s) => (
           <section key={s.id} id={s.id} className="scroll-mt-20 space-y-5">
-            <h2 className="flex items-baseline justify-between border-b border-line/20 pb-1 text-3xl font-bold">
+            <h2 className="flex items-baseline justify-between border-b border-line/20 pb-1 text-2xl font-normal">
               {s.title} <a href="#contents" className="text-base font-normal text-muted hover:text-accent" aria-label={t("Back to the contents")}>↑</a>
             </h2>
             {s.subs.map((x) => (

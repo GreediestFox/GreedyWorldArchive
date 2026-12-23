@@ -693,7 +693,7 @@ export function EntryEditor({
       <aside className="space-y-4 xl:sticky xl:top-20 xl:self-start">
         {free.length > 0 && (
           <div className="hidden border border-border bg-panel-2 p-3 xl:block" data-testid="block-palette">
-            <h2 className="font-sc text-lg tracking-wider text-muted">{t("Building blocks")}</h2>
+            <h2 className="font-sc text-lg text-muted">{t("Building blocks")}</h2>
             <p className="mb-2 text-[0.8rem] text-muted">{t("Drag into the entry, or click. Only what you add is shown.")}</p>
             <ul className="space-y-1.5">
               {free.map((b) => (

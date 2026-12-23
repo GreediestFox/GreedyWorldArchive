@@ -75,7 +75,7 @@ async function EntryView({ params }: PageProps<"/campaigns/[id]/rules/[entryId]"
 
   return (
     <div className="space-y-6 pt-4">
-      <nav className="font-sc tracking-wide text-muted">
+      <nav className="font-sc text-muted">
         <Link href={`/campaigns/${id}`} className="text-accent hover:underline">{campaign.name}</Link>
         {" › "}
         <Link href={base} className="text-accent hover:underline">{t("Rules")}</Link>
@@ -98,7 +98,7 @@ async function EntryView({ params }: PageProps<"/campaigns/[id]/rules/[entryId]"
             <tbody>
               {rows.map(([k, v]) => (
                 <tr key={k} className="border-t border-line/10">
-                  <th className="w-2/5 py-1.5 pr-2 text-left align-top font-sc font-normal tracking-wide text-muted">{k}</th>
+                  <th className="w-2/5 py-1.5 pr-2 text-left align-top font-sc font-normal text-muted">{k}</th>
                   <td className="py-1.5 [overflow-wrap:anywhere]">{v}</td>
                 </tr>
               ))}
@@ -115,7 +115,7 @@ async function EntryView({ params }: PageProps<"/campaigns/[id]/rules/[entryId]"
         </aside>
 
         <div className="min-w-0 space-y-2">
-          <h1 className="text-[clamp(2.4rem,6vw,3.8rem)] font-bold leading-none">{entry.name}</h1>
+          <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{entry.name}</h1>
           {entry.short_desc && <p className="text-xl leading-relaxed">{entry.short_desc}</p>}
           {details?.full_desc ? (
             <div className="space-y-3 pt-2 text-[1.1rem] leading-[1.7] text-foreground/85">

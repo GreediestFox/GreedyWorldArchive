@@ -136,7 +136,7 @@ export function CharacterRulesEditor({
     <div className="mx-auto max-w-2xl space-y-6 pb-24">
       {attributes.length > 0 && (
         <section className="space-y-2 border border-border bg-panel p-3" data-testid="attribute-points">
-          <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Attributes")}</h2>
+          <h2 className="font-sc text-sm uppercase text-muted">{t("Attributes")}</h2>
           <p className="text-[0.8rem] text-muted">{t("Raise your attributes with points; your skills grow with them.")}</p>
           <ul className="grid gap-2 sm:grid-cols-2">
             {attributes.map((e) => {
@@ -163,7 +163,7 @@ export function CharacterRulesEditor({
 
       {skills.length > 0 && (
         <section className="space-y-3 border border-border bg-panel p-3" data-testid="skill-points">
-          <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Skills")}</h2>
+          <h2 className="font-sc text-sm uppercase text-muted">{t("Skills")}</h2>
           {!isGm && <p className="text-[0.8rem] text-muted">{t("Skills grow with your attributes and the perks you pick.")}</p>}
           {skills.map((e) => {
             const v = result.get(e.ref || e.name);
@@ -192,7 +192,7 @@ export function CharacterRulesEditor({
 
       {kinds.length > 0 && (
         <section className="space-y-3 border border-border bg-panel p-3" data-testid="owned-entries">
-          <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Has")}</h2>
+          <h2 className="font-sc text-sm uppercase text-muted">{t("Has")}</h2>
           {hasGear && (
             <Link href={`/campaigns/${c.campaign_id}/characters/${c.id}/inventory`} className="btn-ghost w-full" data-testid="to-inventory">
               {t("Inventory & equipment")} →
@@ -319,7 +319,7 @@ export function CharacterRulesEditor({
 
       {(own.length > 0 || texts.length > 0) && (
         <section className="space-y-3 border border-border bg-panel p-3" data-testid="own-values">
-          <h2 className="font-sc text-sm uppercase tracking-[0.14em] text-muted">{t("Own values")}</h2>
+          <h2 className="font-sc text-sm uppercase text-muted">{t("Own values")}</h2>
           {ownBlocks.map(({ b, rows }) => (
             <div key={b.id} className="space-y-1.5" data-testid="own-block">
               {ownBlocks.length > 1 && <p className="label">{t(b.title)}</p>}

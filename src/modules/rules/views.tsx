@@ -117,7 +117,7 @@ export function RuleEntries({ view, entries, links, base, kindLabel, showKind, f
                 <span className="min-w-0 flex-1 space-y-1">
                   <span className="flex flex-wrap items-baseline gap-x-2">
                     <b className="font-head text-2xl leading-tight [overflow-wrap:anywhere]">{e.name}</b>
-                    {showKind && <small className="font-sc text-[0.8rem] tracking-wide text-accent">{kindLabel(e.kind)}</small>}
+                    {showKind && <small className="font-sc text-[0.8rem] text-accent">{kindLabel(e.kind)}</small>}
                   </span>
                   {e.short_desc && <span className="block text-[1.1rem] leading-snug text-foreground/90">{e.short_desc}</span>}
                   {vals && <span className="block font-sc text-[0.9rem] text-muted">{vals}</span>}
@@ -138,7 +138,7 @@ export function RuleEntries({ view, entries, links, base, kindLabel, showKind, f
     <div className="overflow-x-auto border border-line/10 bg-panel" data-view="list">
       <table className="w-full border-collapse text-[0.95rem]">
         <thead>
-          <tr className="border-b border-line/15 text-left font-sc text-[0.85rem] tracking-wide text-muted">
+          <tr className="border-b border-line/15 text-left font-sc text-[0.85rem] text-muted">
             <th className="px-3 py-1.5 font-normal">{t("Name")}</th>
             {showKind && <th className="px-3 py-1.5 font-normal">{t("Kind")}</th>}
             {maxCol && <th className="px-3 py-1.5 font-normal">{t("Maximum")}</th>}

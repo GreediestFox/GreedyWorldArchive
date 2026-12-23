@@ -21,7 +21,7 @@ export function PageHeader({
         ← {backLabel}
       </Link>
       {eyebrow && <p className="eyebrow text-sm sm:text-base">{eyebrow}</p>}
-      <h1 className="text-[clamp(2.2rem,6vw,4.5rem)] font-bold leading-none">{title}</h1>
+      <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{title}</h1>
       {children}
     </section>
   );

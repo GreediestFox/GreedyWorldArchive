@@ -137,7 +137,7 @@ async function ImagesTab({ ctx }: { ctx: Ctx }) {
             {/* eslint-disable-next-line @next/next/no-img-element -- signed Supabase URL */}
             <img src={urls.get(f.storage_path)} alt={f.title} className="aspect-square w-full object-cover" loading="lazy" />
             <div className="flex items-center justify-between gap-1 p-2">
-              <span className="truncate font-sc text-sm tracking-[0.04em]">{f.title}</span>
+              <span className="truncate font-sc text-sm ">{f.title}</span>
               {seesAll && !f.visible_to_players && <span className="chip text-muted">{t("GM only")}</span>}
             </div>
           </Link>

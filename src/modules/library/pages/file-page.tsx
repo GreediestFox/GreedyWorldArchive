@@ -55,7 +55,7 @@ async function FileView({ params }: PageProps<"/campaigns/[id]/library/[fileId]"
           {t("← Library of")} {campaign.name}
         </Link>
         <p className="eyebrow">{t(kindLabel(file.kind))}</p>
-        <h1 className="text-[clamp(2rem,5vw,3.5rem)] font-bold leading-tight">{file.title}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{file.title}</h1>
         {file.tags.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {file.tags.map((t) => (

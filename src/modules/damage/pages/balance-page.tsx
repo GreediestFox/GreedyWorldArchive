@@ -26,7 +26,7 @@ async function Balance({ params }: PageProps<"/campaigns/[id]/damage/balance">) 
       <section className="page-hero hero-bleed space-y-2 pb-4">
         <Link href={base} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {t("Damage & armor")} · {campaign.name}</Link>
         <p className="eyebrow">{t("GM side · EP01 ballistics")}</p>
-        <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{t("Balance tester")}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{t("Balance tester")}</h1>
         <p className="max-w-3xl text-muted">{t("Fires thousands of simulated shots with the campaign's rules: weapon, ammunition and target armour. Nothing is saved; it shows what a choice does on average.")}</p>
       </section>
       {missing && <p className="border border-crimson/60 p-3 text-bad">{t("The database update 0015 has not been run yet.")}</p>}

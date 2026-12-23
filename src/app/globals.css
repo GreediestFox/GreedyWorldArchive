@@ -100,9 +100,12 @@
   --color-warn: var(--warn);
   --color-orange: var(--orange);
   --color-on-accent: var(--on-accent);
-  --font-head: var(--font-almendra), var(--font-grenze), var(--font-fell), Georgia, serif;
-  --font-body: var(--font-fell), Georgia, serif;
-  --font-sc: var(--font-fell-sc), Georgia, serif;
+  /* One plain, readable font everywhere, as on game wikis: the device's own
+     sans-serif (Arial on Windows). Nothing to download. The three names stay
+     so titles, text and small labels can be given their own font again. */
+  --font-head: sans-serif;
+  --font-body: sans-serif;
+  --font-sc: sans-serif;
   --font-sans: var(--font-body);
   --font-mono: ui-monospace, Consolas, "Courier New", monospace;
 }
@@ -114,8 +117,8 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-fell), Georgia, serif;
-  font-size: 1.1rem;
+  font-family: sans-serif;
+  font-size: 1rem;
   line-height: 1.6;
   overflow-x: hidden;
 }
@@ -123,12 +126,7 @@ body {
 h1,
 h2,
 h3 {
-  font-family: var(--font-almendra), var(--font-grenze), var(--font-fell), Georgia, serif;
-  letter-spacing: 0.03em;
-}
-
-h1 {
-  text-shadow: 0 0 40px var(--glow);
+  font-family: sans-serif;
 }
 
 h1 em {
@@ -170,12 +168,11 @@ h1 em {
     background: var(--panel);
   }
 
-  /* buttons: small caps, wide letter spacing, square */
+  /* buttons: square, thin crimson border */
   .btn,
   .btn-ghost {
     @apply inline-flex cursor-pointer items-center justify-center border text-foreground transition duration-200 disabled:cursor-not-allowed disabled:opacity-50;
-    font-family: var(--font-fell-sc), Georgia, serif;
-    letter-spacing: 0.14em;
+    font-family: sans-serif;
     border-color: var(--crimson);
   }
   .btn {
@@ -190,7 +187,6 @@ h1 em {
   .btn-ghost {
     @apply px-4 py-1.5 text-[0.95rem];
     background: color-mix(in oklab, var(--shade) 40%, transparent);
-    letter-spacing: 0.08em;
   }
   .btn-ghost:hover:not(:disabled) {
     background: var(--crimson);
@@ -203,26 +199,23 @@ h1 em {
 
   .label {
     @apply mb-1 block text-[0.85rem] text-muted;
-    font-family: var(--font-fell-sc), Georgia, serif;
-    letter-spacing: 0.1em;
+    font-family: sans-serif;
   }
 
   .eyebrow {
     @apply text-accent;
-    font-family: var(--font-fell-sc), Georgia, serif;
-    letter-spacing: 0.2em;
+    font-family: sans-serif;
   }
 
   /* roman numeral above a section title, as on the LiF site */
   .num {
     @apply m-0 text-2xl text-crimson;
-    font-family: var(--font-almendra), Georgia, serif;
+    font-family: sans-serif;
   }
 
   /* section title with the fading crimson rule underneath */
   .section-title {
     @apply text-3xl font-bold sm:text-4xl;
-    letter-spacing: 0.06em;
   }
   .section-title::after {
     content: "";
@@ -242,8 +235,7 @@ h1 em {
 
   .chip {
     @apply inline-block border px-2 py-px text-[0.8rem];
-    font-family: var(--font-fell-sc), Georgia, serif;
-    letter-spacing: 0.06em;
+    font-family: sans-serif;
     border-color: color-mix(in oklab, var(--line) 19%, transparent);
   }
 
@@ -284,8 +276,7 @@ h1 em {
 
   .nav-link {
     position: relative;
-    font-family: var(--font-fell-sc), Georgia, serif;
-    letter-spacing: 0.08em;
+    font-family: sans-serif;
   }
   .nav-link::after {
     content: "";
@@ -311,9 +302,8 @@ h1 em {
     background: transparent;
     border: 1px solid var(--crimson);
     color: inherit;
-    font-family: var(--font-fell-sc), Georgia, serif;
+    font-family: sans-serif;
     font-size: 0.85rem;
-    letter-spacing: 0.12em;
     line-height: 1;
     cursor: pointer;
   }

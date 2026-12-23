@@ -17,7 +17,7 @@ async function EditCreature({ params }: PageProps<"/campaigns/[id]/bestiary/[cre
         <Link href={`/campaigns/${id}/bestiary/${creatureId}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">
           ← {creature.name}
         </Link>
-        <h1 className="text-[clamp(2rem,5vw,3.5rem)] font-bold leading-tight">{t("Edit")} {creature.name}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{t("Edit")} {creature.name}</h1>
       </section>
       <CreatureEditor
         campaignId={id}

@@ -142,7 +142,7 @@ function Message({ m, who, mine }: { m: ChatMessage; who?: PartyMember; mine: bo
   return (
     <div className={`border-l-2 bg-shade/30 px-3 py-2 ${m.to_gm ? "border-dashed" : ""}`} style={{ borderLeftColor: color }}>
       <div className="flex items-baseline justify-between gap-2 text-[0.8rem]">
-        <span className="font-sc tracking-[0.06em]" style={{ color }}>
+        <span className="font-sc " style={{ color }}>
           {name}
           {who?.role === "gm" ? t(" (GM)") : ""}
           {m.to_gm ? (mine ? t(" → GM") : t(" whispers")) : ""}
@@ -267,7 +267,7 @@ export function PartyPanel({
             </summary>
             <div className="space-y-3 border-t border-line/10 p-2.5">
               <div className="flex items-center gap-2 text-sm">
-                <span className="font-sc tracking-[0.08em] text-muted">{t("HP")}</span>
+                <span className="font-sc text-muted">{t("HP")}</span>
                 {canEdit && (
                   <button type="button" className="btn-ghost h-7 w-7 px-0" aria-label={`${c.name} loses 1 HP`} onClick={() => onHp(c, -1)}>−</button>
                 )}
@@ -293,7 +293,7 @@ export function PartyPanel({
                       title={readOnly ? t(ABILITY_NAMES[a]) : t("Roll a {ability} check", { ability: t(ABILITY_NAMES[a]) })}
                       onClick={() => onRoll(`1d20${mod === "+0" ? "" : mod}`, `${c.name}: ${t("{ability} check", { ability: t(ABILITY_NAMES[a]) })}`)}
                     >
-                      <span className="block font-sc text-[0.7rem] uppercase tracking-[0.1em] text-muted">{t(a.toUpperCase())}</span>
+                      <span className="block font-sc text-[0.7rem] uppercase text-muted">{t(a.toUpperCase())}</span>
                       <span className="block font-head font-bold">{mod}</span>
                     </button>
                   );
@@ -383,7 +383,7 @@ export function ShowPanel({
         if (!items.length) return null;
         return (
           <section key={group} className="space-y-1.5">
-            <h3 className="font-sc text-sm tracking-[0.12em] text-muted">{t(group)}</h3>
+            <h3 className="font-sc text-sm text-muted">{t(group)}</h3>
             <ul className="space-y-1.5">
               {items.map((c) => {
                 const on = current?.id === c.id && current.type === c.type;

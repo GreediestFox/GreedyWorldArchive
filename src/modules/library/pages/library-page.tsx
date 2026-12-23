@@ -113,7 +113,7 @@ async function Library({ params, searchParams }: PageProps<"/campaigns/[id]/libr
           ← {campaign.name}
         </Link>
         <p className="eyebrow">{t("The archive")}</p>
-        <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">{t("Library")}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{t("Library")}</h1>
         <p className="text-muted">
           {isObserver
             ? t("Everything in this campaign's archive, shared or not. You are observing, so nothing can be changed here.")

@@ -25,7 +25,7 @@ async function EditContent({ params }: PageProps<"/campaigns/[id]/characters/[ch
       </Link>
       <div>
         <p className="eyebrow">{t("Edit sheet")}</p>
-        <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{character.name}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{character.name}</h1>
       </div>
       {canEdit ? (
         <CharacterSheetForm key={character.updated_at} campaignId={id} character={character} />

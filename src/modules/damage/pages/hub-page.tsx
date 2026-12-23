@@ -30,7 +30,7 @@ async function Hub({ params }: PageProps<"/campaigns/[id]/damage">) {
       <section className="page-hero hero-bleed space-y-3 pb-6">
         <Link href={isGm ? `/gm/${id}` : `/campaigns/${id}`} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {campaign.name}</Link>
         <p className="eyebrow">{isGm ? t("GM side · EP01 Damage Calculation System") : t("Observer · read only")}</p>
-        <h1 className="text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-none">{t("Damage & armor")}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{t("Damage & armor")}</h1>
         <div className="flex flex-wrap gap-2">
           {isGm && <Link href={`${base}/hit`} className="btn">{t("Register a hit")}</Link>}
           <Link href={`${base}/formulas`} className="btn-ghost">{t("Formula sheet")}</Link>

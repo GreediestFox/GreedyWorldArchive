@@ -32,7 +32,7 @@ async function Body({ params }: PageProps<"/campaigns/[id]/damage/[characterId]"
       <section className="page-hero hero-bleed space-y-2 pb-4">
         <Link href={base} className="nav-link text-[0.95rem] text-muted hover:text-foreground">← {t("Damage & armor")} · {campaign.name}</Link>
         <p className="eyebrow">{t("Body & armour")}</p>
-        <h1 className="text-[clamp(2.2rem,6vw,4rem)] font-bold leading-none">{c.name}</h1>
+        <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] font-normal leading-tight">{c.name}</h1>
         <div className="flex flex-wrap gap-2">
           {isGm && <Link href={`${base}/hit?target=${c.id}`} className="btn">{t("Register a hit")}</Link>}
           <Link href={`/campaigns/${id}/characters/${c.id}`} className="btn-ghost">{t("Character")}</Link>

@@ -105,7 +105,7 @@ export function WeightBar({ weight, max, over }: { weight: number; max: number |
   const pct = max && max > 0 ? Math.min(100, (weight / max) * 100) : 0;
   return (
     <div className="space-y-1" data-testid="weight-bar">
-      <div className="flex items-baseline justify-between gap-2 font-sc text-[0.9rem] tracking-wide">
+      <div className="flex items-baseline justify-between gap-2 font-sc text-[0.9rem] ">
         <span className="flex items-center gap-1.5"><Glyph name="weight" className="size-4" />{t("Weight")}</span>
         <span className={over ? "text-bad" : "text-accent"} data-testid="weight-text">
           {fmt(weight)}{max !== null && <span className="text-muted"> / {fmt(max)}</span>} <span data-no-i18n>kg</span>
@@ -142,12 +142,12 @@ export function SeenAs({ list, empty }: { list: { mark: FactionMark; pieces: str
   if (!list.length) return empty ? <p className="text-sm italic text-muted">{empty}</p> : null;
   return (
     <div data-testid="seen-as">
-      <p className="font-sc text-[0.7rem] uppercase tracking-[0.1em] text-muted">{t("Taken for")}</p>
+      <p className="font-sc text-[0.7rem] uppercase text-muted">{t("Taken for")}</p>
       <ul className="mt-1 flex flex-wrap gap-1.5">
         {list.map((r) => (
           <li key={r.mark.name} title={r.pieces.join(", ")} className="flex items-center gap-1.5 border border-line/30 bg-shade/30 px-2 py-1" data-testid="seen-as-faction">
             <FactionSymbol mark={r.mark} className="size-6" />
-            <span className="font-sc text-[0.8rem] tracking-wide" data-no-i18n>{r.mark.name}</span>
+            <span className="font-sc text-[0.8rem] " data-no-i18n>{r.mark.name}</span>
             <span className="text-[0.75rem] text-muted">{r.pieces.length === 1 ? t("1 piece") : t("{n} pieces", { n: r.pieces.length })}</span>
           </li>
         ))}
@@ -168,7 +168,7 @@ export function StatusIcons({ list, empty }: { list: Status[]; empty?: string })
       {list.map((s) => (
         <li key={s.id} title={s.detail ? `${s.label}: ${s.detail}` : s.label} className={`flex items-center gap-1.5 border bg-shade/30 px-2 py-1 ${TONE_TEXT[s.tone]}`} data-testid={`status-${s.id}`}>
           {s.emoji ? <span className="text-base leading-none" aria-hidden>{s.emoji}</span> : <Glyph name={s.glyph} className="size-5" />}
-          <span className="font-sc text-[0.8rem] tracking-wide">{s.label}</span>
+          <span className="font-sc text-[0.8rem] ">{s.label}</span>
         </li>
       ))}
     </ul>
